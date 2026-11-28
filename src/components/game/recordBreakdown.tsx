@@ -16,7 +16,8 @@ import {
 import { cn } from "@/lib/utils";
 import { placePanel } from "@/lib/panelPlacement";
 import { useDismissOnOutsidePress } from "@/hooks/useDismissOnOutsidePress";
-import { t } from "@/i18n/language";
+import { getLocale, t } from "@/i18n/language";
+import { formatGamesTotal } from "@/i18n/recordFormat";
 
 /**
  * Hover- or tap-to-open breakdown of the win/loss record.
@@ -201,7 +202,7 @@ export function RecordBreakdown({
               {t("game.breakdownTitle")}
             </span>
             <span className="text-xs tabular-nums text-muted-foreground">
-              {t("game.gamesTotal", { count: stats.totalGames })}
+              {formatGamesTotal(stats.totalGames, getLocale())}
             </span>
           </div>
           <dl className="flex flex-col gap-1.5">

@@ -22,7 +22,8 @@ import { Confirm } from "./confirm";
 import { RecordBreakdown } from "./recordBreakdown";
 import { SymbolShapeRenderer } from "./symbolShapeRenderer";
 import { cn } from "@/lib/utils";
-import { getDifficultyLabel, getModeLabel, t, useStrings } from "@/i18n/language";
+import { getDifficultyLabel, getLocale, getModeLabel, getShapeLabel, t, useStrings } from "@/i18n/language";
+import { formatLosses, formatWins } from "@/i18n/recordFormat";
 import { Check as CheckIcon, Copy as CopyIcon } from "lucide";
 import { Crown, Flame, LogOut, Pencil, RotateCcw, Settings2, type LucideIcon } from "lucide-react";
 import { MorphIcon } from "morphicons/react";
@@ -681,6 +682,9 @@ function RecordChip({
   gameMode: GameMode;
 }) {
   if (!stats || stats.totalGames <= 0) return null;
+  const locale = getLocale();
+  const winsText = formatWins(stats.wins, locale);
+  const lossesText = formatLosses(stats.losses, locale);
   return (
     // The chip and its breakdown share one hover target: the
     // numbers are what someone points at, so they must open it too.
@@ -690,12 +694,12 @@ function RecordChip({
     >
       <span
         role="status"
-        aria-label={t("game.record", { wins: stats.wins, losses: stats.losses })}
+        aria-label={t("game.record", { wins: winsText, losses: lossesText })}
         className="font-medium normal-case tracking-normal text-muted-foreground"
       >
-        <span className="text-emerald-600 dark:text-emerald-400">{t("game.wins", { count: stats.wins })}</span>
+        <span className="text-emerald-600 dark:text-emerald-400">{winsText}</span>
         <span className="mx-0.5 text-muted-foreground/50">·</span>
-        <span className="text-red-500">{t("game.losses", { count: stats.losses })}</span>
+        <span className="text-red-500">{lossesText}</span>
         {stats.currentWinStreak > 1 && (
           <span className="ml-1 inline-flex items-center gap-0.5 text-amber-500">
             · <Flame className="size-3" aria-hidden="true" />
@@ -952,7 +956,7 @@ const PlayerCard = memo(function PlayerCard({
   return (
     <div
       role="group"
-      aria-label={`${displayName}, ${playerSymbol}${aiDifficultyLabel ? `, ${aiDifficultyLabel}` : ""}${isCurrent ? t("game.currentTurn") : ""}${isWinner ? `, ${t("game.winner")}` : ""}`}
+      aria-label={`${displayName}, ${playerSymbol}, ${getShapeLabel(player.shape)}${aiDifficultyLabel ? `, ${aiDifficultyLabel}` : ""}${isCurrent ? t("game.currentTurn") : ""}${isWinner ? `, ${t("game.winner")}` : ""}`}
       className={cn(
         "flex min-w-0 items-center gap-2.5 rounded-xl border px-3 py-2.5 transition-colors sm:px-3.5 sm:py-3",
         isCurrent && "border-[rgb(var(--player-color)/0.4)] bg-[rgb(var(--player-color)/0.1)] shadow-sm",

@@ -128,9 +128,9 @@ describe("OnlineGameSurface saved record", () => {
     render(<OnlineGameSurface config={config} onExit={vi.fn()} />);
 
     screen.getByText("3 wins");
-    screen.getByText(/1 losses?/);
+    screen.getByText("1 loss");
     screen.getByText("Best 5");
-    screen.getByRole("status", { name: "Record: 3 wins, 1 losses" });
+    screen.getByRole("status", { name: "Record: 3 wins, 1 loss" });
   });
 
   it("shares one stats instance from the warm-up through the handoff", () => {
@@ -155,7 +155,7 @@ describe("OnlineGameSurface saved record", () => {
 
     expect(mocks.useGameStats).toHaveBeenCalledTimes(1);
     screen.getByText("3 wins");
-    screen.getByText(/1 losses?/);
+    screen.getByText("1 loss");
     screen.getByText("Best 5");
 
     mocks.usePeerRoom.mockReturnValue({
@@ -176,7 +176,7 @@ describe("OnlineGameSurface saved record", () => {
 
     screen.getByText("Online");
     screen.getByText("3 wins");
-    screen.getByText(/1 losses?/);
+    screen.getByText("1 loss");
     screen.getByText("Best 5");
   });
 });

@@ -26,8 +26,12 @@ export function subscribeLocale(listener: () => void): () => void {
 
 export type StringVars = Record<string, string | number>;
 
-export function t(key: StringKey, vars?: StringVars): string {
-  const template = dictionaries[current][key] ?? en[key];
+export function translate(locale: Locale, key: StringKey, vars?: StringVars): string {
+  const template = dictionaries[locale][key] ?? en[key];
   if (!vars) return template;
   return template.replace(/\{(\w+)\}/g, (_, name: string) => String(vars[name] ?? ""));
+}
+
+export function t(key: StringKey, vars?: StringVars): string {
+  return translate(current, key, vars);
 }
