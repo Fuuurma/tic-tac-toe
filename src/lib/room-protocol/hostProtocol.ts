@@ -70,7 +70,7 @@ export interface HostProtocolDeps {
   pausedRef: { current: boolean };
   setState: React.Dispatch<React.SetStateAction<PeerRoomState>>;
   commitHostState: (gameState: GameState) => void;
-  broadcastGameState: (gameState: GameState) => void;
+  broadcastGameState: (gameState: GameState, timeoutName?: string) => void;
   stopTimer: () => void;
   clearRematchTimeout: () => void;
 }

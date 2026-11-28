@@ -34,7 +34,7 @@ export type PeerMessage =
   | { type: "join"; displayName: string; guestId: string; preferredColor?: Color }
   | { type: "joined"; symbol: PlayerSymbol; color: Color; gameState: GameState }
   | { type: "gameStart"; symbol: PlayerSymbol; gameState: GameState }
-  | { type: "gameUpdate"; gameState: GameState }
+  | { type: "gameUpdate"; gameState: GameState; timeoutName?: string }
   | { type: "move"; index: number }
   | { type: "rematchRequested"; requesterSymbol: PlayerSymbol }
   | { type: "rematchAccept" }
@@ -584,7 +584,11 @@ export const isPeerMessage = (value: unknown): value is PeerMessage => {
         isFreshGameStart(message.gameState)
       );
     case "gameUpdate":
-      return isGameState(message.gameState);
+      return (
+        isGameState(message.gameState) &&
+        (message.timeoutName === undefined ||
+          isBoundedDisplayName(message.timeoutName))
+      );
     case "move":
       return isBoundedCellIndex(message.index);
     case "rematchRequested":

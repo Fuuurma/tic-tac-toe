@@ -52,7 +52,7 @@ function roomState(game: GameState, role: "host" | "guest"): PeerRoomState {
 function makeDeps(
   game: GameState,
   role: "host" | "guest",
-  broadcast: (gameState: GameState) => void = () => {},
+  broadcast: (gameState: GameState, timeoutName?: string) => void = () => {},
 ) {
   const deps: TurnTimerDeps & {
     setStateCalls: Array<Partial<PeerRoomState>>;
@@ -130,6 +130,17 @@ describe("peer-room turnTimer", () => {
     });
     expect(broadcasts).toHaveLength(1);
     expect(broadcasts[0].board[0]).toBe(PlayerSymbol.X);
+  });
+
+  it("passes the timed-out player's name to the broadcast", () => {
+    const game = activeGame();
+    const names: Array<string | undefined> = [];
+    const deps = makeDeps(game, "host", (_g, name) => names.push(name));
+    startTurnTimer(deps);
+
+    vi.advanceTimersByTime(1000);
+
+    expect(names).toEqual(["Ada"]);
   });
 
   it("a guest's expired turn freezes the display at 0 without a broadcast", () => {

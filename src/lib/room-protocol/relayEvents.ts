@@ -45,7 +45,7 @@ export interface RelayEventDeps {
   pausedRef: { current: boolean };
   setState: React.Dispatch<React.SetStateAction<PeerRoomState>>;
   commitHostState: (gameState: GameState) => void;
-  broadcastGameState: (gameState: GameState) => void;
+  broadcastGameState: (gameState: GameState, timeoutName?: string) => void;
   /** Guest → host pull for an authoritative snapshot on reconnect
    *  (gambit-deck sync_request/state_snapshot contract, DST-04). A dropped
    *  pull needs no retry — the join resync / next host gameUpdate still

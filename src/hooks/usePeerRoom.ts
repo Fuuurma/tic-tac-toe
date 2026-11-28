@@ -364,7 +364,7 @@ export interface LocalPauseDeps {
   setState: React.Dispatch<React.SetStateAction<PeerRoomState>>;
   setPausedState: (paused: boolean) => void;
   stopTimer: () => void;
-  broadcastGameState: (gameState: GameState) => void;
+  broadcastGameState: (gameState: GameState, timeoutName?: string) => void;
 }
 
 /**
@@ -798,9 +798,16 @@ export function usePeerRoom(options: PeerRoomOptions) {
     setState((prev) => ({ ...prev, ...patch }));
   }, []);
 
-  const broadcastGameState = useCallback((gameState: GameState) => {
-    roomRef.current?.send({ type: "gameUpdate", gameState: toWireGameState(gameState) });
-  }, []);
+  const broadcastGameState = useCallback(
+    (gameState: GameState, timeoutName?: string) => {
+      roomRef.current?.send({
+        type: "gameUpdate",
+        gameState: toWireGameState(gameState),
+        timeoutName,
+      });
+    },
+    [],
+  );
 
   const commitHostState = useCallback(
     (gameState: GameState) => {

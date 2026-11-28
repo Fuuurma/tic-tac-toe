@@ -115,6 +115,8 @@ export function handleGuestMessage(deps: GuestProtocolDeps, message: PeerMessage
       const moveRejected =
         pending !== null && pending.moveCount === message.gameState.moveCount;
       const assignedSymbol = "symbol" in message ? message.symbol : undefined;
+      const timeoutName =
+        message.type === "gameUpdate" ? message.timeoutName : undefined;
       stateRef.current = gameState;
       // An authoritative state update supersedes any pending optimistic
       // move, so clear the rollback snapshot. This is the ONLY place we
@@ -141,7 +143,11 @@ export function handleGuestMessage(deps: GuestProtocolDeps, message: PeerMessage
           status: "connected",
           gameState,
           guestSymbol: localSymbol,
-          ...(moveRejected ? keyedMessage("peer.moveRejected") : clearedMessage()),
+          ...(timeoutName !== undefined
+            ? keyedMessage("peer.timeout", { name: timeoutName })
+            : moveRejected
+              ? keyedMessage("peer.moveRejected")
+              : clearedMessage()),
           rematchOutgoing: message.type === "gameStart" ? false : prev.rematchOutgoing,
           // A terminal frame (state_snapshot/joined resync on a finished
           // game) does not supersede a live rematch prompt — only a new

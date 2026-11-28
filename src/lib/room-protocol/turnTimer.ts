@@ -23,7 +23,7 @@ export interface TurnTimerDeps {
   /** Interval handle, owned by the hook as a useRef. */
   tickRef: { current: number | null };
   setState: React.Dispatch<React.SetStateAction<PeerRoomState>>;
-  broadcastGameState: (gameState: GameState) => void;
+  broadcastGameState: (gameState: GameState, timeoutName?: string) => void;
 }
 
 /** Stops the turn-clock interval (no-op when not running). */
@@ -75,14 +75,15 @@ export function startTurnTimer(deps: TurnTimerDeps) {
       }
       const gameState = updated;
       stateRef.current = gameState;
+      const timeoutName =
+        current.players[current.currentPlayer].username ||
+        t("game.playerFallback");
       setState((prev) => ({
         ...prev,
         gameState,
-        ...keyedMessage("peer.timeout", {
-          name: current.players[current.currentPlayer].username || t("game.playerFallback"),
-        }),
+        ...keyedMessage("peer.timeout", { name: timeoutName }),
       }));
-      broadcastGameState(gameState);
+      broadcastGameState(gameState, timeoutName);
       return;
     }
 
