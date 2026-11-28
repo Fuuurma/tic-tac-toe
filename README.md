@@ -26,6 +26,7 @@ source is `public/privacy.html`.
 
 ## Docs
 
+- [PRODUCT-SPEC.md](PRODUCT-SPEC.md) — who it is for, the player journeys, and the release bar
 - [AGENTS.md](AGENTS.md) — how to work in this repo: commands, layout, tests, gates
 - [ARCHITECTURE.md](ARCHITECTURE.md) — how it works: protocol, engine, storage, measurements
 - [DESIGN.md](DESIGN.md) — the visual contract: direction, references, tokens, motion
