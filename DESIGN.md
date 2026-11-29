@@ -114,9 +114,10 @@ right edges line up, and their options are 44px tall on a phone.
 
 ## Anchored panels
 
-Anything that floats off a trigger — the record breakdown is the only one
-today — is **measured and placed against the viewport**, never dropped at a
-fixed corner of its anchor. `src/lib/panelPlacement.ts` owns the two rules:
+Anything that floats off a trigger — the record breakdown and the online
+reactions picker — is **measured and placed against the viewport**, never
+dropped at a fixed corner of its anchor. `src/lib/panelPlacement.ts` owns the
+two rules:
 
 - **Flip**: below the trigger, unless that leaves the panel off the bottom and
   there is more room above.
