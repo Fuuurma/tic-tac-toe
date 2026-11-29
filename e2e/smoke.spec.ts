@@ -742,6 +742,71 @@ test("keeps the mobile layout usable in a single-column viewport", async ({ page
   expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThan(844);
 });
 
+test("phone HUD keeps the Spanish AI tier readable while the orb thinks", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.addInitScript(() => {
+    window.localStorage.setItem("tic-tac-toe:language", "es");
+    window.localStorage.setItem(
+      "tic-tac-toe:preferences",
+      JSON.stringify({ aiDifficulty: "HARD" }),
+    );
+  });
+  await page.goto("/");
+  await page.getByRole("radio", { name: /ordenador/i }).click();
+  await page.getByRole("button", { name: "Empezar" }).click();
+
+  const heading = page.getByRole("heading", {
+    level: 1,
+    name: "Contra el ordenador",
+  });
+  await expect(heading).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
+
+  const aiCard = page.getByRole("group", { name: /Difícil/ });
+  const aiTurn = async () =>
+    ((await aiCard.getAttribute("aria-label")) ?? "").includes("turno actual");
+  if (!(await aiTurn())) {
+    await page
+      .locator('button[aria-label*="vacía"]:not(:disabled)')
+      .first()
+      .click();
+  }
+  await aiCard.locator("canvas").waitFor();
+
+  const tier = page.getByText("(Difícil)", { exact: true });
+  await expect(tier).toBeVisible();
+  const clip = await tier.evaluate((el) => {
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    const tr = range.getBoundingClientRect();
+    const card = el.closest('[role="group"]')!.getBoundingClientRect();
+    let clamp = false;
+    let truncate = false;
+    for (let p = el.parentElement; p; p = p.parentElement) {
+      const c = p.getAttribute("class") ?? "";
+      clamp ||= c.includes("line-clamp");
+      truncate ||= c.includes("truncate");
+    }
+    return {
+      display: getComputedStyle(el).display,
+      clampedOrTruncated: clamp || truncate,
+      withinCard:
+        tr.left >= card.left - 0.5 &&
+        tr.right <= card.right + 0.5 &&
+        tr.top >= card.top - 0.5 &&
+        tr.bottom <= card.bottom + 0.5,
+      withinViewport:
+        tr.left >= -0.5 && tr.right <= window.innerWidth + 0.5,
+    };
+  });
+  expect(clip.clampedOrTruncated).toBe(false);
+  expect(clip.display).toBe("block");
+  expect(clip.withinCard).toBe(true);
+  expect(clip.withinViewport).toBe(true);
+});
+
 test("two online sessions sync through the waiting-room UI, play, and rematch", async ({
   browser,
 }) => {

@@ -586,13 +586,13 @@ function PanelHeading({
     >
       <GameMark size="sm" className="sm:hidden max-sm:col-start-1 max-sm:row-span-2 max-sm:mr-3" />
       <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-medium text-muted-foreground max-sm:col-start-2 max-sm:gap-y-0 max-sm:text-base max-sm:leading-5">
-        <h2
+        <h1
           ref={titleRef}
           tabIndex={-1}
           className="max-sm:basis-full max-sm:text-xl max-sm:font-bold max-sm:leading-6 max-sm:tracking-tight max-sm:text-foreground outline-none"
         >
           {getGameModeLabel(gameMode)}
-        </h2>
+        </h1>
         <RoomCodeButton roomCode={roomCode} />
         <RecordChip stats={stats} gameMode={gameMode} />
       </div>
@@ -979,17 +979,17 @@ const PlayerCard = memo(function PlayerCard({
       >
         <SymbolShapeRenderer shape={player.shape} strokeWidth={10} className="h-4.5 w-4.5" />
       </span>
-      <div className="min-w-0 flex-1">
-        <div className="text-sm font-semibold leading-tight max-sm:line-clamp-2 max-sm:break-words sm:truncate landscape-short:line-clamp-2 landscape-short:whitespace-normal landscape-short:break-words">
+      <div className="min-w-0 flex-1 text-sm font-semibold leading-tight">
+        <span className="inline-block max-w-full max-sm:line-clamp-2 max-sm:break-words sm:truncate landscape-short:line-clamp-2 landscape-short:whitespace-normal landscape-short:break-words">
           {displayName}
-          {aiDifficultyLabel && (
-            // Stacked under the name on phones: "AI (Normal)" is wider than the
-            // room a half-width card leaves at 360px, and wrapped as "(Normal" / ")".
-            <span className="ml-1 text-[11px] font-medium text-muted-foreground max-sm:ml-0 max-sm:block max-sm:text-xs landscape-short:ml-0 landscape-short:block">
-              ({aiDifficultyLabel})
-            </span>
-          )}
-        </div>
+        </span>
+        {aiDifficultyLabel && (
+          // Stacked under the name on phones: "AI (Normal)" is wider than the
+          // room a half-width card leaves at 360px, and wrapped as "(Normal" / ")".
+          <span className="ml-1 text-[11px] font-medium text-muted-foreground max-sm:ml-0 max-sm:block max-sm:w-full max-sm:text-xs landscape-short:ml-0 landscape-short:block">
+            ({aiDifficultyLabel})
+          </span>
+        )}
       </div>
       {isWinner && !isForfeit && (
         <Crown

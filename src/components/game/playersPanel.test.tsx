@@ -408,6 +408,31 @@ describe("PlayersPanel AI difficulty label", () => {
 
     expect(screen.queryByText("(Hard)")).toBeNull();
   });
+
+  it("keeps the mode title as the sole h1 and the tier off the name's clamp", () => {
+    const state = vsComputerState();
+    state.currentPlayer = PlayerSymbol.O;
+    render(
+      <PlayersPanel
+        gameState={state}
+        gameMode={GameModes.VS_COMPUTER}
+        aiDifficulty={AI_Difficulty.HARD}
+        message=""
+        onExit={vi.fn()}
+      />,
+    );
+
+    const headings = screen.getAllByRole("heading", { level: 1 });
+    expect(headings).toHaveLength(1);
+    expect(headings[0].textContent).toBe("vs Computer");
+
+    const tier = screen.getByText("(Hard)");
+    expect(tier.closest('[class*="line-clamp"]')).toBeNull();
+    expect(tier.closest('[class*="truncate"]')).toBeNull();
+    const name = screen.getByText("CPU");
+    expect(name.contains(tier)).toBe(false);
+    expect(tier.parentElement).toBe(name.parentElement);
+  });
 });
 
 describe("PlayersPanel room-code chip — clipboard refusal (B4)", () => {
