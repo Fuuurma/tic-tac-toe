@@ -100,16 +100,6 @@ export const Board = memo(function Board({
         return;
       }
 
-      if (event.key === "Escape") {
-        if (disabled || isMoveLocked) return;
-        if (selectedIndexRef.current === null) return;
-        event.preventDefault();
-        cancelSelectionRef.current?.();
-        return;
-      }
-
-      if (!/^[1-9]$/.test(event.key)) return;
-
       const target = event.target;
       if (target instanceof HTMLElement) {
         const isInsideBoard = boardRef.current?.contains(target) ?? false;
@@ -126,6 +116,16 @@ export const Board = memo(function Board({
         );
         if (!isInsideBoard && isFocusedControl) return;
       }
+
+      if (event.key === "Escape") {
+        if (disabled || isMoveLocked) return;
+        if (selectedIndexRef.current === null) return;
+        event.preventDefault();
+        cancelSelectionRef.current?.();
+        return;
+      }
+
+      if (!/^[1-9]$/.test(event.key)) return;
 
       const index = Number(event.key) - 1;
       if (disabled || isMoveLocked) return;

@@ -2,6 +2,7 @@ import {
   AVAILABLE_COLORS,
   GAME_RULES,
   GameModes,
+  GameVariants,
   GameStatus,
   LEGACY_SHAPES,
   Color,
@@ -470,7 +471,7 @@ const isGameState = (value: unknown): value is GameState => {
 
   if (!isGameMode(state.gameMode)) return false;
 
-  if (state.variant !== undefined && state.variant !== "VANISH") return false;
+  if (state.variant !== undefined && state.variant !== GameVariants.VANISH) return false;
 
   if (state.aiDifficulty !== undefined && !isAiDifficulty(state.aiDifficulty)) {
     return false;

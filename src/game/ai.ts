@@ -1,5 +1,6 @@
 import {
   AI_Difficulty,
+  GameVariants,
   PlayerSymbol,
   WINNING_COMBINATIONS,
   oppositeSymbol,
@@ -14,7 +15,6 @@ import {
   type GameState,
   type Move,
 } from "./logic";
-import { GameVariants } from "./constants";
 
 const WIN_SCORE = 100_000;
 const MINIMAX_DEPTH_NORMAL = 4;

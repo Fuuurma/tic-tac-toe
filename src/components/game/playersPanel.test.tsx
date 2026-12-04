@@ -11,7 +11,7 @@ import {
 } from "@testing-library/react";
 import { PlayersPanel } from "./playersPanel";
 import { freshGameState, type GameState } from "@/game/logic";
-import { Color, GameModes, GameStatus, PlayerSymbol, PlayerTypes, AI_Difficulty } from "@/game/constants";
+import { Color, GameModes, GameStatus, GameVariants, PlayerSymbol, PlayerTypes, AI_Difficulty } from "@/game/constants";
 
 // The orbs animate on canvas, which jsdom does not implement. They only
 // mount mid-game (isCurrent) and are unrelated to the rematch CTA wiring
@@ -113,6 +113,34 @@ describe("PlayersPanel in-play HUD economy", () => {
     renderPanel(activeOnlineState(), "Waiting for opponent to accept rematch");
     const notice = screen.getByText("Waiting for opponent to accept rematch");
     expect(notice.className).not.toMatch(/sr-only/);
+  });
+
+  it("keeps the Move relocate instruction visible on phones", () => {
+    const state = activeOnlineState();
+    state.variant = GameVariants.MOVE;
+    state.gameMode = GameModes.VS_FRIEND;
+    state.players[PlayerSymbol.X].type = PlayerTypes.HUMAN;
+    state.players[PlayerSymbol.O].type = PlayerTypes.HUMAN;
+    state.currentPlayer = PlayerSymbol.X;
+    state.moves[PlayerSymbol.X] = [0, 1, 8];
+    state.board[0] = PlayerSymbol.X;
+    state.board[1] = PlayerSymbol.X;
+    state.board[8] = PlayerSymbol.X;
+    state.moveCount = 7;
+    render(
+      <PlayersPanel
+        gameState={state}
+        gameMode={GameModes.VS_FRIEND}
+        message=""
+        moveSelection="picking"
+        onExit={vi.fn()}
+        onNewGame={vi.fn()}
+        onOpenSettings={vi.fn()}
+      />,
+    );
+
+    const instruction = screen.getByText("Pick one of your marks to move");
+    expect(instruction.className).not.toMatch(/sr-only/);
   });
 });
 

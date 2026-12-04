@@ -12,10 +12,10 @@ import {
   PlayerTypes,
   COLOR_MARK_TEXT,
   COPY_FLASH_MS,
+  GameVariants,
   oppositeSymbol,
 } from "@/game/constants";
 import { mustRelocate, variantOf, type GameState } from "@/game/logic";
-import { GameVariants } from "@/game/constants";
 import type { GameStats } from "@/hooks/useGameStats";
 import { Button } from "@/components/ui/button";
 import { GameMark } from "@/components/lobby/gameMark";
@@ -205,7 +205,7 @@ export function PlayersPanel({
     statusRef: terminalStatusRef,
   });
 
-  const { isAITurn, activeLabel } = useActivePlayer(gameState, moveSelection ?? null);
+  const { isAITurn, activeLabel, relocating } = useActivePlayer(gameState, moveSelection ?? null);
 
   // The panel owns only the pause a confirmation sheet causes; arming and
   // releasing it is one fact, so the click and confirm paths share it.
@@ -296,6 +296,7 @@ export function PlayersPanel({
           roomCode={roomCode}
           message={message}
           activeLabel={activeLabel}
+          relocating={relocating}
           variantLabel={variantOf(gameState) === GameVariants.MOVE ? t("variant.move") : t("variant.vanish")}
         />
         <HudToolbar
@@ -401,7 +402,7 @@ function useActivePlayer(gameState: GameState, moveSelection: "picking" | "place
         ? t("game.movePlace")
         : t("game.movePick")
       : t("game.turn", { name: activePlayer.username || t("game.playerFallback") });
-  return { isAITurn, activeLabel };
+  return { isAITurn, activeLabel, relocating };
 }
 
 function usePanelSize(panelRef: RefObject<HTMLDivElement | null>) {
@@ -566,6 +567,7 @@ interface PanelHeadingProps {
   roomCode?: string;
   message: string;
   activeLabel: string;
+  relocating?: boolean;
   variantLabel?: string;
 }
 
@@ -576,6 +578,7 @@ function PanelHeading({
   roomCode,
   message,
   activeLabel,
+  relocating,
   variantLabel,
 }: PanelHeadingProps) {
   const titleRef = useRef<HTMLHeadingElement>(null);
@@ -631,9 +634,9 @@ function PanelHeading({
               ? "font-medium text-amber-600 dark:text-amber-400"
               : "text-muted-foreground",
             // Phones: the highlighted player card already says whose
-            // turn it is, so the default label is screen-reader-only.
-            // An explicit message always stays visible.
-            !message && "max-sm:sr-only max-sm:mt-0",
+            // turn it is, so the default label is screen-reader-only —
+            // but not a message or a Move relocate instruction.
+            !message && !relocating && "max-sm:sr-only max-sm:mt-0",
           )}
         >
           {message || activeLabel}

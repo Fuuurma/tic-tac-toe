@@ -125,4 +125,23 @@ describe("Board MOVE-variant selection", () => {
     fireEvent.keyDown(window, { key: "Escape" });
     expect(onCancelSelection).not.toHaveBeenCalled();
   });
+
+  it("leaves an Escape aimed at a dialog outside the board alone", () => {
+    const onCancelSelection = vi.fn();
+    renderBoard({
+      board: xBoard(0, 4, 8),
+      selectableIndices: [0, 4, 8],
+      selectedIndex: 4,
+      onCancelSelection,
+    });
+    const dialog = document.createElement("div");
+    dialog.setAttribute("role", "dialog");
+    const dialogButton = document.createElement("button");
+    dialog.appendChild(dialogButton);
+    document.body.appendChild(dialog);
+
+    fireEvent.keyDown(dialogButton, { key: "Escape" });
+    expect(onCancelSelection).not.toHaveBeenCalled();
+    dialog.remove();
+  });
 });
