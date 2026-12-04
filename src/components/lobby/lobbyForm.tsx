@@ -23,6 +23,7 @@ import {
   ONLINE_UNAVAILABLE,
 } from "@/lib/matchmaking";
 import { t, getDifficultyLabel, useStrings } from "@/i18n/language";
+import { warmUpSolver } from "@/game/ai";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -52,6 +53,7 @@ import {
   Hash,
   TriangleAlert,
   Settings2,
+  Crown,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { getOrCreateGuestIdentity, sanitizeDisplayName, saveDisplayName } from "@/lib/identity";
@@ -352,6 +354,26 @@ export function LobbyForm({ roomInvite, initialOnlineSetup, onStart, onReplayTut
     return true;
   }, [onlineUnavailable, payload, onStart]);
 
+  const startChallenge = useCallback(() => {
+    warmUpSolver(GameVariants.VANISH);
+    const err = validate(payload);
+    if (err) {
+      setError(err);
+      return;
+    }
+    setError(null);
+    saveDisplayName(payload.displayName);
+    onStart({
+      ...payload,
+      gameMode: GameModes.VS_COMPUTER,
+      variant: GameVariants.VANISH,
+      challenge: true,
+      aiDifficulty: AI_Difficulty.MASTER,
+      opponentType: PlayerTypes.COMPUTER,
+      onlineRoomId: "",
+    });
+  }, [payload, onStart]);
+
   const handleSubmit = useCallback(
     (event: React.FormEvent<HTMLFormElement>) => {
       event.preventDefault();
@@ -438,6 +460,24 @@ export function LobbyForm({ roomInvite, initialOnlineSetup, onStart, onReplayTut
                 savePreferences({ turnDurationMs: next });
               }}
             />
+          )}
+
+          {gameMode === GameModes.VS_COMPUTER && (
+            <button
+              type="button"
+              onClick={startChallenge}
+              className={cn(
+                "glass-interactive flex w-full items-center gap-3 rounded-xl border border-black/10 px-4 py-3 text-left transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1 dark:border-white/10",
+              )}
+            >
+              <Crown className="size-5 shrink-0 text-amber-500" aria-hidden="true" />
+              <span className="flex min-w-0 flex-col gap-0.5">
+                <span className="text-sm font-semibold">{t("challenge.title")}</span>
+                <span className="text-xs leading-snug text-muted-foreground">
+                  {t("challenge.subtitle")}
+                </span>
+              </span>
+            </button>
           )}
 
           {gameMode === GameModes.ONLINE && (

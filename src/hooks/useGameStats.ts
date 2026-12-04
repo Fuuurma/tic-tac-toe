@@ -25,6 +25,7 @@ export type StatsBreakdown = Record<string, StatsBucket>;
 interface StatsContext {
   gameMode: GameMode;
   aiDifficulty?: AI_Difficulty;
+  challenge?: boolean;
 }
 
 export interface GameStats {
@@ -59,13 +60,18 @@ const DEFAULT_STATS: GameStats = {
 
 const storageKey = (guestId: string) => `tic-tac-toe:stats:${guestId}`;
 
+export const CHALLENGE_BREAKDOWN_KEY = `${GameModes.VS_COMPUTER}:CHALLENGE`;
+
 export const breakdownKey = (
   gameMode: GameMode,
   aiDifficulty?: AI_Difficulty,
+  challenge?: boolean,
 ): string =>
-  gameMode === GameModes.VS_COMPUTER && aiDifficulty
-    ? `${gameMode}:${aiDifficulty}`
-    : gameMode;
+  gameMode === GameModes.VS_COMPUTER && challenge
+    ? CHALLENGE_BREAKDOWN_KEY
+    : gameMode === GameModes.VS_COMPUTER && aiDifficulty
+      ? `${gameMode}:${aiDifficulty}`
+      : gameMode;
 
 const isFiniteNonNegative = (v: unknown): v is number =>
   typeof v === "number" && Number.isFinite(v) && v >= 0;
@@ -207,7 +213,7 @@ export function useGameStats() {
     (context: StatsContext, won: boolean) => {
       // Only vs Computer splits by difficulty; a friend or online result
       // has no difficulty to attribute it to.
-      const key = breakdownKey(context.gameMode, context.aiDifficulty);
+      const key = breakdownKey(context.gameMode, context.aiDifficulty, context.challenge);
       // F791: merge into the FRESH stored snapshot, not React state —
       // another tab shares this guest identity (it lives in localStorage)
       // and may have recorded games since this hook last rendered. The
@@ -314,16 +320,24 @@ export const breakdownRows = (
       bucket: { wins: earlierWins, losses: earlierLosses },
     });
   }
-  const push = (gameMode: GameMode, difficulty?: AI_Difficulty) => {
-    const key = breakdownKey(gameMode, difficulty);
+  const push = (gameMode: GameMode, difficulty?: AI_Difficulty, challenge?: boolean) => {
+    const key = breakdownKey(gameMode, difficulty, challenge);
     rows.push({
       key,
-      label:
-        gameMode === GameModes.VS_COMPUTER && difficulty
+      label: challenge
+        ? t("challenge.title")
+        : gameMode === GameModes.VS_COMPUTER && difficulty
           ? getDifficultyLabel(difficulty)
           : MODE_LABELS(gameMode),
       bucket: breakdown[key] ?? DEFAULT_BUCKET,
     });
+  };
+
+  const pushComputerRows = () => {
+    for (const difficulty of Object.values(AI_Difficulty)) {
+      push(GameModes.VS_COMPUTER, difficulty);
+    }
+    if (!isEmpty(CHALLENGE_BREAKDOWN_KEY)) push(GameModes.VS_COMPUTER, undefined, true);
   };
 
   const isEmpty = (key: string) => {
@@ -332,9 +346,7 @@ export const breakdownRows = (
   };
 
   if (currentMode === GameModes.VS_COMPUTER) {
-    for (const difficulty of Object.values(AI_Difficulty)) {
-      push(GameModes.VS_COMPUTER, difficulty);
-    }
+    pushComputerRows();
   } else if (currentMode) {
     push(currentMode);
   }
@@ -347,13 +359,11 @@ export const breakdownRows = (
     if (gameMode === currentMode) continue;
     const keys =
       gameMode === GameModes.VS_COMPUTER
-        ? Object.values(AI_Difficulty).map((d) => breakdownKey(gameMode, d))
+        ? [...Object.values(AI_Difficulty).map((d) => breakdownKey(gameMode, d)), CHALLENGE_BREAKDOWN_KEY]
         : [breakdownKey(gameMode)];
     if (!keys.some((key) => !isEmpty(key))) continue;
     if (gameMode === GameModes.VS_COMPUTER) {
-      for (const difficulty of Object.values(AI_Difficulty)) {
-        push(gameMode, difficulty);
-      }
+      pushComputerRows();
     } else {
       push(gameMode);
     }

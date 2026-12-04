@@ -132,6 +132,7 @@ export interface GameSetup {
   opponentShape: SymbolShape;
   gameMode: GameMode;
   variant: GameVariant;
+  challenge?: boolean;
   turnDurationMs?: number | null;
   aiDifficulty: AI_Difficulty;
   opponentName: string;

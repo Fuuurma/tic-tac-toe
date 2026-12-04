@@ -41,6 +41,7 @@ export interface GameState {
   moves: Record<PlayerSymbol, number[]>;
   gameMode: GameMode;
   variant?: GameVariant;
+  challenge?: boolean;
   turnDurationMs?: number | null;
   nextToRemove: Record<PlayerSymbol, number | null>;
   maxMoves: number;
@@ -127,6 +128,7 @@ export const turnDurationOf = (state: GameState): number | null =>
 interface InitialGameStateInput {
   gameMode: GameMode;
   variant?: GameVariant;
+  challenge?: boolean;
   turnDurationMs?: number | null;
   playerXName: string;
   playerOName: string;
@@ -157,6 +159,7 @@ export const createInitialGameState = (
     gameStatus: GameStatus.ACTIVE,
     gameMode: input.gameMode,
     variant: input.variant ?? GameVariants.VANISH,
+    challenge: input.challenge,
     turnDurationMs: input.turnDurationMs,
     aiDifficulty: input.aiDifficulty,
     turnTimeRemaining:

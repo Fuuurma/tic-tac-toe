@@ -20,7 +20,8 @@ source is `public/privacy.html`.
 - Vite 8 + React 19 + TypeScript
 - Tailwind CSS v4
 - Shared Cloudflare Worker + Durable Object WebSocket relay
-- Client-side AI with three levels: Easy (weighted random with center/corner preference), Normal (depth-4 eviction-aware alpha-beta Minimax with varied equal-score choices), Hard (depth-8 cycle-safe alpha-beta Minimax), and Master (perfect play from an exhaustive retrograde solver over both rule variants)
+- Client-side AI with three levels: Easy (weighted random with center/corner preference), Normal (depth-4 eviction-aware alpha-beta Minimax with varied equal-score choices), Hard (depth-8 cycle-safe alpha-beta Minimax), and Master (perfect play from an exhaustive retrograde solver over all three rule variants)
+- Master Challenge (vs Computer): play X in Vanish against Master and find the 7-move forced win; a Hint button shows a fastest-winning cell, and unassisted solves keep a best score
 - Vitest + Playwright
 - Cloudflare Pages for the static build
 

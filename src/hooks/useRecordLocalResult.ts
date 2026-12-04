@@ -23,7 +23,7 @@ export function useRecordLocalResult(
   { recordWin, recordLoss }: Recorder,
 ) {
   const recordedGameId = useRef(-1);
-  const { gameMode, gameStatus, moveCount, winner, aiDifficulty } = gameState;
+  const { gameMode, gameStatus, moveCount, winner, aiDifficulty, challenge } = gameState;
 
   useEffect(() => {
     if (gameStatus === GameStatus.ACTIVE && moveCount === 0) {
@@ -36,8 +36,9 @@ export function useRecordLocalResult(
     const context = {
       gameMode,
       aiDifficulty: gameMode === GameModes.VS_COMPUTER ? aiDifficulty : undefined,
+      challenge: gameMode === GameModes.VS_COMPUTER ? challenge : undefined,
     };
     if (winner === humanSymbol) recordWin(context);
     else recordLoss(context);
-  }, [gameMode, gameStatus, moveCount, winner, aiDifficulty, humanSymbol, recordWin, recordLoss]);
+  }, [gameMode, gameStatus, moveCount, winner, aiDifficulty, challenge, humanSymbol, recordWin, recordLoss]);
 }

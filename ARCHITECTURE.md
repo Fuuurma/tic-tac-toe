@@ -80,6 +80,7 @@ Everything from here down is how it works and why. The visual contract is
 - `GAME_RULES.MAX_MOVES_PER_PLAYER = 3`
 - `BOARD_SIZE = 9`
 - AI difficulties: EASY (weighted random with center/corner preference), NORMAL (depth-4 eviction-aware alpha-beta Minimax with randomized equal-score choices), HARD (depth-8 cycle-safe alpha-beta Minimax with stable best play), MASTER (perfect play: a retrograde solver in `src/game/solver.ts` exhaustively solves all three variants once per session — Vanish is a forced win in 13 plies for the opener on an edge, Move and Slide loop forever — and the policy plays fastest wins, slowest losses and maximum-trap undecided moves)
+- Master Challenge: `GameSetup.challenge` (local only, never on the wire) starts Vanish with the human as X against MASTER; `src/game/challenge.ts` reads the solver for the forced-win countdown and fastest-winning hints, results file under the `VS_COMPUTER:CHALLENGE` stats key, and the best unassisted solve lives in `tic-tac-toe:challenge-best:<guestId>`
 - Helpers in `constants.ts`: `oppositeSymbol(symbol)`, `randomPlayerSymbol()`, `oppositeColor(color)` — use these instead of inline ternaries
 
 ## Online Match Modes

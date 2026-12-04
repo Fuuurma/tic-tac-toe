@@ -1659,6 +1659,9 @@
     "c71a392a305103fc": 1,
     "e9ccc0b98c84a742": 1
   },
+  "src/hooks/useChallenge.test.tsx": {
+    "15f6e8f490cf6db6": 1
+  },
   "src/hooks/useDismissOnOutsidePress.ts": {
     "64a8054329f1fc5f": 1,
     "c4a611fcfe220eac": 1
@@ -2197,6 +2200,9 @@
     "f561dfa53866125f": 1,
     "f9653320d2db2172": 1,
     "fa6374c6d8204ff5": 1
+  },
+  "src/lib/challengeBest.test.ts": {
+    "15f6e8f490cf6db6": 1
   },
   "src/lib/ctaStyle.ts": {
     "cad04cd0f0788fea": 1

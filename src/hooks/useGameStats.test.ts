@@ -207,6 +207,19 @@ describe("breakdown storage", () => {
 });
 
 describe("breakdownKey", () => {
+  it("files a challenge under its own key, not Master's", () => {
+    expect(breakdownKey(GameModes.VS_COMPUTER, AI_Difficulty.MASTER, true)).toBe(
+      "VS_COMPUTER:CHALLENGE",
+    );
+    expect(breakdownKey(GameModes.VS_COMPUTER, AI_Difficulty.MASTER)).toBe(
+      "VS_COMPUTER:MASTER",
+    );
+  });
+
+  it("ignores the challenge flag for modes that have none", () => {
+    expect(breakdownKey(GameModes.VS_FRIEND, undefined, true)).toBe("VS_FRIEND");
+  });
+
   it("splits vs Computer by difficulty", () => {
     expect(breakdownKey(GameModes.VS_COMPUTER, AI_Difficulty.EASY)).toBe(
       "VS_COMPUTER:EASY",

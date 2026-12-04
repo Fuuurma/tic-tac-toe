@@ -1,5 +1,5 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from "react";
-import { Loader2 } from "lucide-react";
+import { Lightbulb, Loader2 } from "lucide-react";
 import { ErrorBoundary } from "@/components/errorBoundary";
 import {
   AI_Difficulty,
@@ -29,6 +29,8 @@ import {
 } from "@/components/lobby/playerSettingsSheet";
 import { setUpdatePromptGameActive } from "@/components/updatePromptStore";
 import { useLocalGame } from "@/hooks/useLocalGame";
+import { useChallenge } from "@/hooks/useChallenge";
+import { readChallengeBest, writeChallengeBest } from "@/lib/challengeBest";
 import { useGameStats } from "@/hooks/useGameStats";
 import { useRecordLocalResult } from "@/hooks/useRecordLocalResult";
 import { useDocumentHidden } from "@/hooks/useDocumentHidden";
@@ -47,7 +49,7 @@ import {
 import { getOrCreateGuestIdentity, saveDisplayName } from "@/lib/identity";
 import { shouldShowOnboarding } from "@/lib/onboarding";
 import { loadPreferences, savePreferences } from "@/lib/preferences";
-import { t } from "@/i18n/language";
+import { t, useStrings } from "@/i18n/language";
 
 const OnlineGameSurface = lazy(() =>
   import("./components/game/onlineGameSurface").then((m) => ({ default: m.OnlineGameSurface })),
@@ -326,6 +328,7 @@ function LocalGameSurface({
       aiDifficulty: opponentSettings.aiDifficulty,
       opponentType: opponentSettings.opponentType,
       variant: config.variant,
+      challenge: config.challenge,
       turnDurationMs: config.turnDurationMs,
     }),
     [
@@ -339,6 +342,7 @@ function LocalGameSurface({
       opponentSettings.aiDifficulty,
       opponentSettings.opponentType,
       config.variant,
+      config.challenge,
       config.turnDurationMs,
     ],
   );
@@ -348,6 +352,32 @@ function LocalGameSurface({
   const gameStats = useGameStats();
   const { stats } = gameStats;
   useRecordLocalResult(gameState, humanSymbol, gameStats);
+  const challenge = useChallenge(gameState, config.challenge === true);
+
+  const challengeWon =
+    config.challenge === true &&
+    gameState.winner !== null &&
+    gameState.winner === humanSymbol &&
+    challenge?.assisted === false;
+  const challengeXMoves = Math.ceil(gameState.moveCount / 2);
+  useEffect(() => {
+    if (!challengeWon) return;
+    const prev = readChallengeBest();
+    if (prev === null || challengeXMoves < prev) writeChallengeBest(challengeXMoves);
+  }, [challengeWon, challengeXMoves]);
+
+  let challengeMessage: string | null = null;
+  if (config.challenge === true && gameState.winner !== null) {
+    if (gameState.winner !== humanSymbol) {
+      challengeMessage = t("challenge.held");
+    } else if (challenge?.assisted) {
+      challengeMessage = t("challenge.solvedAssisted");
+    } else {
+      const prev = readChallengeBest();
+      const best = prev === null ? challengeXMoves : Math.min(prev, challengeXMoves);
+      challengeMessage = t("challenge.solved", { count: challengeXMoves, best });
+    }
+  }
   const [panelPaused, setPanelPaused] = useState(false);
   const hidden = useDocumentHidden();
 
@@ -374,7 +404,7 @@ function LocalGameSurface({
               ? gameState.aiDifficulty
               : undefined
           }
-          message={gameState.turnNotice ?? ""}
+          message={challengeMessage ?? gameState.turnNotice ?? ""}
           moveSelection={selectedIndex !== null ? "placed" : selectableIndices.length > 0 ? "picking" : null}
           onNewGame={handleReset}
           onExit={() => {
@@ -394,6 +424,16 @@ function LocalGameSurface({
         />
       </div>
       <div className="flex min-h-0 flex-1 flex-col justify-center max-sm:order-5 landscape-short:min-w-0 landscape-short:flex-1">
+        {challenge && (
+          <ChallengeStrip
+            started={gameState.moves[PlayerSymbol.X].length > 0}
+            forced={challenge.forced}
+            movesLeft={challenge.movesLeft}
+            hintEnabled={challenge.hintEnabled}
+            gameOver={gameState.winner !== null}
+            onHint={challenge.requestHint}
+          />
+        )}
         <LocalBoard
           gameState={gameState}
           paused={paused}
@@ -402,6 +442,7 @@ function LocalGameSurface({
           selectedIndex={selectedIndex}
           targetIndices={targetIndices}
           targetsAreSlides={variantOf(gameState) === GameVariants.SLIDE}
+          hintIndex={challenge?.hintIndex ?? null}
           onCancelSelection={cancelSelection}
         />
       </div>
@@ -431,6 +472,40 @@ function LocalGameSurface({
           setHowToPlayOpen(true);
         }}
       />
+    </div>
+  );
+}
+
+function ChallengeStrip({
+  started,
+  forced,
+  movesLeft,
+  hintEnabled,
+  gameOver,
+  onHint,
+}: {
+  started: boolean;
+  forced: boolean;
+  movesLeft: number;
+  hintEnabled: boolean;
+  gameOver: boolean;
+  onHint: () => void;
+}) {
+  useStrings();
+  return (
+    <div className="mx-auto mb-2 flex w-full items-center justify-between gap-2 px-1">
+      <span role="status" className="text-xs font-medium text-muted-foreground">
+        {!started ? "" : forced ? t("challenge.forcedWin", { count: movesLeft }) : t("challenge.slipped")}
+      </span>
+      <button
+        type="button"
+        onClick={onHint}
+        disabled={!hintEnabled || gameOver}
+        className="glass-interactive inline-flex items-center gap-1.5 rounded-lg border border-black/10 px-2.5 py-1.5 text-xs font-medium transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed disabled:opacity-50 dark:border-white/10"
+      >
+        <Lightbulb className="size-3.5 text-amber-500" aria-hidden="true" />
+        {t("challenge.hint")}
+      </button>
     </div>
   );
 }

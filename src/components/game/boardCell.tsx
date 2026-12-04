@@ -245,7 +245,7 @@ function getBoardCellClassName({
   return cn(
     "relative flex aspect-square items-center justify-center rounded-xl transition-all duration-200",
     "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2",
-    !isWinningCell && !isNextToRemove && !value && !(moveTarget && !isDisabled) && "glass-cell",
+    !isWinningCell && !isNextToRemove && !value && !(moveTarget && !isDisabled) && !(isHint && !isDisabled) && "glass-cell",
     !isDisabled && !value && "cursor-pointer",
     !isDisabled && !value && "hover:border-[rgb(var(--player-color)/0.5)] hover:bg-[rgb(var(--player-color)/0.1)]",
     !isDisabled && value && "hover:shadow-sm",

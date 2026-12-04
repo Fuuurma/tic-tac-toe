@@ -41,6 +41,7 @@ export interface LocalGameInput {
   aiDifficulty?: AI_Difficulty;
   opponentType?: import("@/game/constants").PlayerType;
   variant?: import("@/game/constants").GameVariant;
+  challenge?: boolean;
   turnDurationMs?: number | null;
 }
 
@@ -57,12 +58,15 @@ function buildInitialState(input: LocalGameInput, humanSymbol: PlayerSymbol): Ga
     aiDifficulty: input.aiDifficulty,
     opponentType: input.opponentType,
     variant: input.variant,
+    challenge: input.challenge,
     turnDurationMs: input.turnDurationMs,
   });
 }
 
 export function useLocalGame(input: LocalGameInput) {
-  const [humanSymbol, setHumanSymbol] = useState<PlayerSymbol>(randomPlayerSymbol);
+  const [humanSymbol, setHumanSymbol] = useState<PlayerSymbol>(() =>
+    input.challenge ? PlayerSymbol.X : randomPlayerSymbol(),
+  );
   const [gameState, setGameState] = useState<GameState>(() =>
     buildInitialState(input, humanSymbol),
   );
@@ -163,7 +167,7 @@ export function useLocalGame(input: LocalGameInput) {
     // the game state together. Without this, humanSymbol would stay stale
     // after a reset and recordWin/recordLoss would attribute the result to
     // the wrong player.
-    const newSymbol = randomPlayerSymbol();
+    const newSymbol = input.challenge ? PlayerSymbol.X : randomPlayerSymbol();
     setHumanSymbol(newSymbol);
     setRoundId((id) => id + 1);
     setGameState(buildInitialState(input, newSymbol));
