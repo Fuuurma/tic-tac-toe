@@ -11,10 +11,6 @@ import { ChevronRight } from "lucide-react";
 const clockShortLabel = (value: number | null): string =>
   value === null ? t("timer.off") : `${value / 1000}s`;
 
-export function clockSummaryLabel(value: number | null): string {
-  return clockShortLabel(value);
-}
-
 export function GameOptionsSummary({
   variantLabel,
   turnDurationMs,
@@ -37,7 +33,7 @@ export function GameOptionsSummary({
         <span className="truncate text-sm font-semibold text-foreground">
           {variantLabel}
           <span aria-hidden="true"> · </span>
-          {clockSummaryLabel(turnDurationMs)}
+          {clockShortLabel(turnDurationMs)}
         </span>
       </span>
       <ChevronRight className="size-4 shrink-0 text-muted-foreground/70" aria-hidden="true" />

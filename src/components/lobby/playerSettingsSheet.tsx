@@ -383,13 +383,10 @@ export function MatchupRow({
             aria-label={t("settings.editOpponent")}
             className="flex min-w-0 flex-1 items-center justify-end gap-2.5 rounded-lg px-2 text-right transition-colors duration-150 hover:bg-foreground/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
           >
-            <span className="flex min-w-0 items-center gap-1.5 truncate text-sm font-bold text-foreground">
-              {isAI && <Bot className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />}
-              <span className="truncate">{opponentDisplay}</span>
+            <span className="flex min-w-0 flex-col items-end leading-tight">
+              <span className="max-w-full truncate text-sm font-bold text-foreground">{opponentDisplay}</span>
               {isAI && aiDifficultyLabel && (
-                <span className="shrink-0 text-xs font-medium text-muted-foreground">
-                  {aiDifficultyLabel}
-                </span>
+                <span className="text-xs font-medium text-muted-foreground">{aiDifficultyLabel}</span>
               )}
             </span>
             <span
