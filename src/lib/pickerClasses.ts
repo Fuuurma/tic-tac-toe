@@ -45,5 +45,5 @@ export function pickerTileClass(
   selected: boolean,
   weight: PickerWeight = "compact",
 ): string {
-  return selected ? SELECTED[weight] : UNSELECTED;
+  return `${selected ? SELECTED[weight] : UNSELECTED} motion-safe:active:scale-[0.97]`;
 }

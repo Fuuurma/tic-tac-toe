@@ -111,9 +111,15 @@ export const BoardCell = memo(
           if (value !== null && !props.isSelectable) return;
           onClick(index);
         }}
-        onMouseEnter={() => onHover?.(index)}
-        onMouseLeave={() => onHover?.(null)}
-        onFocus={() => onHover?.(index)}
+        onPointerEnter={(event) => {
+          if (event.pointerType === "mouse") onHover?.(index);
+        }}
+        onPointerLeave={(event) => {
+          if (event.pointerType === "mouse") onHover?.(null);
+        }}
+        onFocus={(event) => {
+          if (event.currentTarget.matches(":focus-visible")) onHover?.(index);
+        }}
         onBlur={() => onHover?.(null)}
         className={getBoardCellClassName(props)}
         style={
@@ -246,7 +252,7 @@ function getBoardCellClassName({
     "relative flex aspect-square items-center justify-center rounded-xl transition-all duration-200",
     "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2",
     !isWinningCell && !isNextToRemove && !value && !(moveTarget && !isDisabled) && !(isHint && !isDisabled) && "glass-cell",
-    !isDisabled && !value && "cursor-pointer",
+    !isDisabled && !value && "cursor-pointer motion-safe:active:scale-[0.97]",
     !isDisabled && !value && "hover:border-[rgb(var(--player-color)/0.5)] hover:bg-[rgb(var(--player-color)/0.1)]",
     !isDisabled && value && "hover:shadow-sm",
     isSelectable && !isSelected && !isDisabled && "cursor-pointer hover:border-[rgb(var(--cell-rgb)/0.6)]",

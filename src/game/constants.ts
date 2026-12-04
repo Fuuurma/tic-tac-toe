@@ -102,8 +102,8 @@ export const REMATCH_TIMEOUT_MS = 30_000;
 // 30s reconnect grace so a dropped-but-seated host resolves through the DO's
 // own peer-left signal before this deadline fires for a never-seated one.
 export const HOST_ABSENT_TIMEOUT_MS = 45_000;
-export const AI_MOVE_DELAY_MS = 700;
-export const AI_MOVE_DELAY_JITTER_MS = 600;
+export const AI_MOVE_DELAY_MS = 450;
+export const AI_MOVE_DELAY_JITTER_MS = 350;
 /** How long a "copied" confirmation stays on screen. Three copy affordances
  *  share it (room-code chip, invite link, share strip); it lived as a local
  *  const in one of them and as a bare `1800` in the other two. */

@@ -224,13 +224,10 @@ describe("useLocalGame computer-opening turn", () => {
   it("plays the opening move without waiting for the turn to expire", () => {
     const { result } = renderComputerOpening();
 
-    // One clock tick passes before the AI's move lands
-    // (AI delay = 700 + 0.6*600 = 1060ms, first tick at 1000ms).
-    stepSeconds(1);
-    expect(result.current.gameState.moveCount).toBe(0);
-
+    // The AI's reply lands inside the first clock second now: no tick can
+    // pass first, which is the stronger version of the same guarantee.
     act(() => {
-      vi.advanceTimersByTime(1060);
+      vi.advanceTimersByTime(AI_MOVE_DELAY_MS + 0.6 * AI_MOVE_DELAY_JITTER_MS);
     });
 
     expect(result.current.gameState.moveCount).toBe(1);
@@ -245,7 +242,7 @@ describe("useLocalGame computer-opening turn", () => {
     // Browser frames can deliver both timers in a single task; the AI's
     // commit must not be dropped by the stale-snapshot guard.
     act(() => {
-      vi.advanceTimersByTime(1060);
+      vi.advanceTimersByTime(AI_MOVE_DELAY_MS + 0.6 * AI_MOVE_DELAY_JITTER_MS);
     });
 
     expect(result.current.gameState.moveCount).toBe(1);
