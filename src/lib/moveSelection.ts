@@ -1,27 +1,4 @@
-import { isAdjacent, mustRelocate, isGameActive, variantOf, type GameState } from "@/game/logic";
-import { GameVariants } from "@/game/constants";
-
-export type RelocateClick =
-  | { kind: "pick"; from: number | null }
-  | { kind: "commit"; from: number; to: number }
-  | { kind: "ignore" };
-
-export const relocateRequired = (state: GameState): boolean =>
-  isGameActive(state) && mustRelocate(state);
-
-export const relocateClick = (
-  state: GameState,
-  index: number,
-  selectedFrom: number | null,
-): RelocateClick => {
-  const symbol = state.currentPlayer;
-  if (state.board[index] === symbol) {
-    return { kind: "pick", from: selectedFrom === index ? null : index };
-  }
-  if (state.board[index] !== null) return { kind: "ignore" };
-  if (selectedFrom === null) return { kind: "ignore" };
-  return { kind: "commit", from: selectedFrom, to: index };
-};
+import { isAdjacent, isGameActive, variantOf, variantRules, type GameState } from "@/game/logic";
 
 export const selectionKey = (state: GameState, paused: boolean): string =>
   `${state.moveCount}:${state.currentPlayer}:${paused}`;
@@ -34,17 +11,17 @@ export type SelectionClick =
 
 export const selectionInteraction = (state: GameState): boolean => {
   if (!isGameActive(state)) return false;
-  const variant = variantOf(state);
-  if (variant === GameVariants.VANISH) return false;
+  if (variantRules(variantOf(state)).shiftScope === "none") return false;
   return state.moves[state.currentPlayer].length >= state.maxMoves;
 };
 
 export const shiftTargets = (state: GameState, from: number): number[] => {
-  const anywhere = variantOf(state) === GameVariants.MOVE;
+  const scope = variantRules(variantOf(state)).shiftScope;
+  if (scope === "none") return [];
   const targets: number[] = [];
   for (let cell = 0; cell < state.board.length; cell += 1) {
     if (state.board[cell] !== null) continue;
-    if (!anywhere && !isAdjacent(from, cell)) continue;
+    if (scope === "adjacent" && !isAdjacent(from, cell)) continue;
     targets.push(cell);
   }
   return targets;
@@ -56,6 +33,7 @@ export const selectionClick = (
   selectedFrom: number | null,
 ): SelectionClick => {
   const symbol = state.currentPlayer;
+  const placesAtMax = variantRules(variantOf(state)).placementAtMax;
   if (state.board[index] === symbol) {
     return { kind: "pick", from: selectedFrom === index ? null : index };
   }
@@ -64,9 +42,9 @@ export const selectionClick = (
     if (shiftTargets(state, selectedFrom).includes(index)) {
       return { kind: "commit", from: selectedFrom, to: index };
     }
-    if (variantOf(state) === GameVariants.SLIDE) return { kind: "pick", from: null };
+    if (placesAtMax) return { kind: "pick", from: null };
     return { kind: "ignore" };
   }
-  if (variantOf(state) === GameVariants.SLIDE) return { kind: "place", to: index };
+  if (placesAtMax) return { kind: "place", to: index };
   return { kind: "ignore" };
 };

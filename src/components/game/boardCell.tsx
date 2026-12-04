@@ -240,17 +240,19 @@ function getBoardCellClassName({
   isHint,
   isSelectable,
   isSelected,
+  moveTarget,
 }: BoardCellProps): string {
   return cn(
     "relative flex aspect-square items-center justify-center rounded-xl transition-all duration-200",
     "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2",
-    !isWinningCell && !isNextToRemove && !value && "glass-cell",
+    !isWinningCell && !isNextToRemove && !value && !(moveTarget && !isDisabled) && "glass-cell",
     !isDisabled && !value && "cursor-pointer",
     !isDisabled && !value && "hover:border-[rgb(var(--player-color)/0.5)] hover:bg-[rgb(var(--player-color)/0.1)]",
     !isDisabled && value && "hover:shadow-sm",
     isSelectable && !isSelected && !isDisabled && "cursor-pointer hover:border-[rgb(var(--cell-rgb)/0.6)]",
     isSelected && "border-2 border-[rgb(var(--cell-rgb)/0.9)] bg-[rgb(var(--cell-rgb)/0.22)] shadow-lg motion-safe:scale-105 motion-safe:-translate-y-0.5",
     isDisabled && !value && "cursor-not-allowed opacity-50",
+    moveTarget && !value && !isDisabled && "border-2 border-dashed border-[rgb(var(--player-color)/0.7)] bg-[rgb(var(--player-color)/0.14)]",
     isHint && !value && !isDisabled && "animate-pulse-slow border-[rgb(var(--player-color)/0.7)] bg-[rgb(var(--player-color)/0.14)] ring-2 ring-[rgb(var(--player-color)/0.45)]",
     // One step up from the occupied tint (--cell-tint-alpha 0.16), in the
     // mark's own colour: the same idea, asserted.

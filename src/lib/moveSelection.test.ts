@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { Color, GameModes, GameVariants, PlayerSymbol } from "@/game/constants";
 import { createInitialGameState, makeMove, type GameState } from "@/game/logic";
-import { relocateClick, relocateRequired, selectionKey } from "./moveSelection";
+import { selectionClick, selectionInteraction, selectionKey } from "./moveSelection";
 
 const relocateGame = (): GameState => {
   let state = createInitialGameState({
@@ -24,27 +24,27 @@ const relocateGame = (): GameState => {
 describe("moveSelection", () => {
   it("requires relocation exactly once the mover holds a full set", () => {
     const state = relocateGame();
-    expect(relocateRequired(state)).toBe(true);
+    expect(selectionInteraction(state)).toBe(true);
     const vanish = { ...state, variant: GameVariants.VANISH } as GameState;
-    expect(relocateRequired({ ...vanish, nextToRemove: { X: 0, O: null } } as GameState)).toBe(false);
+    expect(selectionInteraction({ ...vanish, nextToRemove: { X: 0, O: null } } as GameState)).toBe(false);
   });
 
   it("picks up an own mark, toggles the lifted one off, switches between marks", () => {
     const state = relocateGame();
-    expect(relocateClick(state, 0, null)).toEqual({ kind: "pick", from: 0 });
-    expect(relocateClick(state, 0, 0)).toEqual({ kind: "pick", from: null });
-    expect(relocateClick(state, 1, 0)).toEqual({ kind: "pick", from: 1 });
+    expect(selectionClick(state, 0, null)).toEqual({ kind: "pick", from: 0 });
+    expect(selectionClick(state, 0, 0)).toEqual({ kind: "pick", from: null });
+    expect(selectionClick(state, 1, 0)).toEqual({ kind: "pick", from: 1 });
   });
 
   it("commits only onto an empty cell with a mark lifted", () => {
     const state = relocateGame();
-    expect(relocateClick(state, 2, null)).toEqual({ kind: "ignore" });
-    expect(relocateClick(state, 2, 8)).toEqual({ kind: "commit", from: 8, to: 2 });
+    expect(selectionClick(state, 2, null)).toEqual({ kind: "ignore" });
+    expect(selectionClick(state, 2, 8)).toEqual({ kind: "commit", from: 8, to: 2 });
   });
 
   it("ignores clicks on the opponent's marks", () => {
     const state = relocateGame();
-    expect(relocateClick(state, 3, 8)).toEqual({ kind: "ignore" });
+    expect(selectionClick(state, 3, 8)).toEqual({ kind: "ignore" });
   });
 
   it("the selection key moves with the turn and the pause flag", () => {

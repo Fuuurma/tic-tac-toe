@@ -369,7 +369,7 @@ export const legalMovesFor = (state: GameState, symbol: PlayerSymbol): Move[] =>
 };
 
 export const mustRelocate = (state: GameState): boolean =>
-  variantOf(state) === GameVariants.MOVE &&
+  !variantRules(variantOf(state)).placementAtMax &&
   state.moves[state.currentPlayer].length >= state.maxMoves;
 
 export const legalMoves = (state: GameState): Move[] => {
