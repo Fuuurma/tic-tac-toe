@@ -1,11 +1,45 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { GameVariants } from "@/game/constants";
 import { buildTables, installSolution, readySolution, solve } from "@/game/solver";
 import { installWorkerMessage, requestSolutions, subscribeSolverReady } from "./solverClient";
 
 describe("solverClient", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.resetModules();
+  });
+
   it("requestSolutions is a no-op without Worker support", () => {
     expect(() => requestSolutions([GameVariants.MOVE])).not.toThrow();
+  });
+
+  it("drops the worker on error so a later requestSolutions retries", async () => {
+    const instances: Array<{
+      onmessage: ((event: unknown) => void) | null;
+      onerror: ((event: unknown) => void) | null;
+      posted: unknown[];
+    }> = [];
+    class MockWorker {
+      onmessage: ((event: unknown) => void) | null = null;
+      onerror: ((event: unknown) => void) | null = null;
+      posted: unknown[] = [];
+      constructor() {
+        instances.push(this);
+      }
+      postMessage(message: unknown) {
+        this.posted.push(message);
+      }
+    }
+    vi.stubGlobal("Worker", MockWorker);
+    const client = await import("./solverClient");
+    client.requestSolutions([GameVariants.MOVE]);
+    expect(instances).toHaveLength(1);
+    expect(instances[0].posted).toEqual([[GameVariants.MOVE]]);
+
+    instances[0].onerror?.(new Error("boom"));
+    client.requestSolutions([GameVariants.MOVE]);
+    expect(instances).toHaveLength(2);
+    expect(instances[1].posted).toEqual([[GameVariants.MOVE]]);
   });
 
   it("installs tables from a posted message and notifies subscribers", () => {

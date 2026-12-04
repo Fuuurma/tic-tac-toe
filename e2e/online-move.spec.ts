@@ -64,8 +64,10 @@ test("a created Move room lets both sides relocate and wins on the completing mo
   await hostPage.goto("/");
   await hostPage.getByRole("radio", { name: "Online", exact: true }).click();
   await hostPage.getByRole("radio", { name: "Create", exact: true }).click();
+  await hostPage.getByRole("button", { name: "Game options" }).click();
   await hostPage.getByRole("radio", { name: "Move", exact: true }).click();
   await hostPage.getByRole("radio", { name: "20 seconds", exact: true }).click();
+  await hostPage.getByRole("button", { name: "Close" }).click();
   await hostPage.getByRole("button", { name: "Edit your player settings" }).click();
   await hostPage.getByLabel("Your name", { exact: true }).fill("Host");
   await hostPage.getByRole("button", { name: "Close" }).click();

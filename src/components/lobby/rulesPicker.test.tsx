@@ -20,6 +20,10 @@ beforeEach(() => {
   window.localStorage.clear();
 });
 
+const openOptions = () => {
+  fireEvent.click(screen.getByRole("button", { name: "Game options" }));
+};
+
 const submitLobby = (container: HTMLElement) => {
   const form = container.querySelector("form");
   if (!form) throw new Error("lobby form not rendered");
@@ -29,6 +33,7 @@ const submitLobby = (container: HTMLElement) => {
 describe("LobbyForm rules picker", () => {
   it("shows the rules picker for vs Computer with Vanish preselected", () => {
     render(<LobbyForm onStart={vi.fn()} />);
+    openOptions();
     const group = screen.getByRole("radiogroup", { name: "Rules" });
     expect(group).toBeTruthy();
     expect(screen.getByRole("radio", { name: "Vanish" }).getAttribute("aria-checked")).toBe("true");
@@ -39,30 +44,32 @@ describe("LobbyForm rules picker", () => {
   it("shows the rules picker for vs Friend", () => {
     render(<LobbyForm onStart={vi.fn()} />);
     fireEvent.click(screen.getByRole("radio", { name: "vs Friend" }));
+    openOptions();
     expect(screen.getByRole("radiogroup", { name: "Rules" })).toBeTruthy();
   });
 
-  it("hides the rules picker for Online quick match", () => {
+  it("hides the game options row for Online quick match", () => {
     render(
       <LobbyForm
         onStart={vi.fn()}
         initialOnlineSetup={{ gameMode: GameModes.ONLINE, onlineAction: "quick", onlineRoomId: "" }}
       />,
     );
-    expect(screen.queryByRole("radiogroup", { name: "Rules" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Game options" })).toBeNull();
   });
 
-  it("hides the rules picker for Online join — the host's rules govern", () => {
+  it("hides the game options row for Online join — the host's rules govern", () => {
     render(<LobbyForm onStart={vi.fn()} />);
     fireEvent.click(screen.getByRole("radio", { name: "Online" }));
     fireEvent.click(screen.getByRole("radio", { name: "Join" }));
-    expect(screen.queryByRole("radiogroup", { name: "Rules" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Game options" })).toBeNull();
   });
 
   it("shows the rules picker for Online create", () => {
     render(<LobbyForm onStart={vi.fn()} />);
     fireEvent.click(screen.getByRole("radio", { name: "Online" }));
     fireEvent.click(screen.getByRole("radio", { name: "Create" }));
+    openOptions();
     expect(screen.getByRole("radiogroup", { name: "Rules" })).toBeTruthy();
   });
 
@@ -72,7 +79,9 @@ describe("LobbyForm rules picker", () => {
 
     fireEvent.click(screen.getByRole("radio", { name: "Online" }));
     fireEvent.click(screen.getByRole("radio", { name: "Create" }));
+    openOptions();
     fireEvent.click(screen.getByRole("radio", { name: "Move" }));
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
     fireEvent.click(screen.getByRole("radio", { name: "Join" }));
     fireEvent.change(screen.getByLabelText(/room code/i), { target: { value: "abc-defg" } });
     submitLobby(container);
@@ -92,6 +101,7 @@ describe("LobbyForm rules picker", () => {
 
     fireEvent.click(screen.getByRole("radio", { name: "Online" }));
     fireEvent.click(screen.getByRole("radio", { name: "Create" }));
+    openOptions();
     fireEvent.click(screen.getByRole("radio", { name: "Move" }));
     submitLobby(container);
 
@@ -107,6 +117,7 @@ describe("LobbyForm rules picker", () => {
     const onStart = vi.fn();
     const { container } = render(<LobbyForm onStart={onStart} />);
 
+    openOptions();
     fireEvent.click(screen.getByRole("radio", { name: "Move" }));
     submitLobby(container);
 
@@ -132,10 +143,12 @@ describe("LobbyForm rules picker", () => {
   it("persists the choice and preselects it on the next visit", () => {
     const onStart = vi.fn();
     const first = render(<LobbyForm onStart={onStart} />);
+    openOptions();
     fireEvent.click(screen.getByRole("radio", { name: "Move" }));
     first.unmount();
 
     render(<LobbyForm onStart={vi.fn()} />);
+    openOptions();
     expect(screen.getByRole("radio", { name: "Move" }).getAttribute("aria-checked")).toBe("true");
   });
 });

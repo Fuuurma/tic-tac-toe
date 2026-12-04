@@ -505,7 +505,8 @@ function ChallengeStrip({
 }) {
   useStrings();
   return (
-    <div className="mx-auto mb-2 flex w-full items-center justify-between gap-2 px-1">
+    <div className="mx-auto w-full max-w-md max-sm:px-4">
+      <div className="mx-auto mb-2 flex w-full max-w-[var(--board-max)] items-center justify-between gap-2">
       <span role="status" className="text-xs font-medium text-muted-foreground">
         {!started ? "" : forced ? t("challenge.forcedWin", { count: movesLeft }) : t("challenge.slipped")}
       </span>
@@ -518,6 +519,7 @@ function ChallengeStrip({
         <Lightbulb className="size-3.5 text-amber-500" aria-hidden="true" />
         {t("challenge.hint")}
       </button>
+      </div>
     </div>
   );
 }

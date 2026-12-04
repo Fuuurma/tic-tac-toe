@@ -23,7 +23,9 @@ test("local vs Friend Slide game: both place three, a diagonal slide completes t
 }) => {
   await page.goto("/");
   await page.getByRole("radio", { name: "vs Friend", exact: true }).click();
+  await page.getByRole("button", { name: "Game options" }).click();
   await page.getByRole("radio", { name: "Slide", exact: true }).click();
+  await page.getByRole("button", { name: "Close" }).click();
   await expect(
     page.getByText("Place (oldest vanishes) or slide a mark one step"),
   ).toBeVisible();
@@ -62,7 +64,9 @@ test("a non-adjacent empty cell never places while a mark is picked up", async (
 }) => {
   await page.goto("/");
   await page.getByRole("radio", { name: "vs Friend", exact: true }).click();
+  await page.getByRole("button", { name: "Game options" }).click();
   await page.getByRole("radio", { name: "Slide", exact: true }).click();
+  await page.getByRole("button", { name: "Close" }).click();
   await page.getByRole("button", { name: "Start Game" }).click();
   await expect(
     page.getByRole("group", { name: "Tic Tac Toe game board" }),

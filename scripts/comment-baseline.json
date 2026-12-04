@@ -1074,9 +1074,6 @@
   "src/components/lobby/gameModeSelector.tsx": {
     "00d09cb8a7aed142": 1,
     "0e5005accbebe3b0": 1,
-    "3023ff202c5ff607": 1,
-    "53fba9ae50ef7323": 1,
-    "780a05fdc01b3507": 1,
     "9420d6654258f4dc": 1,
     "b2d68d570379eff7": 1,
     "b541b1736e5a2b15": 1,
@@ -1087,6 +1084,9 @@
     "ebb3b7db701961c1": 1,
     "ee6718869117d528": 1,
     "f7be460ec36d7498": 1
+  },
+  "src/components/lobby/gameOptionsSheet.test.tsx": {
+    "15f6e8f490cf6db6": 1
   },
   "src/components/lobby/languageSwitcher.tsx": {
     "3b3e6e1c1fdeb0d0": 1
@@ -1268,9 +1268,6 @@
   "src/components/lobby/themeToggle.tsx": {
     "c8f77e8af88ad689": 1,
     "d60ae3360168f807": 1
-  },
-  "src/components/lobby/timerPicker.test.tsx": {
-    "15f6e8f490cf6db6": 1
   },
   "src/components/onboarding/onboardingFlow.test.tsx": {
     "15f6e8f490cf6db6": 1,

@@ -62,6 +62,9 @@ export const en = {
   "mode.short.online": "Online",
   "mode.group": "Game mode",
 
+  "lobby.rulesClock": "Rules & clock",
+  "lobby.gameOptions": "Game options",
+  "lobby.vs": "vs",
   "variant.group": "Rules",
   "variant.vanish": "Vanish",
   "variant.move": "Move",
@@ -74,10 +77,6 @@ export const en = {
   "timer.10": "10 seconds",
   "timer.20": "20 seconds",
   "timer.off": "No clock",
-  "timer.5.desc": "Fast turns, no drifting off",
-  "timer.10.desc": "The classic pace",
-  "timer.20.desc": "Room to think",
-  "timer.off.desc": "Take all the time you want",
 
   "lobby.start": "Start Game",
   "lobby.quickMatch": "Quick Match",
@@ -207,7 +206,6 @@ export const en = {
   "game.movePlace": "Now choose an empty cell",
   "game.slidePick": "Place a mark or pick one to slide",
   "challenge.title": "Master Challenge",
-  "challenge.subtitle": "Play X against perfect defence. A flawless line wins in 7 moves.",
   "challenge.forcedWin": "Forced win: {count} moves left",
   "challenge.slipped": "The forced win slipped away",
   "challenge.hint": "Hint",

@@ -322,6 +322,93 @@ export function PlayerSummaryCard({
   );
 }
 
+
+export function MatchupRow({
+  settings,
+  opponentName,
+  opponentColor,
+  opponentShape,
+  opponentType,
+  aiDifficultyLabel,
+  showOpponent,
+  onEditPlayer,
+  onEditOpponent,
+}: {
+  settings: PlayerSettings;
+  opponentName: string;
+  opponentColor: Color;
+  opponentShape: SymbolShape;
+  opponentType: PlayerType;
+  aiDifficultyLabel?: string;
+  showOpponent: boolean;
+  onEditPlayer: () => void;
+  onEditOpponent: () => void;
+}) {
+  const isAI = opponentType === PlayerTypes.COMPUTER;
+  const opponentDisplay =
+    opponentName || (isAI ? t("settings.aiFallback") : t("settings.opponentFallback"));
+  return (
+    <div className="glass flex h-16 items-stretch rounded-xl px-2 py-2">
+      <button
+        type="button"
+        onClick={onEditPlayer}
+        aria-label={t("settings.editPlayer")}
+        className="flex min-w-0 flex-1 items-center gap-2.5 rounded-lg px-2 text-left transition-colors duration-150 hover:bg-foreground/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+      >
+        <span
+          aria-hidden="true"
+          className={cn(
+            "flex size-10 shrink-0 items-center justify-center rounded-lg shadow-md",
+            COLOR_MARK_TEXT[settings.color],
+            COLOR_BG_CLASSES[settings.color],
+          )}
+        >
+          <SymbolShapeRenderer shape={settings.playerShape} strokeWidth={8} className="h-5 w-5" />
+        </span>
+        <span className="min-w-0 truncate text-sm font-bold text-foreground">
+          {settings.displayName || t("settings.youFallback")}
+        </span>
+      </button>
+      {showOpponent && (
+        <>
+          <span
+            aria-hidden="true"
+            className="flex shrink-0 items-center px-1 text-xs font-medium text-muted-foreground"
+          >
+            {t("lobby.vs")}
+          </span>
+          <button
+            type="button"
+            onClick={onEditOpponent}
+            aria-label={t("settings.editOpponent")}
+            className="flex min-w-0 flex-1 items-center justify-end gap-2.5 rounded-lg px-2 text-right transition-colors duration-150 hover:bg-foreground/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          >
+            <span className="flex min-w-0 items-center gap-1.5 truncate text-sm font-bold text-foreground">
+              {isAI && <Bot className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />}
+              <span className="truncate">{opponentDisplay}</span>
+              {isAI && aiDifficultyLabel && (
+                <span className="shrink-0 text-xs font-medium text-muted-foreground">
+                  {aiDifficultyLabel}
+                </span>
+              )}
+            </span>
+            <span
+              aria-hidden="true"
+              className={cn(
+                "flex size-10 shrink-0 items-center justify-center rounded-lg shadow-md",
+                COLOR_MARK_TEXT[opponentColor],
+                COLOR_BG_CLASSES[opponentColor],
+              )}
+            >
+              <SymbolShapeRenderer shape={opponentShape} strokeWidth={8} className="h-5 w-5" />
+            </span>
+          </button>
+        </>
+      )}
+    </div>
+  );
+}
+
 export function OpponentSummaryCard({
   opponentName,
   opponentColor,

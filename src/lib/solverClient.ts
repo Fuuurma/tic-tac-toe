@@ -33,6 +33,10 @@ export const requestSolutions = (variants: readonly GameVariant[]): void => {
     worker.onmessage = (event: MessageEvent<{ variant: GameVariant; tables: SolverTables }>) => {
       installWorkerMessage(event.data.variant, event.data.tables);
     };
+    worker.onerror = () => {
+      inFlight.clear();
+      worker = null;
+    };
   }
   for (const variant of missing) inFlight.add(variant);
   worker.postMessage(missing);

@@ -61,6 +61,9 @@ export const es: Record<StringKey, string> = {
   "mode.short.online": "En línea",
   "mode.group": "Modo de juego",
 
+  "lobby.rulesClock": "Reglas y reloj",
+  "lobby.gameOptions": "Opciones de partida",
+  "lobby.vs": "vs",
   "variant.group": "Reglas",
   "variant.vanish": "Desaparecer",
   "variant.move": "Mover",
@@ -73,10 +76,6 @@ export const es: Record<StringKey, string> = {
   "timer.10": "10 segundos",
   "timer.20": "20 segundos",
   "timer.off": "Sin reloj",
-  "timer.5.desc": "Turnos rápidos, sin despistes",
-  "timer.10.desc": "El ritmo clásico",
-  "timer.20.desc": "Tiempo para pensar",
-  "timer.off.desc": "Tómate todo el tiempo que quieras",
 
   "lobby.start": "Empezar",
   "lobby.quickMatch": "Partida rápida",
@@ -208,7 +207,6 @@ export const es: Record<StringKey, string> = {
   "game.movePlace": "Ahora elige una casilla vacía",
   "game.slidePick": "Coloca una marca o elige una para deslizarla",
   "challenge.title": "Desafío Maestro",
-  "challenge.subtitle": "Juega con X contra una defensa perfecta. Una línea impecable gana en 7 jugadas.",
   "challenge.forcedWin": "Victoria forzada: quedan {count} jugadas",
   "challenge.slipped": "La victoria forzada se escapó",
   "challenge.hint": "Pista",

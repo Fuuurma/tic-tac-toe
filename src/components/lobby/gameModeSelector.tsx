@@ -23,9 +23,6 @@ const MODES: {
   { value: GameModes.ONLINE, Icon: Wifi },
 ];
 
-// Phones get a full-width radio-row list: three 3-up tiles left a 320px
-// screen about 90px per tile, so the inline check crowded "Friend". From sm
-// up the original tile grid returns unchanged.
 export function GameModeSelector({
   selectedMode,
   onModeChange,
@@ -42,7 +39,7 @@ export function GameModeSelector({
       <div
         role="radiogroup"
         aria-label={t("mode.group")}
-        className="flex flex-col gap-2 sm:grid sm:grid-cols-3"
+        className="grid grid-cols-3 gap-2"
         onKeyDown={handleRadioGroupKeyDown}
       >
         {MODES.map(({ value, Icon }) => {
@@ -79,7 +76,7 @@ export function GameModeSelector({
                 // No check mark: the tile itself is the selection signal —
                 // contour (ring-2), highlight (tinted fill), and the icon
                 // taking the player color. Content stays centered.
-                "group relative flex min-h-14 w-full flex-col items-stretch justify-center gap-1 rounded-lg border px-3.5 py-3 text-center transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1 sm:min-h-[4.5rem] sm:gap-1.5 sm:px-2.5 sm:py-2.5",
+                "group relative flex min-h-[4.25rem] w-full flex-col items-stretch justify-center gap-1.5 rounded-lg border px-2.5 py-2.5 text-center transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1",
                 reason
                   ? "cursor-not-allowed border-foreground/10 bg-foreground/[0.04] text-muted-foreground/60 opacity-70 dark:border-border/50 dark:bg-background/30"
                   : active
@@ -93,7 +90,7 @@ export function GameModeSelector({
                   aria-hidden="true"
                 />
               )}
-              <span className="flex items-center justify-center gap-2 sm:flex-col sm:gap-1.5">
+              <span className="flex flex-col items-center justify-center gap-1.5">
                 <Icon
                   className={cn(
                     "size-5 shrink-0 transition-colors duration-200",
@@ -101,7 +98,7 @@ export function GameModeSelector({
                   )}
                   aria-hidden="true"
                 />
-                <span className="text-sm font-semibold sm:text-xs">{shortLabel}</span>
+                <span className="text-xs font-semibold">{shortLabel}</span>
               </span>
               {reason && explained === value && (
                 <span

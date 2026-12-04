@@ -153,6 +153,13 @@ No literal mini-board: it read as clip art.
 `public/favicon.svg` is the same mark.
 No uppercase eyebrow. Modes are a 3-up radio, not three equal glass
 marketing cards. Start CTA tints to the player's color.
+Who plays is one row, not two cards: your mark and name on the left, the
+opponent's on the right, "vs" between, each half opening its own form.
+Rules and clock are one summary row ("Slide · 10s", small "Rules & clock"
+label, chevron) that opens the Game options sheet — the tiles and their
+one-line descriptions earn their space there, not in the lobby stack.
+The Master Challenge is a single compact secondary row (crown, title,
+chevron), not a marketing card: the game HUD explains the puzzle.
 
 ## Onboarding
 
@@ -220,8 +227,10 @@ zone. Primary actions live at the bottom edge with
 
 - **Shell**: full-bleed. `#main-content` pads only the safe-area insets;
   each surface brings its own `px-4` gutter and fills the height.
-- **Lobby**: no card on phones. Masthead on top, modes as a vertical radio
-  list, the Start CTA pinned at the bottom with its disabled reason under it.
+- **Lobby**: no card on phones. Masthead on top, one matchup row, modes as
+  the same 3-up radio desktop uses, one game-options row, the Start CTA
+  pinned at the bottom with its disabled reason under it. A first-time
+  Computer or Friend setup fits one 390x844 screen without scrolling.
 - **Forms are pages**: every overlay is `components/ui/sheet.tsx`. Phone
   `size="full"` is a full-height page that slides up, swipe-down on its
   header dismisses, the primary action sits in the sticky footer. Short

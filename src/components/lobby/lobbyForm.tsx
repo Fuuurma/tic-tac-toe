@@ -32,17 +32,15 @@ import {
 } from "@/components/ui/card";
 import { ctaStyle } from "@/lib/ctaStyle";
 import { GameModeSelector } from "./gameModeSelector";
-import { RulesPicker } from "./rulesPicker";
-import { TimerPicker } from "./timerPicker";
 import { GameMark } from "./gameMark";
 import {
   SettingsSheet,
   type SettingsTab,
-  PlayerSummaryCard,
-  OpponentSummaryCard,
+  MatchupRow,
   type PlayerSettings,
   type OpponentSettings,
 } from "./playerSettingsSheet";
+import { GameOptionsSheet, GameOptionsSummary } from "./gameOptionsSheet";
 import { PreferencesSheet } from "./preferencesSheet";
 import {
   Play,
@@ -53,6 +51,7 @@ import {
   TriangleAlert,
   Settings2,
   Crown,
+  ChevronRight,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { getOrCreateGuestIdentity, sanitizeDisplayName, saveDisplayName } from "@/lib/identity";
@@ -77,6 +76,12 @@ interface LobbyFormProps {
   onReplayTutorial?: () => void;
   autoFocusStart?: boolean;
 }
+
+const variantLabel = (variant: LobbyFormPayload["variant"]): string => {
+  if (variant === GameVariants.MOVE) return t("variant.move");
+  if (variant === GameVariants.SLIDE) return t("variant.slide");
+  return t("variant.vanish");
+};
 
 const getRoomCodeError = (
   action: LobbyFormPayload["onlineAction"],
@@ -272,6 +277,7 @@ export function LobbyForm({ roomInvite, initialOnlineSetup, onStart, onReplayTut
   const [settingsTab, setSettingsTab] = useState<SettingsTab>("player");
   const [preferencesOpen, setPreferencesOpen] = useState(false);
   const [howToPlayOpen, setHowToPlayOpen] = useState(false);
+  const [optionsOpen, setOptionsOpen] = useState(false);
 
   const payload: LobbyFormPayload = useMemo(
     () => ({
@@ -411,27 +417,23 @@ export function LobbyForm({ roomInvite, initialOnlineSetup, onStart, onReplayTut
             </div>
           )}
 
-          <PlayerSummaryCard
+          <MatchupRow
             settings={playerSettings}
-            onEdit={() => {
+            opponentName={payload.opponentName}
+            opponentColor={opponentColor}
+            opponentShape={opponentShape}
+            opponentType={opponentType}
+            aiDifficultyLabel={aiDifficultyLabel}
+            showOpponent={gameMode !== GameModes.ONLINE}
+            onEditPlayer={() => {
               setSettingsTab("player");
               setSettingsOpen(true);
             }}
+            onEditOpponent={() => {
+              setSettingsTab("opponent");
+              setSettingsOpen(true);
+            }}
           />
-
-          {gameMode !== GameModes.ONLINE && (
-            <OpponentSummaryCard
-              opponentName={payload.opponentName}
-              opponentColor={opponentColor}
-              opponentShape={opponentShape}
-              opponentType={opponentType}
-              aiDifficultyLabel={aiDifficultyLabel}
-              onEdit={() => {
-                setSettingsTab("opponent");
-                setSettingsOpen(true);
-              }}
-            />
-          )}
 
           <GameModeSelector
             selectedMode={gameMode}
@@ -440,23 +442,10 @@ export function LobbyForm({ roomInvite, initialOnlineSetup, onStart, onReplayTut
           />
 
           {(gameMode !== GameModes.ONLINE || onlineAction === "create") && (
-            <RulesPicker
-              selectedVariant={variant}
-              onVariantChange={(next) => {
-                setVariant(next);
-                savePreferences({ variant: next });
-              }}
-            />
-          )}
-
-          {(gameMode !== GameModes.ONLINE || onlineAction === "create") && (
-            <TimerPicker
-              selectedDuration={turnDurationMs}
-              allowOff={gameMode !== GameModes.ONLINE}
-              onDurationChange={(next) => {
-                setTurnDurationMs(next);
-                savePreferences({ turnDurationMs: next });
-              }}
+            <GameOptionsSummary
+              variantLabel={variantLabel(variant)}
+              turnDurationMs={turnDurationMs}
+              onOpen={() => setOptionsOpen(true)}
             />
           )}
 
@@ -465,16 +454,12 @@ export function LobbyForm({ roomInvite, initialOnlineSetup, onStart, onReplayTut
               type="button"
               onClick={startChallenge}
               className={cn(
-                "glass-interactive flex w-full items-center gap-3 rounded-xl border border-black/10 px-4 py-3 text-left transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1 dark:border-white/10",
+                "glass-interactive flex w-full items-center gap-3 rounded-xl border border-black/10 px-4 py-2.5 text-left transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1 dark:border-white/10",
               )}
             >
               <Crown className="size-5 shrink-0 text-amber-500" aria-hidden="true" />
-              <span className="flex min-w-0 flex-col gap-0.5">
-                <span className="text-sm font-semibold">{t("challenge.title")}</span>
-                <span className="text-xs leading-snug text-muted-foreground">
-                  {t("challenge.subtitle")}
-                </span>
-              </span>
+              <span className="min-w-0 flex-1 text-sm font-semibold">{t("challenge.title")}</span>
+              <ChevronRight className="size-4 shrink-0 text-muted-foreground/70" aria-hidden="true" />
             </button>
           )}
 
@@ -504,6 +489,22 @@ export function LobbyForm({ roomInvite, initialOnlineSetup, onStart, onReplayTut
           autoFocusStart={autoFocusStart}
         />
       </Card>
+
+      <GameOptionsSheet
+        open={optionsOpen}
+        onClose={() => setOptionsOpen(false)}
+        selectedVariant={variant}
+        onVariantChange={(next) => {
+          setVariant(next);
+          savePreferences({ variant: next });
+        }}
+        selectedDuration={turnDurationMs}
+        allowOff={gameMode !== GameModes.ONLINE}
+        onDurationChange={(next) => {
+          setTurnDurationMs(next);
+          savePreferences({ turnDurationMs: next });
+        }}
+      />
 
       <SettingsSheet
         isOpen={settingsOpen}

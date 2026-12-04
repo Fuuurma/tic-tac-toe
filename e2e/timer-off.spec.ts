@@ -3,7 +3,9 @@ import { expect, test } from "./fixtures";
 test("local vs Friend with the timer Off shows no countdown", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("radio", { name: "vs Friend", exact: true }).click();
+  await page.getByRole("button", { name: "Game options" }).click();
   await page.getByRole("radio", { name: "No clock", exact: true }).click();
+  await page.getByRole("button", { name: "Close" }).click();
   await page.getByRole("button", { name: "Start Game" }).click();
   await expect(
     page.getByRole("group", { name: "Tic Tac Toe game board" }),

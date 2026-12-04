@@ -23,7 +23,9 @@ test("local vs Friend Move game: both place three, a relocation completes the li
 }) => {
   await page.goto("/");
   await page.getByRole("radio", { name: "vs Friend", exact: true }).click();
+  await page.getByRole("button", { name: "Game options" }).click();
   await page.getByRole("radio", { name: "Move", exact: true }).click();
+  await page.getByRole("button", { name: "Close" }).click();
   await expect(
     page.getByText("After 3 marks, move one of yours to any empty cell"),
   ).toBeVisible();
@@ -64,7 +66,9 @@ test("local vs Friend Move game: both place three, a relocation completes the li
 test("Escape drops a picked-up mark", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("radio", { name: "vs Friend", exact: true }).click();
+  await page.getByRole("button", { name: "Game options" }).click();
   await page.getByRole("radio", { name: "Move", exact: true }).click();
+  await page.getByRole("button", { name: "Close" }).click();
   await page.getByRole("button", { name: "Start Game" }).click();
   await expect(
     page.getByRole("group", { name: "Tic Tac Toe game board" }),
