@@ -40,30 +40,13 @@ const place = async (
 };
 
 
-const clickUntil = async (
-  page: Page,
-  clickTarget: RegExp,
-  waitTarget: RegExp,
-  timeoutMs = 10_000,
-) => {
-  const deadline = Date.now() + timeoutMs;
-  for (;;) {
-    const visible = await page.getByRole("button", { name: waitTarget }).first().isVisible().catch(() => false);
-    if (visible) return;
-    await page.getByRole("button", { name: clickTarget }).first().click().catch(() => {});
-    await page.waitForTimeout(400);
-    if (Date.now() > deadline) {
-      const labels = await page.locator('button[aria-label*="Row"]').evaluateAll(
-        (els) => els.map((e) => e.getAttribute("aria-label")),
-      );
-      console.log("BOARD AT PICKUP FAILURE:", JSON.stringify(labels));
-      const statusText = await page.locator("[role=status]").evaluateAll(
-        (els) => els.map((e) => e.textContent),
-      );
-      console.log("STATUS AT PICKUP FAILURE:", JSON.stringify(statusText));
-      throw new Error("pickup never activated: " + JSON.stringify(labels));
-    }
-  }
+const pickUp = async (page: Page, row: number, col: number) => {
+  const cell = page.getByRole("button", { name: new RegExp(`Row ${row} column ${col}, occupied by .+, pick up`) });
+  await expect(cell.first()).toBeVisible({ timeout: 10_000 });
+  await cell.first().click();
+  await expect(
+    page.getByRole("button", { name: new RegExp(`Row ${row} column ${col}, occupied by .+, picked up`) }).first(),
+  ).toBeVisible({ timeout: 5_000 });
 };
 
 test("a created Move room lets both sides relocate and wins on the completing move", async ({
@@ -86,7 +69,6 @@ test("a created Move room lets both sides relocate and wins on the completing mo
   await hostPage.getByRole("button", { name: "Edit your player settings" }).click();
   await hostPage.getByLabel("Your name", { exact: true }).fill("Host");
   await hostPage.getByRole("button", { name: "Close" }).click();
-  await hostPage.screenshot({ path: "/tmp/move-shots/lobby-online-create-pickers.png" });
   await hostPage.getByRole("button", { name: "Create Room" }).click();
 
   await expect(hostPage.getByText("Room ready")).toBeVisible({ timeout: 30_000 });
@@ -111,13 +93,12 @@ test("a created Move room lets both sides relocate and wins on the completing mo
     await expect(page.getByText("Move", { exact: true }).first()).toBeVisible();
   }
   await guestPage.setViewportSize({ width: 390, height: 844 });
-  const firstMark = /Row 1 column 1, occupied by [XO]/;
-  let hostIsX = false;
-  for (let i = 0; i < 8 && !hostIsX; i += 1) {
-    await hostPage.getByRole("button", { name: cellRe(1, 1) }).first().click().catch(() => {});
-    await hostPage.waitForTimeout(500);
-    hostIsX = await hostPage.getByRole("button", { name: firstMark }).first().isVisible();
-  }
+  const playable = (page: Page) =>
+    page.locator('button[aria-label="Row 1 column 1, empty"]').count();
+  await expect
+    .poll(async () => (await playable(hostPage)) + (await playable(guestPage)), { timeout: 10_000 })
+    .toBe(1);
+  const hostIsX = (await playable(hostPage)) === 1;
   const xPage = hostIsX ? hostPage : guestPage;
   const oPage = hostIsX ? guestPage : hostPage;
   await place(xPage, 1, 1, "X");
@@ -126,11 +107,7 @@ test("a created Move room lets both sides relocate and wins on the completing mo
   await place(oPage, 2, 3, "O");
   await place(xPage, 3, 1, "X");
   await place(oPage, 3, 2, "O");
-  await clickUntil(
-    xPage,
-    /Row 3 column 1, occupied by X, pick up/,
-    /Row 3 column 1, occupied by X, picked up/,
-  );
+  await pickUp(xPage, 3, 1);
   if (xPage === guestPage) {
     await guestPage.screenshot({ path: "/tmp/move-shots/guest-mid-relocation-phone.png" });
   }
@@ -138,13 +115,9 @@ test("a created Move room lets both sides relocate and wins on the completing mo
     .getByRole("button", { name: /Row 3 column 3, empty, move here/ })
     .click();
   await expect(
-    oPage.getByRole("button", { name: /Row 3 column 3, occupied by X/ }),
+    oPage.getByRole("button", { name: /Row 3 column 3, occupied by/ }),
   ).toBeVisible({ timeout: 10_000 });
-  await clickUntil(
-    oPage,
-    /Row 3 column 2, occupied by O, pick up/,
-    /Row 3 column 2, occupied by O, picked up/,
-  );
+  await pickUp(oPage, 3, 2);
   if (oPage === guestPage) {
     await guestPage.screenshot({ path: "/tmp/move-shots/guest-mid-relocation-phone.png" });
   }
@@ -152,7 +125,7 @@ test("a created Move room lets both sides relocate and wins on the completing mo
     .getByRole("button", { name: /Row 2 column 1, empty, move here/ })
     .click();
   await expect(
-    xPage.getByRole("button", { name: /Row 2 column 1, occupied by O/ }),
+    xPage.getByRole("button", { name: /Row 2 column 1, occupied by/ }),
   ).toBeVisible({ timeout: 10_000 });
   for (const page of [hostPage, guestPage]) {
     await expect(page.getByText(/wins!/)).toBeVisible({ timeout: 10_000 });

@@ -345,7 +345,10 @@ test.describe("on a phone", () => {
       });
 
     await touch("touchStart", y0);
-    for (let i = 1; i <= 5; i++) await touch("touchMove", y0 + i * 12);
+    for (let i = 1; i <= 5; i++) {
+      await touch("touchMove", y0 + i * 12);
+      await page.waitForTimeout(40);
+    }
     await expect.poll(async () => Math.round((await top()) - rest)).toBeGreaterThan(40);
     await touch("touchEnd", y0 + 60);
     // A short drag springs back and leaves the sheet open.
