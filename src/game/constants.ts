@@ -93,6 +93,8 @@ export const GAME_RULES = {
 export const TURN_DURATION_MS = 10_000;
 
 export const TURN_DURATION_OPTIONS = [5_000, 10_000, 20_000] as const;
+export const isTurnDurationOption = (value: unknown): value is (typeof TURN_DURATION_OPTIONS)[number] =>
+  (TURN_DURATION_OPTIONS as readonly unknown[]).includes(value);
 export const REMATCH_TIMEOUT_MS = 30_000;
 // F712: bound on a guest's "Waiting for host…" wait. Must exceed the relay's
 // 30s reconnect grace so a dropped-but-seated host resolves through the DO's

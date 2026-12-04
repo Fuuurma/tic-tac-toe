@@ -999,7 +999,7 @@ export function usePeerRoom(options: PeerRoomOptions) {
       waitingForHostDeadlineAtRef,
       quickMatchHostRef,
     }),
-    [handleGuestData, handleHostData, handleSocial, handleWsEvent, options.hostColor, options.hostDisplayName, options.hostShape, options.hostVariant, stopTimer, update],
+    [handleGuestData, handleHostData, handleSocial, handleWsEvent, options.hostColor, options.hostDisplayName, options.hostShape, options.hostTurnDurationMs, options.hostVariant, stopTimer, update],
   );
 
   const startAsHost = useCallback(

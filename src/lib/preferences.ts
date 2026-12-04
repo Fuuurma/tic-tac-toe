@@ -3,6 +3,7 @@ import {
   AVAILABLE_COLORS,
   AVAILABLE_SHAPES,
   GameVariants,
+  isTurnDurationOption,
   LEGACY_SHAPES,
   type Color,
   type SymbolShape,
@@ -94,9 +95,7 @@ export function loadPreferences(
   if (isVariant(prefs.variant)) out.variant = prefs.variant;
   if (
     prefs.turnDurationMs === null ||
-    prefs.turnDurationMs === 5_000 ||
-    prefs.turnDurationMs === 10_000 ||
-    prefs.turnDurationMs === 20_000
+    isTurnDurationOption(prefs.turnDurationMs)
   ) {
     out.turnDurationMs = prefs.turnDurationMs;
   }

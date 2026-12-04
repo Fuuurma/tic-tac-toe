@@ -281,6 +281,7 @@ const finishTurn = (
 ): GameState => {
   const symbol = state.currentPlayer;
   const playerMoves = moves[symbol];
+  const budget = turnDurationOf(state);
   const { winner, combination } = checkWinner(board);
   const updatedPlayers = {
     ...state.players,
@@ -315,11 +316,8 @@ const finishTurn = (
     // F135: a finished game has no turn clock. The dead state is spelled
     // out rather than omitted — an absent turnTimeRemaining reads as the
     // full budget to rebuildDeadline, minting a fresh deadline on game-over.
-    turnTimeRemaining: winner ? 0 : turnDurationOf(state) === null ? undefined : (turnDurationOf(state) ?? TURN_DURATION_MS),
-    turnDeadlineAt:
-      winner || turnDurationOf(state) === null
-        ? undefined
-        : now + (turnDurationOf(state) ?? TURN_DURATION_MS),
+    turnTimeRemaining: winner ? 0 : (budget ?? undefined),
+    turnDeadlineAt: winner || budget === null ? undefined : now + budget,
     turnNotice: undefined,
   };
 };

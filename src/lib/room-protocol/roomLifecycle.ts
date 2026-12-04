@@ -1,4 +1,4 @@
-import { TURN_DURATION_MS,
+import {
   Color,
   GAME_ID,
   GameModes,
@@ -8,6 +8,7 @@ import { TURN_DURATION_MS,
   PLAYER_CONFIG,
   PlayerSymbol,
   SymbolShape,
+  TURN_DURATION_MS,
   type PeerSide,
   oppositeSymbol,
   randomPlayerSymbol,

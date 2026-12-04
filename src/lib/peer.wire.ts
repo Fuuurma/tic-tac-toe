@@ -9,7 +9,9 @@ import {
   PlayerSymbol,
   PlayerTypes,
   SymbolShape,
+  TURN_DURATION_OPTIONS,
   WINNING_COMBINATIONS,
+  isTurnDurationOption,
   type AI_Difficulty as _AI_DifficultyType,
   type GameMode as _GameModeType,
   type GameStatus as _GameStatusType,
@@ -60,7 +62,7 @@ export const PEER_MAX_NAME_LENGTH = 20;
 /** Allowed move indices are 0..BOARD_SIZE-1 — keep a numeric guard rail here too. */
 export const PEER_MAX_BOARD_INDEX = GAME_RULES.BOARD_SIZE - 1;
 /** Turn timer wire values must stay inside the configured duration window. */
-export const PEER_MAX_TURN_MS = 20_000;
+export const PEER_MAX_TURN_MS = Math.max(...TURN_DURATION_OPTIONS);
 /** Absolute timer deadlines must remain finite safe integers on the wire. */
 export const PEER_MAX_TURN_DEADLINE = Number.MAX_SAFE_INTEGER;
 /** Error strings on the wire are UX copy, not an unbounded dump. */
@@ -486,9 +488,7 @@ const isGameState = (value: unknown): value is GameState => {
 
   if (
     state.turnDurationMs !== undefined &&
-    state.turnDurationMs !== 5_000 &&
-    state.turnDurationMs !== 10_000 &&
-    state.turnDurationMs !== 20_000
+    !isTurnDurationOption(state.turnDurationMs)
   ) {
     return false;
   }
