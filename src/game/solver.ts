@@ -199,7 +199,7 @@ const buildSolution = (variant: GameVariant): Solution => {
   for (let i = 0; i < count; i += 1) {
     if (outcome[i] !== 0 && !terminal[i]) plies[i] = INFINITE_PLIES;
   }
-  for (let pass = 0; pass < 64; pass += 1) {
+  for (;;) {
     let changed = false;
     for (let i = 0; i < count; i += 1) {
       if (outcome[i] === OUTCOME_WIN) {
