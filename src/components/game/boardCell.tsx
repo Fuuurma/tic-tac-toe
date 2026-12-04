@@ -25,6 +25,9 @@ interface BoardCellProps {
   previewShape?: SymbolShape;
   /** The cell a guide wants the player to notice. Teaching surfaces only. */
   isHint?: boolean;
+  isSelectable?: boolean;
+  isSelected?: boolean;
+  moveTarget?: boolean;
   /** Let a retired mark fade out instead of vanishing in one frame. */
   showVanish?: boolean;
   tabIndex: number;
@@ -97,12 +100,14 @@ export const BoardCell = memo(
         type="button"
         ref={ref}
         tabIndex={props.tabIndex}
-        aria-label={buildAriaLabel(index, value, valueShape, isNextToRemove, disabledReason, isHint)}
+        aria-label={buildAriaLabel(index, value, valueShape, isNextToRemove, disabledReason, isHint, props.isSelectable, props.isSelected, props.moveTarget)}
         aria-keyshortcuts={String(index + 1)}
-        aria-disabled={isDisabled || value !== null}
+        aria-disabled={isDisabled || (value !== null && !props.isSelectable)}
+        aria-pressed={props.isSelectable ? props.isSelected === true : undefined}
         disabled={isDisabled && !isMoveLocked}
         onClick={() => {
-          if (isDisabled || value !== null) return;
+          if (isDisabled) return;
+          if (value !== null && !props.isSelectable) return;
           onClick(index);
         }}
         onMouseEnter={() => onHover?.(index)}
@@ -232,6 +237,8 @@ function getBoardCellClassName({
   isDimmed,
   isDisabled,
   isHint,
+  isSelectable,
+  isSelected,
 }: BoardCellProps): string {
   return cn(
     "relative flex aspect-square items-center justify-center rounded-xl transition-all duration-200",
@@ -240,6 +247,8 @@ function getBoardCellClassName({
     !isDisabled && !value && "cursor-pointer",
     !isDisabled && !value && "hover:border-[rgb(var(--player-color)/0.5)] hover:bg-[rgb(var(--player-color)/0.1)]",
     !isDisabled && value && "hover:shadow-sm",
+    isSelectable && !isSelected && !isDisabled && "cursor-pointer hover:border-[rgb(var(--cell-rgb)/0.6)]",
+    isSelected && "border-2 border-[rgb(var(--cell-rgb)/0.9)] bg-[rgb(var(--cell-rgb)/0.22)] shadow-lg motion-safe:scale-105 motion-safe:-translate-y-0.5",
     isDisabled && !value && "cursor-not-allowed opacity-50",
     isHint && !value && !isDisabled && "animate-pulse-slow border-[rgb(var(--player-color)/0.7)] bg-[rgb(var(--player-color)/0.14)] ring-2 ring-[rgb(var(--player-color)/0.45)]",
     // One step up from the occupied tint (--cell-tint-alpha 0.16), in the
@@ -262,15 +271,21 @@ const buildAriaLabel = (
   isNextToRemove: boolean,
   disabledReason?: string,
   isHint?: boolean,
+  isSelectable?: boolean,
+  isSelected?: boolean,
+  moveTarget?: boolean,
 ): string => {
   const row = Math.floor(index / 3) + 1;
   const col = (index % 3) + 1;
   if (value) {
     const mark = valueShape ? getShapeLabel(valueShape) : value;
+    if (isSelected) return t("board.occupiedCellSelected", { row, col, mark });
+    if (isSelectable) return t("board.occupiedCellSelectable", { row, col, mark });
     return isNextToRemove
       ? t("board.occupiedCellRemoving", { row, col, mark })
       : t("board.occupiedCell", { row, col, mark });
   }
+  if (moveTarget) return t("board.emptyCellMoveHere", { row, col });
   // An unplayable cell used to announce as plain "empty", which tells a
   // screen-reader user nothing about why it cannot be played — the board
   // looked interactive and behaved like a dead end. Say it outright.

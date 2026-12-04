@@ -1,4 +1,4 @@
-import { Clock, Grid3x3, Keyboard, MoveRight, RotateCcw, Trophy } from "lucide-react";
+import { Clock, Grid3x3, Keyboard, Move, MoveRight, RotateCcw, Trophy } from "lucide-react";
 import { Sheet } from "@/components/ui/sheet";
 import { useStrings } from "@/i18n/language";
 
@@ -10,12 +10,13 @@ interface HelpDrawerProps {
   onReplayTutorial?: () => void;
 }
 
-const TIPS: { Icon: typeof Clock; titleKey: `help.tip${1 | 2 | 3 | 4 | 5}.title`; bodyKey: `help.tip${1 | 2 | 3 | 4 | 5}.body` }[] = [
+const TIPS: { Icon: typeof Clock; titleKey: `help.tip${1 | 2 | 3 | 4 | 5 | 6}.title`; bodyKey: `help.tip${1 | 2 | 3 | 4 | 5 | 6}.body` }[] = [
   { Icon: Grid3x3, titleKey: "help.tip1.title", bodyKey: "help.tip1.body" },
   { Icon: MoveRight, titleKey: "help.tip2.title", bodyKey: "help.tip2.body" },
   { Icon: Trophy, titleKey: "help.tip3.title", bodyKey: "help.tip3.body" },
   { Icon: Keyboard, titleKey: "help.tip4.title", bodyKey: "help.tip4.body" },
   { Icon: Clock, titleKey: "help.tip5.title", bodyKey: "help.tip5.body" },
+  { Icon: Move, titleKey: "help.tip6.title", bodyKey: "help.tip6.body" },
 ];
 
 export function HelpDrawer({ isOpen, onClose, inline = false, onReplayTutorial }: HelpDrawerProps) {

@@ -14,11 +14,14 @@ import {
 } from "@/game/constants";
 import {
   type GameState,
+  applyMove,
   createInitialGameState,
   freshGameState,
   isGameActive,
   isValidMove,
   makeMove,
+  makeShift,
+  mustRelocate,
 } from "@/game/logic";
 import { getAIMove } from "@/game/ai";
 import {
@@ -37,6 +40,7 @@ export interface LocalGameInput {
   opponentShape?: SymbolShape;
   aiDifficulty?: AI_Difficulty;
   opponentType?: import("@/game/constants").PlayerType;
+  variant?: import("@/game/constants").GameVariant;
 }
 
 function buildInitialState(input: LocalGameInput, humanSymbol: PlayerSymbol): GameState {
@@ -51,6 +55,7 @@ function buildInitialState(input: LocalGameInput, humanSymbol: PlayerSymbol): Ga
     humanSymbol,
     aiDifficulty: input.aiDifficulty,
     opponentType: input.opponentType,
+    variant: input.variant,
   });
 }
 
@@ -71,6 +76,25 @@ export function useLocalGame(input: LocalGameInput) {
   // decision can't clobber a newer commit. Synced in the post-render
   // effect near the bottom of the hook.
   const gameStateRef = useRef(gameState);
+  const [selection, setSelection] = useState<{ key: string; from: number | null }>({
+    key: "",
+    from: null,
+  });
+  const selectionKey = `${gameState.moveCount}:${gameState.currentPlayer}:${paused}`;
+  if (selection.key !== selectionKey) {
+    setSelection({ key: selectionKey, from: null });
+  }
+  const relocatePhase =
+    isGameActive(gameState) &&
+    mustRelocate(gameState) &&
+    gameState.players[gameState.currentPlayer].type === PlayerTypes.HUMAN;
+  const selectedFrom = relocatePhase && selection.key === selectionKey ? selection.from : null;
+  const selectableIndices: readonly number[] = relocatePhase
+    ? gameState.moves[gameState.currentPlayer]
+    : [];
+  const cancelSelection = useCallback(() => {
+    setSelection((cur) => (cur.from === null ? cur : { ...cur, from: null }));
+  }, []);
   const gameIsActive = isGameActive(gameState);
   const currentPlayerType = gameState.players[gameState.currentPlayer].type;
 
@@ -92,6 +116,27 @@ export function useLocalGame(input: LocalGameInput) {
       // Paused = game frozen (mid-game overlays); the board's disabled
       // prop is the UI gate, this is the hook-side seam (F225).
       if (pausedRef.current) return;
+      const snapshot = gameStateRef.current;
+      if (
+        isGameActive(snapshot) &&
+        mustRelocate(snapshot) &&
+        snapshot.players[snapshot.currentPlayer].type === PlayerTypes.HUMAN
+      ) {
+        const symbol = snapshot.currentPlayer;
+        if (snapshot.board[index] === symbol) {
+          setSelection((cur) => ({ ...cur, from: cur.from === index ? null : index }));
+          return;
+        }
+        if (snapshot.board[index] !== null) return;
+        if (selection.from === null) return;
+        const from = selection.from;
+        setGameState((cur) => {
+          if (cur.players[cur.currentPlayer].type === PlayerTypes.COMPUTER) return cur;
+          return makeShift(cur, from, index) ?? cur;
+        });
+        setSelection((cur) => ({ ...cur, from: null }));
+        return;
+      }
       setGameState((prev) => {
         if (!isValidMove(prev, index, prev.currentPlayer)) return prev;
         if (prev.players[prev.currentPlayer].type === PlayerTypes.COMPUTER) return prev;
@@ -100,7 +145,7 @@ export function useLocalGame(input: LocalGameInput) {
         return next;
       });
     },
-    [],
+    [selection.from],
   );
 
   const handleReset = useCallback(() => {
@@ -211,7 +256,7 @@ export function useLocalGame(input: LocalGameInput) {
         // (App.tsx statsContext) already reads this same field.
         const move = getAIMove(prev, prev.aiDifficulty ?? AI_Difficulty.NORMAL, scheduledSymbol);
         if (move === null) return;
-        const next = makeMove(prev, move);
+        const next = applyMove(prev, move);
         if (!next) return;
         commitLocalMove({ setGameState }, prev, next, (cur) => {
           // The turn clock ticks on the same 1s cadence the AI's move is
@@ -222,7 +267,7 @@ export function useLocalGame(input: LocalGameInput) {
           if (!isGameActive(cur)) return cur;
           if (cur.currentPlayer !== scheduledSymbol) return cur;
           if (cur.players[cur.currentPlayer].type !== PlayerTypes.COMPUTER) return cur;
-          return makeMove(cur, move) ?? cur;
+          return applyMove(cur, move) ?? cur;
         });
       }, AI_MOVE_DELAY_MS + Math.random() * AI_MOVE_DELAY_JITTER_MS);
     }
@@ -252,5 +297,5 @@ export function useLocalGame(input: LocalGameInput) {
     [stopTimer],
   );
 
-  return { gameState, humanSymbol, handleCellClick, handleReset, exit, setPaused, paused };
+  return { gameState, humanSymbol, handleCellClick, handleReset, exit, setPaused, paused, selectableIndices, selectedIndex: selectedFrom, cancelSelection };
 }

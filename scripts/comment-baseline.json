@@ -558,6 +558,9 @@
     "fcb642605acd780f": 1,
     "ff1db8c4a764b9d4": 1
   },
+  "src/components/game/board.moveVariant.test.tsx": {
+    "15f6e8f490cf6db6": 1
+  },
   "src/components/game/board.render.test.tsx": {
     "05b8388ebb80bb45": 1,
     "15f6e8f490cf6db6": 1,
@@ -1012,7 +1015,6 @@
   "src/components/game/socialReactions.tsx": {
     "0801ce110b4fe9a0": 1,
     "178e9691b1c2d5a2": 1,
-    "25dd5f398988e622": 1,
     "44632472f6427fa8": 1,
     "8d88779ceaf0c6c8": 1,
     "9b9e41c72d92437d": 1
@@ -1110,7 +1112,6 @@
     "1a2e67ae54771de8": 1,
     "1a9a55ed6eea468b": 1,
     "1def34c4b0653c68": 1,
-    "21d89cad69951d64": 1,
     "27aa673ae87067f8": 1,
     "2bad08db217a5f8a": 1,
     "32604264d4000604": 1,
@@ -1171,7 +1172,6 @@
     "e7970b146c1ef427": 1,
     "ebb62e3d98533ea1": 1,
     "efc794f9df75b42e": 1,
-    "f29399f16ccf9c47": 1,
     "f9a3106083a747a7": 1
   },
   "src/components/lobby/lobbyForm.unavailable.test.tsx": {
@@ -1217,7 +1217,6 @@
     "7ceff98bda725892": 1,
     "95656f0ce51f1ae7": 1,
     "98b353e87087914f": 1,
-    "b58efc7187afa992": 1,
     "e0518ee3cc041b2a": 1,
     "e7f3c7d0c15f22ce": 1
   },
@@ -1239,6 +1238,9 @@
     "bd02ac3ebd3ad72f": 1,
     "c23fc79e820b2d4e": 1,
     "c8f77e8af88ad689": 1
+  },
+  "src/components/lobby/rulesPicker.test.tsx": {
+    "15f6e8f490cf6db6": 1
   },
   "src/components/lobby/symbolShapePicker.test.tsx": {
     "067c36cfd5f24b26": 1,
@@ -1404,17 +1406,13 @@
     "fd82d2a6766efb10": 1
   },
   "src/game/ai.ts": {
-    "2c681047d4e04bc9": 1,
     "5641792c27d0a90a": 1,
     "5e3aadb7ef2ccaed": 1,
     "6131196f9609bf94": 1,
     "7004d2dea558c245": 1,
     "781aded75c86d2b7": 1,
-    "7e9e2f9daa4c742a": 1,
-    "ac37696a5f4d918d": 1,
     "ae4da0303f0b6c68": 1,
     "bb5b4a8cf81b25ce": 1,
-    "d353fcf83c8db64e": 1,
     "efd998c9ee47775c": 1
   },
   "src/game/constants.ts": {
@@ -1730,7 +1728,6 @@
     "330c0c2af7fac4c6": 1,
     "3852bb81423f7ac0": 1,
     "4c7fdf6c2cd1eab8": 1,
-    "50635650d5250c65": 1,
     "52762918592dfbfb": 1,
     "54fff34b54e5c759": 1,
     "556a95f3faf289d7": 1,
@@ -1746,6 +1743,9 @@
     "dd8c4952071ae377": 1,
     "ed687547a4d7a3bf": 1,
     "f8a44b226f6212ef": 1
+  },
+  "src/hooks/useLocalGame.moveVariant.test.tsx": {
+    "15f6e8f490cf6db6": 1
   },
   "src/hooks/useLocalGame.test.tsx": {
     "01e40aa3376c5a09": 1,
@@ -2428,7 +2428,6 @@
     "8d2fd853a0b2495f": 1,
     "8e4927a86149e910": 1,
     "9712cf1c2e44aa30": 1,
-    "9b11aa77a4ae9d70": 1,
     "a25a9a0d00ba4d57": 1,
     "a9336e8d4ef6ed62": 1,
     "aa20674f17d1ff46": 1,
@@ -3035,7 +3034,6 @@
   },
   "src/lib/room-protocol/relayEvents.ts": {
     "0076601cc5323abf": 1,
-    "00a264c2fe6abccf": 1,
     "01038680c18a53e4": 1,
     "015563f356f4970b": 1,
     "0295047e7fb7d70e": 1,
@@ -3049,7 +3047,6 @@
     "05ed0579ac00b091": 1,
     "081bd1349d919cb6": 1,
     "0a074f90afcfbe82": 1,
-    "0c91774920c4b811": 1,
     "0e398914d5a80330": 1,
     "0efae2c08c7d2b35": 1,
     "1145e6b6d9c7a0d2": 1,
@@ -3127,7 +3124,6 @@
     "721cd95ba55db166": 1,
     "7451b4ef44d168c2": 1,
     "7453a4cd5ec77179": 1,
-    "74a46cd26f3d3e42": 1,
     "751eeec5c9656f03": 1,
     "7845bfeb649bc8bf": 1,
     "7c74f9bf1b43bcb2": 1,
@@ -3159,7 +3155,6 @@
     "a1dae10fe453a2dc": 1,
     "a2173f39fdbc8128": 1,
     "a2c2339691fc48fb": 3,
-    "a364419f9dfa985a": 1,
     "a4b98cfc88c30234": 1,
     "a5ac80188e9de884": 1,
     "a99d35e9be78891d": 1,
@@ -3187,7 +3182,6 @@
     "d62eda5da4afab42": 1,
     "daa0bb860a88db99": 1,
     "de243fcd3c890293": 1,
-    "dfa3320c677f0352": 1,
     "e06c9a9ad7019c3b": 1,
     "e06e2f277e026832": 1,
     "e0b0fd7dc98daf8f": 1,
@@ -3202,7 +3196,6 @@
     "ea51a4768a46f9dc": 1,
     "eb8c1d5ab999af5f": 1,
     "eca859b36034b41a": 1,
-    "eda2b77755522ece": 1,
     "ef2047e243e01eb8": 1,
     "f361f8bef28b09ac": 1,
     "f3d7de61b7b66855": 1,

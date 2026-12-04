@@ -36,6 +36,12 @@ export const GameModes = {
 } as const;
 export type GameMode = (typeof GameModes)[keyof typeof GameModes];
 
+export const GameVariants = {
+  VANISH: "VANISH",
+  MOVE: "MOVE",
+} as const;
+export type GameVariant = (typeof GameVariants)[keyof typeof GameVariants];
+
 export const GameStatus = {
   WAITING: "WAITING",
   ACTIVE: "ACTIVE",
@@ -119,6 +125,7 @@ export interface GameSetup {
   playerShape: SymbolShape;
   opponentShape: SymbolShape;
   gameMode: GameMode;
+  variant: GameVariant;
   aiDifficulty: AI_Difficulty;
   opponentName: string;
   opponentType: PlayerType;

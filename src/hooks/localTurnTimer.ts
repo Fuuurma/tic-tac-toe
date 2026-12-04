@@ -1,5 +1,5 @@
 import { freezeRemaining, rebuildDeadline } from "@/game/turnClock";
-import { makeMove, makeRandomMove } from "@/game/logic";
+import { applyMove, randomLegalMove } from "@/game/logic";
 import type { GameState } from "@/game/logic";
 import { GameStatus } from "@/game/constants";
 import { t } from "@/i18n/language";
@@ -84,9 +84,9 @@ export function startLocalTurnTimer(deps: LocalTurnTimerDeps) {
     const deadline = prev.turnDeadlineAt ?? rebuildDeadline(prev.turnTimeRemaining, Date.now());
     const remaining = freezeRemaining(deadline, Date.now());
     if (remaining <= 0) {
-      const random = makeRandomMove(prev.board);
+      const random = randomLegalMove(prev);
       if (random === null) return;
-      const updated = makeMove(prev, random);
+      const updated = applyMove(prev, random);
       if (!updated) return;
       setGameState((cur) =>
         cur === prev

@@ -5,6 +5,7 @@ import {
   GameMode,
   GameModes,
   GameStatus,
+  GameVariants,
   PLAYER_CONFIG,
   PlayerSymbol,
   PlayerType,
@@ -13,10 +14,13 @@ import {
   TURN_DURATION_MS,
   WINNING_COMBINATIONS,
   oppositeSymbol,
+  type GameVariant,
 } from "./constants";
 
 type CellValue = PlayerSymbol | null;
 export type Board = CellValue[];
+
+export type Move = { from: number | null; to: number };
 
 interface PlayerConfig {
   username: string;
@@ -36,6 +40,7 @@ export interface GameState {
   players: Record<PlayerSymbol, PlayerConfig>;
   moves: Record<PlayerSymbol, number[]>;
   gameMode: GameMode;
+  variant?: GameVariant;
   nextToRemove: Record<PlayerSymbol, number | null>;
   maxMoves: number;
   moveCount: number;
@@ -87,8 +92,12 @@ export const freshGameState = (): GameState => ({
   gameStatus: GameStatus.WAITING,
 });
 
+export const variantOf = (state: GameState): GameVariant =>
+  state.variant ?? GameVariants.VANISH;
+
 interface InitialGameStateInput {
   gameMode: GameMode;
+  variant?: GameVariant;
   playerXName: string;
   playerOName: string;
   playerColor: Color;
@@ -117,6 +126,7 @@ export const createInitialGameState = (
     ...state,
     gameStatus: GameStatus.ACTIVE,
     gameMode: input.gameMode,
+    variant: input.variant ?? GameVariants.VANISH,
     aiDifficulty: input.aiDifficulty,
     turnTimeRemaining: TURN_DURATION_MS,
     // `now` is injectable so unit tests + replay can pin the deadline;
@@ -161,6 +171,30 @@ export const isValidMove = (state: GameState, index: number, symbol: PlayerSymbo
   if (!Number.isInteger(index)) return false;
   if (index < 0 || index >= GAME_RULES.BOARD_SIZE) return false;
   if (state.board[index] !== null) return false;
+  if (
+    variantOf(state) === GameVariants.MOVE &&
+    state.moves[symbol].length >= state.maxMoves
+  ) {
+    return false;
+  }
+  return true;
+};
+
+export const isValidShift = (
+  state: GameState,
+  from: number,
+  to: number,
+  symbol: PlayerSymbol,
+): boolean => {
+  if (variantOf(state) !== GameVariants.MOVE) return false;
+  if (state.gameStatus !== GameStatus.ACTIVE || state.winner !== null) return false;
+  if (state.currentPlayer !== symbol) return false;
+  if (!Number.isInteger(from) || !Number.isInteger(to)) return false;
+  if (from < 0 || from >= GAME_RULES.BOARD_SIZE) return false;
+  if (to < 0 || to >= GAME_RULES.BOARD_SIZE) return false;
+  if (state.moves[symbol].length !== state.maxMoves) return false;
+  if (state.board[from] !== symbol) return false;
+  if (state.board[to] !== null) return false;
   return true;
 };
 
@@ -207,6 +241,38 @@ export const makeMove = (
     ...state.moves,
     [symbol]: playerMoves,
   };
+  return finishTurn(state, board, moves, index, now);
+};
+
+export const makeShift = (
+  state: GameState,
+  from: number,
+  to: number,
+  now: number = Date.now(),
+): GameState | null => {
+  if (!isValidShift(state, from, to, state.currentPlayer)) return null;
+  const board = state.board.slice();
+  const symbol = state.currentPlayer;
+  board[from] = null;
+  board[to] = symbol;
+  const playerMoves = state.moves[symbol].filter((index) => index !== from);
+  playerMoves.push(to);
+  const moves = {
+    ...state.moves,
+    [symbol]: playerMoves,
+  };
+  return finishTurn(state, board, moves, to, now);
+};
+
+const finishTurn = (
+  state: GameState,
+  board: Board,
+  moves: Record<PlayerSymbol, number[]>,
+  lastMoveIndex: number,
+  now: number,
+): GameState => {
+  const symbol = state.currentPlayer;
+  const playerMoves = moves[symbol];
   const { winner, combination } = checkWinner(board);
   const updatedPlayers = {
     ...state.players,
@@ -222,17 +288,20 @@ export const makeMove = (
     ...state,
     board,
     moves,
-    nextToRemove: {
-      ...state.nextToRemove,
-      [symbol]: winner === null && playerMoves.length === state.maxMoves
-        ? playerMoves[0]
-        : null,
-    },
+    nextToRemove:
+      variantOf(state) === GameVariants.MOVE
+        ? { [PlayerSymbol.X]: null, [PlayerSymbol.O]: null }
+        : {
+            ...state.nextToRemove,
+            [symbol]: winner === null && playerMoves.length === state.maxMoves
+              ? playerMoves[0]
+              : null,
+          },
     players: updatedPlayers,
     winner,
     winningCombination: combination,
     currentPlayer: winner ? state.currentPlayer : getNextPlayerSymbol(symbol),
-    lastMoveIndex: index,
+    lastMoveIndex,
     moveCount: state.moveCount + 1,
     gameStatus: winner ? GameStatus.COMPLETED : GameStatus.ACTIVE,
     // F135: a finished game has no turn clock. The dead state is spelled
@@ -244,9 +313,42 @@ export const makeMove = (
   };
 };
 
-export const makeRandomMove = (board: Board): number | null => {
-  const valid = getValidMoves(board);
-  if (valid.length === 0) return null;
-  return valid[Math.floor(Math.random() * valid.length)];
+export const legalMovesFor = (state: GameState, symbol: PlayerSymbol): Move[] => {
+  const empty = getValidMoves(state.board);
+  if (
+    variantOf(state) === GameVariants.MOVE &&
+    state.moves[symbol].length >= state.maxMoves
+  ) {
+    const shifts: Move[] = [];
+    for (const from of state.moves[symbol]) {
+      for (const to of empty) shifts.push({ from, to });
+    }
+    return shifts;
+  }
+  return empty.map((to) => ({ from: null, to }));
+};
+
+export const mustRelocate = (state: GameState): boolean =>
+  variantOf(state) === GameVariants.MOVE &&
+  state.moves[state.currentPlayer].length >= state.maxMoves;
+
+export const legalMoves = (state: GameState): Move[] => {
+  if (!isGameActive(state)) return [];
+  return legalMovesFor(state, state.currentPlayer);
+};
+
+export const applyMove = (
+  state: GameState,
+  move: Move,
+  now: number = Date.now(),
+): GameState | null =>
+  move.from === null
+    ? makeMove(state, move.to, now)
+    : makeShift(state, move.from, move.to, now);
+
+export const randomLegalMove = (state: GameState): Move | null => {
+  const moves = legalMoves(state);
+  if (moves.length === 0) return null;
+  return moves[Math.floor(Math.random() * moves.length)];
 };
 

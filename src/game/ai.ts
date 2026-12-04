@@ -5,12 +5,16 @@ import {
   oppositeSymbol,
 } from "./constants";
 import {
+  applyMove,
   checkWinner,
-  getValidMoves,
   isGameActive,
-  makeMove,
+  legalMoves,
+  legalMovesFor,
+  variantOf,
   type GameState,
+  type Move,
 } from "./logic";
+import { GameVariants } from "./constants";
 
 const WIN_SCORE = 100_000;
 const MINIMAX_DEPTH_NORMAL = 4;
@@ -32,6 +36,7 @@ interface SearchContext {
 
 const stateKey = (state: GameState): string =>
   [
+    variantOf(state),
     state.currentPlayer,
     state.board.map((cell) => cell ?? "-").join(""),
     state.moves[PlayerSymbol.X].join(""),
@@ -49,25 +54,28 @@ const scoreTerminal = (
   return -WIN_SCORE - depthRemaining;
 };
 
-// Would `symbol` win by placing at `index`? Replicates makeMove's
-// oldest-piece eviction then checks the board only — no GameState
-// copy (fleet finding: full makeMove per valid move per leaf was
-// hot-path allocation).
-const wouldWin = (state: GameState, index: number, symbol: PlayerSymbol): boolean => {
+const wouldWin = (state: GameState, move: Move, symbol: PlayerSymbol): boolean => {
   const board = state.board.slice();
-  const playerMoves = state.moves[symbol];
-  if (playerMoves.length >= state.maxMoves) {
-    const oldest = playerMoves[0];
-    if (oldest !== undefined) board[oldest] = null;
+  if (move.from === null) {
+    const playerMoves = state.moves[symbol];
+    if (
+      variantOf(state) !== GameVariants.MOVE &&
+      playerMoves.length >= state.maxMoves
+    ) {
+      const oldest = playerMoves[0];
+      if (oldest !== undefined) board[oldest] = null;
+    }
+  } else {
+    board[move.from] = null;
   }
-  board[index] = symbol;
+  board[move.to] = symbol;
   return checkWinner(board).winner === symbol;
 };
 
 const countImmediateWins = (state: GameState, symbol: PlayerSymbol): number => {
   let wins = 0;
-  for (const index of getValidMoves(state.board)) {
-    if (wouldWin(state, index, symbol)) wins += 1;
+  for (const move of legalMovesFor(state, symbol)) {
+    if (wouldWin(state, move, symbol)) wins += 1;
   }
   return wins;
 };
@@ -75,10 +83,7 @@ const countImmediateWins = (state: GameState, symbol: PlayerSymbol): number => {
 const getOldestMove = (
   state: GameState,
   symbol: PlayerSymbol,
-): number | null =>
-  state.moves[symbol].length === state.maxMoves
-    ? (state.moves[symbol][0] ?? null)
-    : null;
+): number | null => state.nextToRemove[symbol] ?? null;
 
 const scoreLines = (state: GameState, symbol: PlayerSymbol): number => {
   const opponent = oppositeSymbol(symbol);
@@ -150,16 +155,19 @@ const evaluate = (
   return evaluateNonTerminal(state, player);
 };
 
+const moveOrderKey = (move: Move): number =>
+  move.to * (move.from === null ? 1 : 10) + (move.from ?? 0);
+
 const orderedChildren = (
   state: GameState,
   player: PlayerSymbol,
-): Array<{ index: number; state: GameState }> => {
-  const children: Array<{ index: number; state: GameState; score: number }> = [];
-  for (const index of getValidMoves(state.board)) {
-    const next = makeMove(state, index);
+): Array<{ move: Move; state: GameState }> => {
+  const children: Array<{ move: Move; state: GameState; score: number }> = [];
+  for (const move of legalMoves(state)) {
+    const next = applyMove(state, move);
     if (!next) continue;
     children.push({
-      index,
+      move,
       state: next,
       score: evaluate(next, player, 0),
     });
@@ -167,7 +175,8 @@ const orderedChildren = (
   const direction = state.currentPlayer === player ? -1 : 1;
   children.sort(
     (left, right) =>
-      direction * (left.score - right.score) || left.index - right.index,
+      direction * (left.score - right.score) ||
+      moveOrderKey(left.move) - moveOrderKey(right.move),
   );
   return children;
 };
@@ -217,7 +226,7 @@ const pickBest = (
   state: GameState,
   player: PlayerSymbol,
   options: SearchOptions,
-): number | null => {
+): Move | null => {
   const children = orderedChildren(state, player);
   if (children.length === 0) return null;
 
@@ -227,7 +236,7 @@ const pickBest = (
     path: new Set([rootKey]),
   };
   let bestScore = -Infinity;
-  let bestMoves: number[] = [];
+  let bestMoves: Move[] = [];
   for (const child of children) {
     const score = minimax(
       child.state,
@@ -238,9 +247,9 @@ const pickBest = (
     );
     if (score > bestScore) {
       bestScore = score;
-      bestMoves = [child.index];
+      bestMoves = [child.move];
     } else if (score === bestScore) {
-      bestMoves.push(child.index);
+      bestMoves.push(child.move);
     }
   }
 
@@ -248,17 +257,17 @@ const pickBest = (
   return bestMoves[Math.floor(Math.random() * bestMoves.length)];
 };
 
-const easyMove = (state: GameState): number | null => {
-  const moves = getValidMoves(state.board);
+const easyMove = (state: GameState): Move | null => {
+  const moves = legalMoves(state);
   if (moves.length === 0) return null;
   const totalWeight = moves.reduce(
-    (total, index) => total + EASY_MOVE_WEIGHTS[index],
+    (total, move) => total + EASY_MOVE_WEIGHTS[move.to],
     0,
   );
   let selection = Math.random() * totalWeight;
-  for (const index of moves) {
-    selection -= EASY_MOVE_WEIGHTS[index];
-    if (selection < 0) return index;
+  for (const move of moves) {
+    selection -= EASY_MOVE_WEIGHTS[move.to];
+    if (selection < 0) return move;
   }
   return moves[moves.length - 1];
 };
@@ -267,7 +276,7 @@ export const getAIMove = (
   state: GameState,
   difficulty: AI_Difficulty,
   aiSymbol: PlayerSymbol,
-): number | null => {
+): Move | null => {
   // Hard guard: only run the AI on its own turn, and only while a game
   // is still in progress. Without this, the dispatcher happily returns
   // a legal move for the wrong player or while the board is full, which

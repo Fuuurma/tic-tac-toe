@@ -2,10 +2,12 @@ import {
   AI_Difficulty,
   AVAILABLE_COLORS,
   AVAILABLE_SHAPES,
+  GameVariants,
   LEGACY_SHAPES,
   type Color,
   type SymbolShape,
   type AI_Difficulty as AI_DifficultyType,
+  type GameVariant,
 } from "@/game/constants";
 import { sanitizeDisplayName } from "@/lib/identity";
 import { getBrowserStorage } from "@/lib/storage";
@@ -37,6 +39,7 @@ interface GamePreferences {
   opponentShape?: SymbolShape;
   opponentName?: string;
   aiDifficulty?: AI_DifficultyType;
+  variant?: GameVariant;
 }
 
 const PREFERENCES_STORAGE_KEY = "tic-tac-toe:preferences";
@@ -56,6 +59,9 @@ const isDifficulty = (v: unknown): v is AI_DifficultyType =>
   (Object.values(AI_Difficulty) as string[]).includes(v);
 
 const isTheme = (v: unknown): v is AppTheme => v === "light" || v === "dark";
+
+const isVariant = (v: unknown): v is GameVariant =>
+  typeof v === "string" && (Object.values(GameVariants) as string[]).includes(v);
 
 
 export function loadPreferences(
@@ -84,6 +90,7 @@ export function loadPreferences(
   );
   if (opponentName) out.opponentName = opponentName;
   if (isDifficulty(prefs.aiDifficulty)) out.aiDifficulty = prefs.aiDifficulty;
+  if (isVariant(prefs.variant)) out.variant = prefs.variant;
   return out;
 }
 

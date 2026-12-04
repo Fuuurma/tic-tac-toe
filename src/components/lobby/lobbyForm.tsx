@@ -5,6 +5,7 @@ import {
   COLOR_RGB,
   Color,
   GameModes,
+  GameVariants,
   PLAYER_CONFIG,
   PlayerSymbol,
   PlayerTypes,
@@ -13,6 +14,7 @@ import {
   type AI_Difficulty as AI_DifficultyType,
   type GameMode,
   type GameSetup,
+  type GameVariant,
   type PlayerType,
   type TurnAction,
 } from "@/game/constants";
@@ -30,6 +32,7 @@ import {
 } from "@/components/ui/card";
 import { ctaStyle } from "@/lib/ctaStyle";
 import { GameModeSelector } from "./gameModeSelector";
+import { RulesPicker } from "./rulesPicker";
 import { GameMark } from "./gameMark";
 import {
   SettingsSheet,
@@ -237,6 +240,8 @@ export function LobbyForm({ roomInvite, initialOnlineSetup, onStart, onReplayTut
     opponentColor,
     opponentShape,
     gameMode,
+    variant,
+    setVariant,
     aiDifficulty,
     opponentName,
     opponentType,
@@ -280,6 +285,7 @@ export function LobbyForm({ roomInvite, initialOnlineSetup, onStart, onReplayTut
       aiDifficulty,
       opponentName,
       opponentType,
+      variant: gameMode === GameModes.ONLINE ? GameVariants.VANISH : variant,
       onlineRoomId: onlineRoomId.trim(),
       onlineAction,
     }),
@@ -293,6 +299,7 @@ export function LobbyForm({ roomInvite, initialOnlineSetup, onStart, onReplayTut
       aiDifficulty,
       opponentName,
       opponentType,
+      variant,
       onlineRoomId,
       onlineAction,
     ],
@@ -399,6 +406,16 @@ export function LobbyForm({ roomInvite, initialOnlineSetup, onStart, onReplayTut
             disabledModes={disabledModes}
           />
 
+          {gameMode !== GameModes.ONLINE && (
+            <RulesPicker
+              selectedVariant={variant}
+              onVariantChange={(next) => {
+                setVariant(next);
+                savePreferences({ variant: next });
+              }}
+            />
+          )}
+
           {gameMode === GameModes.ONLINE && (
             <OnlineMatchSection
               playerCount={online ? playerCount : null}
@@ -477,6 +494,7 @@ function useLobbyPlayers(invite: RoomInvite, onlineDraft: OnlineSetupDraft | nul
   const [opponentColor, setOpponentColor] = useState<Color>(() => initialOpponentColor(initialPrefs));
   const [opponentShape, setOpponentShape] = useState<SymbolShape>(() => initialOpponentShape(initialPrefs));
   const [gameMode, setGameMode] = useState<GameMode>(() => onlineDraft?.gameMode ?? initialGameMode(invite));
+  const [variant, setVariant] = useState<GameVariant>(() => initialPrefs.variant ?? GameVariants.VANISH);
   const [aiDifficulty, setAI_Difficulty] = useState<AI_DifficultyType>(() => initialAI_Difficulty(initialPrefs));
   const [opponentName, setOpponentName] = useState<string>(() => initialOpponentName(initialPrefs));
 
@@ -578,6 +596,8 @@ function useLobbyPlayers(invite: RoomInvite, onlineDraft: OnlineSetupDraft | nul
     opponentColor,
     opponentShape,
     gameMode,
+    variant,
+    setVariant,
     aiDifficulty,
     opponentName,
     opponentType,

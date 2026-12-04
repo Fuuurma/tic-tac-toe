@@ -1,5 +1,5 @@
 import { freezeRemaining, rebuildDeadline } from "@/game/turnClock";
-import { isGameActive, makeMove, makeRandomMove } from "@/game/logic";
+import { applyMove, isGameActive, randomLegalMove } from "@/game/logic";
 import type { GameState } from "@/game/logic";
 import { t } from "@/i18n/language";
 import { keyedMessage } from "./messageI18n";
@@ -63,12 +63,12 @@ export function startTurnTimer(deps: TurnTimerDeps) {
         stopTurnTimer(deps);
         return;
       }
-      const random = makeRandomMove(current.board);
+      const random = randomLegalMove(current);
       if (random === null) {
         stopTurnTimer(deps);
         return;
       }
-      const updated = makeMove(current, random);
+      const updated = applyMove(current, random);
       if (!updated) {
         stopTurnTimer(deps);
         return;

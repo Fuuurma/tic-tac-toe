@@ -14,7 +14,8 @@ import {
   COPY_FLASH_MS,
   oppositeSymbol,
 } from "@/game/constants";
-import type { GameState } from "@/game/logic";
+import { mustRelocate, variantOf, type GameState } from "@/game/logic";
+import { GameVariants } from "@/game/constants";
 import type { GameStats } from "@/hooks/useGameStats";
 import { Button } from "@/components/ui/button";
 import { GameMark } from "@/components/lobby/gameMark";
@@ -51,6 +52,7 @@ interface PlayersPanelProps {
   onCancelRematch?: () => void;
   onRequestRematch?: () => void;
   onPauseChange?: (paused: boolean) => void;
+  moveSelection?: "picking" | "placed" | null;
   /**
    * True while a mid-game overlay freezes the clock. The countdown ring is a
    * CSS animation, so it kept draining while the numeric timer stood still —
@@ -128,6 +130,7 @@ export function PlayersPanel({
   onRequestRematch,
   onPauseChange,
   paused,
+  moveSelection,
 }: PlayersPanelProps) {
   // Stored flags + derived read: a fresh game (moveCount 0) must not
   // re-open a confirm stored from the previous game. Resetting via effect
@@ -202,7 +205,7 @@ export function PlayersPanel({
     statusRef: terminalStatusRef,
   });
 
-  const { isAITurn, activeLabel } = useActivePlayer(gameState);
+  const { isAITurn, activeLabel } = useActivePlayer(gameState, moveSelection ?? null);
 
   // The panel owns only the pause a confirmation sheet causes; arming and
   // releasing it is one fact, so the click and confirm paths share it.
@@ -293,6 +296,7 @@ export function PlayersPanel({
           roomCode={roomCode}
           message={message}
           activeLabel={activeLabel}
+          variantLabel={variantOf(gameState) === GameVariants.MOVE ? t("variant.move") : t("variant.vanish")}
         />
         <HudToolbar
           onOpenSettings={onOpenSettings}
@@ -386,12 +390,17 @@ function useConfirmReset(
   }
 }
 
-function useActivePlayer(gameState: GameState) {
+function useActivePlayer(gameState: GameState, moveSelection: "picking" | "placed" | null) {
   const activePlayer = gameState.players[gameState.currentPlayer];
   const isAITurn = activePlayer.type === PlayerTypes.COMPUTER;
+  const relocating = !isAITurn && mustRelocate(gameState);
   const activeLabel = isAITurn
     ? t("game.thinking", { name: activePlayer.username || t("settings.aiFallback") })
-    : t("game.turn", { name: activePlayer.username || t("game.playerFallback") });
+    : relocating
+      ? moveSelection === "placed"
+        ? t("game.movePlace")
+        : t("game.movePick")
+      : t("game.turn", { name: activePlayer.username || t("game.playerFallback") });
   return { isAITurn, activeLabel };
 }
 
@@ -557,6 +566,7 @@ interface PanelHeadingProps {
   roomCode?: string;
   message: string;
   activeLabel: string;
+  variantLabel?: string;
 }
 
 function PanelHeading({
@@ -566,6 +576,7 @@ function PanelHeading({
   roomCode,
   message,
   activeLabel,
+  variantLabel,
 }: PanelHeadingProps) {
   const titleRef = useRef<HTMLHeadingElement>(null);
 
@@ -594,6 +605,14 @@ function PanelHeading({
           {getGameModeLabel(gameMode)}
         </h1>
         <RoomCodeButton roomCode={roomCode} />
+        {variantLabel && (
+          <span
+            className="glass-cell inline-flex min-h-5 items-center rounded-md px-1.5 py-0.5 text-[10px] font-semibold text-muted-foreground max-sm:text-xs"
+            title={t("game.rulesLabel", { variant: variantLabel })}
+          >
+            {variantLabel}
+          </span>
+        )}
         <RecordChip stats={stats} gameMode={gameMode} />
       </div>
       {isActive && (

@@ -9,6 +9,9 @@ interface LocalBoardProps {
   /** A mid-game overlay (settings, help, a confirm) has frozen the clock. */
   paused: boolean;
   onCellClick: (index: number) => void;
+  selectableIndices?: readonly number[];
+  selectedIndex?: number | null;
+  onCancelSelection?: () => void;
 }
 
 /**
@@ -17,7 +20,7 @@ interface LocalBoardProps {
  * Shared by the vs Computer / vs Friend surface and the play-while-you-wait
  * warm-up, so "when is a cell dead and what does it say" has one answer.
  */
-export function LocalBoard({ gameState, paused, onCellClick }: LocalBoardProps) {
+export function LocalBoard({ gameState, paused, onCellClick, selectableIndices, selectedIndex, onCancelSelection }: LocalBoardProps) {
   useStrings();
   const previewPlayer =
     gameState.players[gameState.currentPlayer].type === PlayerTypes.HUMAN
@@ -75,6 +78,9 @@ export function LocalBoard({ gameState, paused, onCellClick }: LocalBoardProps) 
       disabled={isBoardDisabled}
       moveLocked={isMoveLocked}
       disabledReason={boardDisabledReason}
+      selectableIndices={selectableIndices}
+      selectedIndex={selectedIndex}
+      onCancelSelection={onCancelSelection}
       showVanish
       onCellClick={onCellClick}
     />

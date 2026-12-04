@@ -45,7 +45,7 @@ describe("getAIMove", () => {
     const state = makeMove(onlineState(), 4)!;
     const move = getAIMove(state, AI_Difficulty.EASY, PlayerSymbol.O);
     expect(move).not.toBeNull();
-    expect(getValidMoves(state.board)).toContain(move!);
+    expect(getValidMoves(state.board)).toContain(move!.to);
   });
 
   it("gives the center a wider Easy-selection interval than uniform play", () => {
@@ -53,7 +53,7 @@ describe("getAIMove", () => {
     // maps it to center because center owns 5/25 of the weighted range.
     vi.spyOn(Math, "random").mockReturnValue(0.41);
     expect(
-      getAIMove(onlineState(), AI_Difficulty.EASY, PlayerSymbol.X),
+      getAIMove(onlineState(), AI_Difficulty.EASY, PlayerSymbol.X)?.to,
     ).toBe(4);
   });
 
@@ -67,14 +67,14 @@ describe("getAIMove", () => {
     state = makeMove(state, 3)!; // X
     const move = getAIMove(state, AI_Difficulty.HARD, PlayerSymbol.O);
     expect(move).not.toBeNull();
-    expect(getValidMoves(state.board)).toContain(move!);
+    expect(getValidMoves(state.board)).toContain(move!.to);
   });
 
   it("NORMAL Minimax picks a legal move", () => {
     let state = onlineState();
     state = makeMove(state, 4)!; // X
     const move = getAIMove(state, AI_Difficulty.NORMAL, PlayerSymbol.O);
-    expect(getValidMoves(state.board)).toContain(move!);
+    expect(getValidMoves(state.board)).toContain(move!.to);
   });
 
   it("NORMAL varies equally scored symmetric replies", () => {
@@ -94,16 +94,16 @@ describe("getAIMove", () => {
       PlayerSymbol.O,
     );
 
-    expect(first).not.toBe(second);
-    expect(getValidMoves(state.board)).toContain(first!);
-    expect(getValidMoves(state.board)).toContain(second!);
+    expect(first?.to).not.toBe(second?.to);
+    expect(getValidMoves(state.board)).toContain(first!.to);
+    expect(getValidMoves(state.board)).toContain(second!.to);
   });
 
   it("HARD Minimax picks a legal move", () => {
     const state = makeMove(onlineState(), 4)!;
     const move = getAIMove(state, AI_Difficulty.HARD, PlayerSymbol.O);
     expect(move).not.toBeNull();
-    expect(getValidMoves(state.board)).toContain(move!);
+    expect(getValidMoves(state.board)).toContain(move!.to);
   });
 
   it("NORMAL picks a legal move mid-game", () => {
@@ -115,7 +115,7 @@ describe("getAIMove", () => {
     state = makeMove(state, 3)!; // X
     const move = getAIMove(state, AI_Difficulty.NORMAL, PlayerSymbol.O);
     expect(move).not.toBeNull();
-    expect(getValidMoves(state.board)).toContain(move!);
+    expect(getValidMoves(state.board)).toContain(move!.to);
   });
 
   it("handles the 3-piece cap rule when evaluating moves", () => {
@@ -134,11 +134,11 @@ describe("getAIMove", () => {
     // Next X move will remove oldest (0) and place a new piece.
     const move = getAIMove(state, AI_Difficulty.HARD, PlayerSymbol.X);
     expect(move).not.toBeNull();
-    expect(getValidMoves(state.board)).toContain(move!);
-    const next = makeMove(state, move!);
+    expect(getValidMoves(state.board)).toContain(move!.to);
+    const next = makeMove(state, move!.to);
     expect(next).not.toBeNull();
     expect(next!.board[0]).toBeNull();
-    expect(next!.moves[PlayerSymbol.X]).toEqual([5, 7, move]);
+    expect(next!.moves[PlayerSymbol.X]).toEqual([5, 7, move!.to]);
   });
 
   it("does not calculate a move for the wrong turn or an inactive game", () => {

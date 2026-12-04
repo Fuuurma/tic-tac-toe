@@ -18,7 +18,7 @@ import {
   getValidMoves,
   isValidMove,
   makeMove,
-  makeRandomMove,
+  randomLegalMove,
   type GameState,
 } from "@/game/logic";
 
@@ -514,27 +514,27 @@ describe("mutant-cluster pins (F789)", () => {
     });
   });
 
-  it("makeRandomMove only returns valid cells and null on a full board", () => {
-    const empty = activeState().board;
+  it("randomLegalMove only returns empty cells as placements in VANISH", () => {
+    const empty = activeState();
     for (let i = 0; i < 100; i += 1) {
-      const pick = makeRandomMove(empty);
+      const pick = randomLegalMove(empty);
       expect(pick).not.toBeNull();
-      expect(pick).toBeGreaterThanOrEqual(0);
-      expect(pick).toBeLessThan(9);
+      expect(pick!.from).toBeNull();
+      expect(pick!.to).toBeGreaterThanOrEqual(0);
+      expect(pick!.to).toBeLessThan(9);
     }
-    const full = Array(9).fill(PlayerSymbol.X) as GameState["board"];
-    expect(makeRandomMove(full)).toBeNull();
+    expect(randomLegalMove(freshGameState())).toBeNull();
     // Distribution: over many runs on a half-open board, every valid cell
     // eventually appears — the floor() mutant (e.g. ceil) or an off-by-one
     // in the bound skews or escapes the set.
-    const board = Array(9).fill(null) as GameState["board"];
-    board[0] = PlayerSymbol.X;
-    board[4] = PlayerSymbol.O;
+    const state = activeState();
+    state.board[0] = PlayerSymbol.X;
+    state.board[4] = PlayerSymbol.O;
     const seen = new Set<number>();
     for (let i = 0; i < 400; i += 1) {
-      const pick = makeRandomMove(board);
+      const pick = randomLegalMove(state);
       expect(pick).not.toBeNull();
-      if (pick !== null) seen.add(pick);
+      if (pick !== null) seen.add(pick.to);
     }
     expect([...seen].sort()).toEqual([1, 2, 3, 5, 6, 7, 8]);
   });

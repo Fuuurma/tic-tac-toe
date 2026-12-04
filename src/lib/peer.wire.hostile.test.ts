@@ -833,3 +833,38 @@ describe("isPeerMessage pause frame", () => {
     expect(isPeerMessage({ type: "gameUpdate", gameState: smuggled })).toBe(false);
   });
 });
+
+describe("variant field on the wire", () => {
+  it("accepts a state with no variant field (older clients)", () => {
+    const state = { ...baselineState() } as Record<string, unknown>;
+    delete state.variant;
+    expect(isPeerMessage({ type: "gameUpdate", gameState: state })).toBe(true);
+  });
+
+  it("accepts an explicit VANISH variant", () => {
+    const gameState = { ...baselineState(), variant: "VANISH" };
+    expect(isPeerMessage({ type: "gameUpdate", gameState })).toBe(true);
+  });
+
+  it("rejects a MOVE-variant state on every frame type", () => {
+    const gameState = { ...baselineState(), variant: "MOVE" };
+    expect(isPeerMessage({ type: "gameUpdate", gameState })).toBe(false);
+    expect(isPeerMessage({ type: "state_snapshot", gameState })).toBe(false);
+    expect(
+      isPeerMessage({ type: "gameStart", gameState, symbol: PlayerSymbol.X }),
+    ).toBe(false);
+    expect(
+      isPeerMessage({
+        type: "joined",
+        symbol: PlayerSymbol.O,
+        color: Color.RED,
+        gameState,
+      }),
+    ).toBe(false);
+  });
+
+  it("rejects unknown variant strings", () => {
+    const gameState = { ...baselineState(), variant: "SPEED" };
+    expect(isPeerMessage({ type: "gameUpdate", gameState })).toBe(false);
+  });
+});

@@ -4,6 +4,7 @@ import { ErrorBoundary } from "@/components/errorBoundary";
 import {
   AI_Difficulty,
   GameModes,
+  GameVariants,
   GameStatus,
   PLAYER_CONFIG,
   PlayerSymbol,
@@ -61,6 +62,7 @@ function resumedGameSetup(session: OnlineSession): GameSetup {
     playerShape: session.playerShape,
     opponentShape: PLAYER_CONFIG[PlayerSymbol.O].defaultShape,
     gameMode: GameModes.ONLINE,
+    variant: GameVariants.VANISH,
     aiDifficulty: AI_Difficulty.NORMAL,
     opponentName: t("lobby.defaultAI"),
     opponentType: PlayerTypes.HUMAN,
@@ -85,6 +87,7 @@ function resumedHostGameSetup(snapshot: HostSnapshot): GameSetup {
     opponentShape:
       prefs.opponentShape ?? PLAYER_CONFIG[PlayerSymbol.O].defaultShape,
     gameMode: GameModes.ONLINE,
+    variant: GameVariants.VANISH,
     aiDifficulty: prefs.aiDifficulty ?? AI_Difficulty.NORMAL,
     opponentName: prefs.opponentName ?? t("lobby.defaultAI"),
     opponentType: PlayerTypes.HUMAN,
@@ -318,6 +321,7 @@ function LocalGameSurface({
       opponentShape: opponentSettings.opponentShape,
       aiDifficulty: opponentSettings.aiDifficulty,
       opponentType: opponentSettings.opponentType,
+      variant: config.variant,
     }),
     [
       config.gameMode,
@@ -329,11 +333,12 @@ function LocalGameSurface({
       opponentSettings.opponentShape,
       opponentSettings.aiDifficulty,
       opponentSettings.opponentType,
+      config.variant,
     ],
   );
   // The local game's status line renders from `gameState.turnNotice` (see
   // the StatusLine below), so the hook returns no message of its own.
-  const { gameState, humanSymbol, handleCellClick, handleReset, exit, setPaused, paused } = useLocalGame(input);
+  const { gameState, humanSymbol, handleCellClick, handleReset, exit, setPaused, paused, selectableIndices, selectedIndex, cancelSelection } = useLocalGame(input);
   const gameStats = useGameStats();
   const { stats } = gameStats;
   useRecordLocalResult(gameState, humanSymbol, gameStats);
@@ -364,6 +369,7 @@ function LocalGameSurface({
               : undefined
           }
           message={gameState.turnNotice ?? ""}
+          moveSelection={selectedIndex !== null ? "placed" : selectableIndices.length > 0 ? "picking" : null}
           onNewGame={handleReset}
           onExit={() => {
             exit();
@@ -382,7 +388,14 @@ function LocalGameSurface({
         />
       </div>
       <div className="flex min-h-0 flex-1 flex-col justify-center max-sm:order-5 landscape-short:min-w-0 landscape-short:flex-1">
-        <LocalBoard gameState={gameState} paused={paused} onCellClick={handleCellClick} />
+        <LocalBoard
+          gameState={gameState}
+          paused={paused}
+          onCellClick={handleCellClick}
+          selectableIndices={selectableIndices}
+          selectedIndex={selectedIndex}
+          onCancelSelection={cancelSelection}
+        />
       </div>
       <HelpDrawer
         inline

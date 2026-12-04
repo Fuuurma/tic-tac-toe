@@ -20,6 +20,9 @@ interface BoardProps {
   disabledReason?: string;
   /** Cell to point at, for guided play. Plain games leave it unset. */
   hintIndex?: number | null;
+  selectableIndices?: readonly number[];
+  selectedIndex?: number | null;
+  onCancelSelection?: () => void;
   /** Fade retired marks out instead of removing them in a single frame. */
   showVanish?: boolean;
   onCellClick: (index: number) => void;
@@ -49,6 +52,9 @@ export const Board = memo(function Board({
   moveLocked,
   disabledReason,
   hintIndex,
+  selectableIndices,
+  selectedIndex,
+  onCancelSelection,
   showVanish,
   onCellClick,
 }: BoardProps) {
@@ -66,6 +72,12 @@ export const Board = memo(function Board({
       }),
     [],
   );
+  const cancelSelectionRef = useRef(onCancelSelection);
+  const selectedIndexRef = useRef(selectedIndex);
+  useEffect(() => {
+    cancelSelectionRef.current = onCancelSelection;
+    selectedIndexRef.current = selectedIndex ?? null;
+  }, [onCancelSelection, selectedIndex]);
   const onCellClickRef = useRef(onCellClick);
   // The latest handler is assigned in the commit phase, not in the render
   // body: a ref mutated during render can tear the handler identity
@@ -83,11 +95,20 @@ export const Board = memo(function Board({
         event.altKey ||
         event.ctrlKey ||
         event.metaKey ||
-        event.shiftKey ||
-        !/^[1-9]$/.test(event.key)
+        event.shiftKey
       ) {
         return;
       }
+
+      if (event.key === "Escape") {
+        if (disabled || isMoveLocked) return;
+        if (selectedIndexRef.current === null) return;
+        event.preventDefault();
+        cancelSelectionRef.current?.();
+        return;
+      }
+
+      if (!/^[1-9]$/.test(event.key)) return;
 
       const target = event.target;
       if (target instanceof HTMLElement) {
@@ -107,7 +128,8 @@ export const Board = memo(function Board({
       }
 
       const index = Number(event.key) - 1;
-      if (disabled || isMoveLocked || board[index] !== null) return;
+      if (disabled || isMoveLocked) return;
+      if (board[index] !== null && !(selectableIndices?.includes(index) ?? false)) return;
 
       event.preventDefault();
       onCellClickRef.current(index);
@@ -115,7 +137,7 @@ export const Board = memo(function Board({
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [board, disabled, isMoveLocked]);
+  }, [board, disabled, isMoveLocked, selectableIndices]);
 
   const indexOfCell = (target: EventTarget | null): number => {
     if (!(target instanceof Node)) return -1;
@@ -194,6 +216,9 @@ export const Board = memo(function Board({
                     previewColor={previewColor}
                     previewShape={previewShape}
                     isHint={hintIndex === index}
+                    isSelectable={!disabled && !isMoveLocked && (selectableIndices?.includes(index) ?? false)}
+                    isSelected={selectedIndex === index}
+                    moveTarget={value === null && selectedIndex !== null && selectedIndex !== undefined}
                     showVanish={showVanish}
                     tabIndex={index === rovingIndex ? 0 : -1}
                     ref={cellRefCallbacks[index]}

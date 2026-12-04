@@ -22,6 +22,9 @@ export const es: Record<StringKey, string> = {
   "board.emptyCellHint": "Fila {row}, columna {col}, vacía, jugada sugerida",
   "board.emptyCellReasonHint": "Fila {row}, columna {col}, vacía, {reason}, jugada sugerida",
   "board.occupiedCell": "Fila {row}, columna {col}, ocupada por {mark}",
+  "board.occupiedCellSelectable": "Fila {row}, columna {col}, ocupada por {mark}, recoger",
+  "board.occupiedCellSelected": "Fila {row}, columna {col}, ocupada por {mark}, recogida",
+  "board.emptyCellMoveHere": "Fila {row}, columna {col}, vacía, mover aquí",
   "board.occupiedCellRemoving":
     "Fila {row}, columna {col}, ocupada por {mark}, la próxima en desaparecer",
 
@@ -54,6 +57,12 @@ export const es: Record<StringKey, string> = {
   "mode.short.friend": "Amigo",
   "mode.short.online": "En línea",
   "mode.group": "Modo de juego",
+
+  "variant.group": "Reglas",
+  "variant.vanish": "Desaparecer",
+  "variant.move": "Mover",
+  "variant.vanish.desc": "Tu marca más antigua desaparece en tu 4.ª jugada",
+  "variant.move.desc": "Tras 3 marcas, mueve una de las tuyas a cualquier casilla vacía",
 
   "lobby.start": "Empezar",
   "lobby.quickMatch": "Partida rápida",
@@ -181,6 +190,9 @@ export const es: Record<StringKey, string> = {
   "game.earlierGames": "Partidas anteriores",
   "game.thinking": "{name} pensando",
   "game.turn": "Turno de {name}",
+  "game.movePick": "Elige una de tus marcas para moverla",
+  "game.movePlace": "Ahora elige una casilla vacía",
+  "game.rulesLabel": "Reglas: {variant}",
   "game.aiThinking": "La IA está pensando",
   "game.waitingMove": "Te toca mover",
   "game.currentTurn": ", turno actual",
@@ -218,6 +230,9 @@ export const es: Record<StringKey, string> = {
   "help.tip5.title": "Temporizador",
   "help.tip5.body":
     "Tienes 10 segundos por turno. Si se acaban, se juega un movimiento aleatorio por ti. Estate atento.",
+  "help.tip6.title": "Reglas de Mover",
+  "help.tip6.body":
+    "En la variante Mover nada desaparece. Cuando tengas 3 marcas en el tablero, en cada turno recoges una de tus marcas y la mueves a cualquier casilla vacía. Tres en racha sigue ganando.",
 
   "ob.shell.skip": "Omitir",
   "ob.shell.step": "Paso {current} de {total}",

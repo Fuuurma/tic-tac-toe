@@ -25,6 +25,9 @@ export const en = {
   "board.emptyCellReasonHint": "Row {row} column {col}, empty, {reason}, suggested move",
   "board.occupiedCell": "Row {row} column {col}, occupied by {mark}",
   "board.occupiedCellRemoving": "Row {row} column {col}, occupied by {mark}, next to be removed",
+  "board.occupiedCellSelectable": "Row {row} column {col}, occupied by {mark}, pick up",
+  "board.occupiedCellSelected": "Row {row} column {col}, occupied by {mark}, picked up",
+  "board.emptyCellMoveHere": "Row {row} column {col}, empty, move here",
 
   "shape.x": "X",
   "shape.o": "O",
@@ -55,6 +58,12 @@ export const en = {
   "mode.short.friend": "Friend",
   "mode.short.online": "Online",
   "mode.group": "Game mode",
+
+  "variant.group": "Rules",
+  "variant.vanish": "Vanish",
+  "variant.move": "Move",
+  "variant.vanish.desc": "Your oldest mark disappears on your 4th move",
+  "variant.move.desc": "After 3 marks, move one of yours to any empty cell",
 
   "lobby.start": "Start Game",
   "lobby.quickMatch": "Quick Match",
@@ -180,6 +189,9 @@ export const en = {
   "game.earlierGames": "Earlier games",
   "game.thinking": "{name} thinking",
   "game.turn": "{name}'s turn",
+  "game.movePick": "Pick one of your marks to move",
+  "game.movePlace": "Now choose an empty cell",
+  "game.rulesLabel": "Rules: {variant}",
   "game.aiThinking": "AI is thinking",
   "game.waitingMove": "Waiting for your move",
   "game.currentTurn": ", current turn",
@@ -217,6 +229,9 @@ export const en = {
   "help.tip5.title": "Turn timer",
   "help.tip5.body":
     "You have 10 seconds per turn. Run out and a random legal move is played for you. Stay sharp.",
+  "help.tip6.title": "Move rules",
+  "help.tip6.body":
+    "In the Move variant nothing disappears. Once you have 3 marks on the board, each turn you pick up one of your marks and move it to any empty cell. Three in a row still wins.",
 
   "ob.shell.skip": "Skip",
   "ob.shell.step": "Step {current} of {total}",

@@ -470,6 +470,8 @@ const isGameState = (value: unknown): value is GameState => {
 
   if (!isGameMode(state.gameMode)) return false;
 
+  if (state.variant !== undefined && state.variant !== "VANISH") return false;
+
   if (state.aiDifficulty !== undefined && !isAiDifficulty(state.aiDifficulty)) {
     return false;
   }

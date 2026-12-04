@@ -1,7 +1,23 @@
 import { describe, expect, it } from "vitest";
-import { AI_Difficulty, GameModes, Color, PlayerSymbol } from "@/game/constants";
+import { AI_Difficulty, GameModes, GameVariants, Color, PlayerSymbol } from "@/game/constants";
 import { getAIMove } from "@/game/ai";
-import { createInitialGameState, getValidMoves, makeMove } from "@/game/logic";
+import { applyMove, createInitialGameState, getValidMoves, legalMoves, makeMove } from "@/game/logic";
+
+const moveVariantState = () =>
+  createInitialGameState({
+    gameMode: GameModes.ONLINE,
+    playerXName: "X",
+    playerOName: "O",
+    playerColor: Color.BLUE,
+    opponentColor: Color.RED,
+    variant: GameVariants.MOVE,
+  });
+
+const moveRelocateState = () => {
+  let s = moveVariantState();
+  for (const cell of [4, 2, 8, 3, 1, 5]) s = makeMove(s, cell)!;
+  return s;
+};
 
 const onlineState = () =>
   createInitialGameState({
@@ -17,7 +33,7 @@ describe("AI behavior regressions", () => {
     const s = makeMove(onlineState(), 0)!;
     const move = getAIMove(s, AI_Difficulty.HARD, PlayerSymbol.O);
     expect(move).not.toBeNull();
-    expect(getValidMoves(s.board)).toContain(move!);
+    expect(getValidMoves(s.board)).toContain(move!.to);
   });
 
   it.each([AI_Difficulty.NORMAL, AI_Difficulty.HARD])(
@@ -28,7 +44,7 @@ describe("AI behavior regressions", () => {
       s = makeMove(s, 3)!; // O
       s = makeMove(s, 1)!; // X threatens 2
 
-      expect(getAIMove(s, difficulty, PlayerSymbol.O)).toBe(2);
+      expect(getAIMove(s, difficulty, PlayerSymbol.O)?.to).toBe(2);
     },
   );
 
@@ -42,7 +58,7 @@ describe("AI behavior regressions", () => {
       s = makeMove(s, 4)!; // O threatens 5
       s = makeMove(s, 8)!; // X
 
-      expect(getAIMove(s, difficulty, PlayerSymbol.O)).toBe(5);
+      expect(getAIMove(s, difficulty, PlayerSymbol.O)?.to).toBe(5);
     },
   );
 
@@ -56,7 +72,7 @@ describe("AI behavior regressions", () => {
 
       // X moves at 2, evicting oldest piece 0 and completing [2, 4, 6].
       expect(s.moves[PlayerSymbol.X]).toEqual([0, 4, 6]);
-      expect(getAIMove(s, difficulty, PlayerSymbol.X)).toBe(2);
+      expect(getAIMove(s, difficulty, PlayerSymbol.X)?.to).toBe(2);
     },
   );
 
@@ -72,7 +88,51 @@ describe("AI behavior regressions", () => {
 
       expect(s.currentPlayer).toBe(PlayerSymbol.X);
       expect(makeMove(s, 4)?.winner).toBe(PlayerSymbol.X);
-      expect(getAIMove(s, difficulty, PlayerSymbol.X)).toBe(4);
+      expect(getAIMove(s, difficulty, PlayerSymbol.X)?.to).toBe(4);
+    },
+  );
+
+  it.each([AI_Difficulty.NORMAL, AI_Difficulty.HARD])(
+    "%s takes an immediate winning shift in MOVE",
+    (difficulty) => {
+      const s = moveRelocateState();
+      expect(s.currentPlayer).toBe(PlayerSymbol.X);
+      const move = getAIMove(s, difficulty, PlayerSymbol.X);
+      expect(move).not.toBeNull();
+      expect(move!.from).not.toBeNull();
+      expect(applyMove(s, move!)?.winner).toBe(PlayerSymbol.X);
+    },
+  );
+
+  it.each([AI_Difficulty.NORMAL, AI_Difficulty.HARD])(
+    "%s blocks an immediate opponent winning shift in MOVE",
+    (difficulty) => {
+      let m = moveVariantState();
+      for (const cell of [3, 0, 4, 1, 7, 5]) m = makeMove(m, cell)!;
+      expect(m.currentPlayer).toBe(PlayerSymbol.X);
+      expect(m.moves[PlayerSymbol.O]).toEqual([0, 1, 5]);
+      const move = getAIMove(m, difficulty, PlayerSymbol.X);
+      expect(move).not.toBeNull();
+      expect(move!.to).toBe(2);
+    },
+  );
+
+  it.each(Object.values(AI_Difficulty))(
+    "%s never returns an illegal move across a MOVE self-play game",
+    (difficulty) => {
+      let s = moveVariantState();
+      for (let ply = 0; ply < 40 && s.winner === null; ply += 1) {
+        const move = getAIMove(s, difficulty, s.currentPlayer);
+        if (move === null) break;
+        const legal = legalMoves(s);
+        expect(
+          legal.some((m) => m.from === move.from && m.to === move.to),
+          `ply ${ply}: ${JSON.stringify(move)}`,
+        ).toBe(true);
+        const next = applyMove(s, move);
+        expect(next).not.toBeNull();
+        s = next!;
+      }
     },
   );
 
@@ -83,7 +143,7 @@ describe("AI behavior regressions", () => {
     s = makeMove(s, 7)!; // X
     const move = getAIMove(s, AI_Difficulty.NORMAL, PlayerSymbol.O);
     expect(move).not.toBeNull();
-    expect(getValidMoves(s.board)).toContain(move!);
+    expect(getValidMoves(s.board)).toContain(move!.to);
   });
 
   it("all levels produce a legal move when a threat appears after oldest-piece removal", () => {
@@ -98,7 +158,7 @@ describe("AI behavior regressions", () => {
     for (const difficulty of Object.values(AI_Difficulty)) {
       const move = getAIMove(s, difficulty, PlayerSymbol.O);
       expect(move, difficulty).not.toBeNull();
-      expect(getValidMoves(s.board), difficulty).toContain(move!);
+      expect(getValidMoves(s.board), difficulty).toContain(move!.to);
     }
   });
 });

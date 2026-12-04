@@ -97,8 +97,8 @@ describe("game-rule properties", () => {
             expect(move).toBeNull();
           } else {
             expect(move).not.toBeNull();
-            expect(isValidMove(s, move as number, ai)).toBe(true);
-            expect(s.board[move as number]).toBeNull();
+            expect(isValidMove(s, move!.to, ai)).toBe(true);
+            expect(s.board[move!.to]).toBeNull();
           }
         }
       }),
@@ -149,7 +149,7 @@ describe("game-rule properties", () => {
         );
         fc.pre(winning.length > 0);
         const move = getAIMove(s, AI_Difficulty.HARD, ai);
-        expect(winning).toContain(move);
+        expect(winning).toContain(move?.to);
       }),
     );
   });

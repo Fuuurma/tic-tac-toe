@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { AI_Difficulty, GameModes, Color, PlayerSymbol } from "@/game/constants";
+import { AI_Difficulty, GameModes, GameVariants, Color, PlayerSymbol } from "@/game/constants";
 import { getAIMove } from "@/game/ai";
 import {
+  applyMove,
   createInitialGameState,
   getValidMoves,
-  makeMove,
   type GameState,
 } from "@/game/logic";
 
@@ -17,6 +17,16 @@ const onlineState = () =>
     opponentColor: Color.RED,
   });
 
+const moveVariantState = () =>
+  createInitialGameState({
+    gameMode: GameModes.ONLINE,
+    playerXName: "X",
+    playerOName: "O",
+    playerColor: Color.BLUE,
+    opponentColor: Color.RED,
+    variant: GameVariants.MOVE,
+  });
+
 function selfPlay(diff: AI_Difficulty, games = 30, maxPlies = 80) {
   let aiWins = 0;
   let humanWins = 0;
@@ -26,17 +36,12 @@ function selfPlay(diff: AI_Difficulty, games = 30, maxPlies = 80) {
     let s = onlineState();
     for (let p = 0; p < maxPlies; p += 1) {
       if (s.winner !== null) break;
-      const validMoves = getValidMoves(s.board);
       const m = getAIMove(s, diff, s.currentPlayer);
       if (m === null) {
-        if (validMoves.length > 0) illegalMoves += 1;
-        break;
-      }
-      if (!validMoves.includes(m)) {
         illegalMoves += 1;
         break;
       }
-      const next = makeMove(s, m);
+      const next = applyMove(s, m);
       if (!next) {
         illegalMoves += 1;
         break;
@@ -82,14 +87,15 @@ const playMatch = (
   xDifficulty: AI_Difficulty,
   oDifficulty: AI_Difficulty,
   maxPlies = 120,
+  initialState: () => GameState = onlineState,
 ): GameState => {
-  let state = onlineState();
+  let state = initialState();
   for (let ply = 0; ply < maxPlies && state.winner === null; ply += 1) {
     const difficulty =
       state.currentPlayer === PlayerSymbol.X ? xDifficulty : oDifficulty;
     const move = getAIMove(state, difficulty, state.currentPlayer);
-    if (move === null || !getValidMoves(state.board).includes(move)) break;
-    const next = makeMove(state, move);
+    if (move === null) break;
+    const next = applyMove(state, move);
     if (!next) break;
     state = next;
   }
@@ -101,6 +107,7 @@ const versus = (
   opponent: AI_Difficulty,
   gamesPerSide: number,
   seed: number,
+  initialState: () => GameState = onlineState,
 ): MatchResult => {
   const originalRandom = Math.random;
   const result: MatchResult = {
@@ -122,7 +129,7 @@ const versus = (
           challengerSymbol === PlayerSymbol.X ? challenger : opponent;
         const oDifficulty =
           challengerSymbol === PlayerSymbol.O ? challenger : opponent;
-        const state = playMatch(xDifficulty, oDifficulty);
+        const state = playMatch(xDifficulty, oDifficulty, 120, initialState);
         if (
           state.winner === null &&
           getValidMoves(state.board).length > 0 &&
@@ -230,4 +237,34 @@ describe("AI difficulty separation", () => {
       },
     });
   }, 30_000);
+});
+
+describe("MOVE variant self-play", () => {
+  it("produces only legal moves at every difficulty", () => {
+    for (const diff of Object.values(AI_Difficulty)) {
+      let s = moveVariantState();
+      let plies = 0;
+      while (s.winner === null && plies < 60) {
+        const m = getAIMove(s, diff, s.currentPlayer);
+        if (m === null) break;
+        const next = applyMove(s, m);
+        expect(next, `${diff} ply ${plies}: ${JSON.stringify(m)}`).not.toBeNull();
+        s = next!;
+        plies += 1;
+      }
+    }
+  });
+
+  it("HARD wins most games against EASY in MOVE", () => {
+    const result = versus(
+      AI_Difficulty.HARD,
+      AI_Difficulty.EASY,
+      10,
+      0x4f4d45,
+      moveVariantState,
+    );
+    expect(result.illegalMoves).toBe(0);
+    expect(result.challengerWins).toBeGreaterThanOrEqual(15);
+    expect(result.opponentWins).toBe(0);
+  }, 60_000);
 });
