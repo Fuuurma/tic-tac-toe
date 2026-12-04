@@ -13,6 +13,7 @@ import {
   type GameSetup,
 } from "@/game/constants";
 
+import { variantOf } from "@/game/logic";
 import { LobbyForm, type LobbyFormPayload } from "@/components/lobby/lobbyForm";
 import { OnboardingFlow } from "@/components/onboarding/onboardingFlow";
 import { BackgroundPattern } from "@/components/backgroundPattern";
@@ -87,7 +88,7 @@ function resumedHostGameSetup(snapshot: HostSnapshot): GameSetup {
     opponentShape:
       prefs.opponentShape ?? PLAYER_CONFIG[PlayerSymbol.O].defaultShape,
     gameMode: GameModes.ONLINE,
-    variant: GameVariants.VANISH,
+    variant: variantOf(snapshot.gameState),
     aiDifficulty: prefs.aiDifficulty ?? AI_Difficulty.NORMAL,
     opponentName: prefs.opponentName ?? t("lobby.defaultAI"),
     opponentType: PlayerTypes.HUMAN,
@@ -236,6 +237,7 @@ function GameView({ config, onExit }: { config: GameSetup; onExit: () => void })
         color: config.color,
         playerShape: config.playerShape,
         gameMode: GameModes.ONLINE,
+        variant: config.variant,
         onlineRoomId: config.onlineRoomId,
         onlineAction: config.onlineAction,
         resumeRole: config.resumeRole,

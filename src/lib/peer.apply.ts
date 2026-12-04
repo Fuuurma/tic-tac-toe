@@ -2,13 +2,14 @@ import {
   AVAILABLE_COLORS,
   Color,
   GameStatus,
+  GameVariants,
   PlayerSymbol,
   PlayerTypes,
   TURN_DURATION_MS,
   oppositeSymbol,
   type PeerSide,
 } from "@/game/constants";
-import { isGameActive, isValidMove, makeMove, type GameState } from "@/game/logic";
+import { applyMove, isGameActive, variantOf, type GameState } from "@/game/logic";
 import { sanitizeDisplayName } from "@/lib/identity";
 import { t } from "@/i18n/language";
 import type { StringKey } from "@/i18n/en";
@@ -139,14 +140,20 @@ export const applyAuthorizedMove = (
   state: GameState,
   index: number,
   actor: PlayerSymbol,
+  from?: number,
 ): GameState | null => {
   if (
     !Number.isInteger(index) ||
     index < 0 ||
     index > PEER_MAX_BOARD_INDEX ||
-    !isValidMove(state, index, actor)
+    (from !== undefined &&
+      (!Number.isInteger(from) || from < 0 || from > PEER_MAX_BOARD_INDEX))
   ) {
     return null;
   }
-  return makeMove(state, index);
+  if (actor !== state.currentPlayer) return null;
+  return applyMove(state, { from: from ?? null, to: index });
 };
+
+export const isLegacyProtocolRoom = (state: GameState): boolean =>
+  variantOf(state) === GameVariants.VANISH;

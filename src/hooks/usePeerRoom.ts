@@ -1,7 +1,7 @@
 import { freezeRemaining, rebuildDeadline } from "@/game/turnClock";
 import type { Reaction } from "@/lib/social";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Color, GameModes, GameStatus, PlayerSymbol, REMATCH_TIMEOUT_MS, SymbolShape, type PlayerSettings } from "@/game/constants";
+import { Color, GameModes, GameStatus, PlayerSymbol, REMATCH_TIMEOUT_MS, SymbolShape, type GameVariant, type PlayerSettings } from "@/game/constants";
 import { freshGameState, isGameActive } from "@/game/logic";
 import type { GameState } from "@/game/logic";
 import { toWireGameState } from "@/lib/peer.wire";
@@ -82,6 +82,7 @@ interface PeerRoomOptions {
   hostColor: Color;
   hostShape?: SymbolShape;
   gameMode: typeof GameModes.ONLINE;
+  hostVariant?: GameVariant;
 }
 
 export const SOCIAL_COOLDOWN_MS = 3000;
@@ -158,12 +159,16 @@ export function dispatchGuestMove(
   deps: GuestMoveDeps,
   index: number,
   guestSymbol: PlayerSymbol | null,
+  from?: number,
 ): boolean {
   if (!guestSymbol) return false;
-  const optimistic = applyAuthorizedMove(deps.stateRef.current, index, guestSymbol);
+  const optimistic = applyAuthorizedMove(deps.stateRef.current, index, guestSymbol, from);
   if (!optimistic) return false;
 
-  const sent = deps.roomRef.current?.send({ type: "move", index }) ?? false;
+  const sent =
+    deps.roomRef.current?.send(
+      from === undefined ? { type: "move", index } : { type: "move", index, from },
+    ) ?? false;
   if (!sent) return false;
 
   if (deps.pendingGuestStateRef.current === null) {
@@ -473,13 +478,13 @@ export interface RoleMoveDeps {
   stateRef: { current: GameState };
   pendingGuestStateRef: { current: GameState | null };
   setState: React.Dispatch<React.SetStateAction<PeerRoomState>>;
-  applyHostMove: (index: number, actor: PlayerSymbol) => void;
+  applyHostMove: (index: number, actor: PlayerSymbol, from?: number) => void;
 }
 
 /**
  * Commits a move for whichever side this client is.
  */
-export function commitRoleMove(deps: RoleMoveDeps, index: number): void {
+export function commitRoleMove(deps: RoleMoveDeps, index: number, from?: number): void {
   // Paused = game frozen (mid-game overlays); no move may commit on
   // either side while the clock can't drain (F225).
   if (deps.pausedRef.current) return;
@@ -496,7 +501,7 @@ export function commitRoleMove(deps: RoleMoveDeps, index: number): void {
     // for the wrong side. No-op instead.
     const hostSymbol = deps.hostSymbolRef.current;
     if (!canSendHostMove(deps.status, hostSymbol)) return;
-    deps.applyHostMove(index, hostSymbol);
+    deps.applyHostMove(index, hostSymbol, from);
     return;
   }
   if (deps.role === "guest") {
@@ -509,6 +514,7 @@ export function commitRoleMove(deps: RoleMoveDeps, index: number): void {
       },
       index,
       deps.guestSymbol,
+      from,
     );
   }
 }
@@ -891,7 +897,7 @@ export function usePeerRoom(options: PeerRoomOptions) {
     [broadcastGameState, commitHostState, stopTimer, clearRematchTimeout],
   );
   const applyHostMove = useCallback(
-    (index: number, actor: PlayerSymbol) => applyHostMoveMsg(hostDeps(), index, actor),
+    (index: number, actor: PlayerSymbol, from?: number) => applyHostMoveMsg(hostDeps(), index, actor, from),
     [hostDeps],
   );
   const handleHostData = useCallback(
@@ -972,6 +978,7 @@ export function usePeerRoom(options: PeerRoomOptions) {
       hostDisplayName: options.hostDisplayName,
       hostColor: options.hostColor,
       hostShape: options.hostShape,
+      hostVariant: options.hostVariant,
       setState,
       update,
       handleWsEvent,
@@ -990,7 +997,7 @@ export function usePeerRoom(options: PeerRoomOptions) {
       waitingForHostDeadlineAtRef,
       quickMatchHostRef,
     }),
-    [handleGuestData, handleHostData, handleSocial, handleWsEvent, options.hostColor, options.hostDisplayName, options.hostShape, stopTimer, update],
+    [handleGuestData, handleHostData, handleSocial, handleWsEvent, options.hostColor, options.hostDisplayName, options.hostShape, options.hostVariant, stopTimer, update],
   );
 
   const startAsHost = useCallback(
@@ -1028,7 +1035,7 @@ export function usePeerRoom(options: PeerRoomOptions) {
   }, [joinAsGuest, markQuickMatchHost, options.hostDisplayName, startAsHost, stopTimer, update]);
 
   const sendMove = useCallback(
-    (index: number) => {
+    (index: number, from?: number) => {
       commitRoleMove(
         {
           role: state.role,
@@ -1043,6 +1050,7 @@ export function usePeerRoom(options: PeerRoomOptions) {
           applyHostMove,
         },
         index,
+        from,
       );
     },
     [applyHostMove, state.guestSymbol, state.role, state.status],

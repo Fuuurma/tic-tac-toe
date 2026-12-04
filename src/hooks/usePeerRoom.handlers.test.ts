@@ -341,7 +341,7 @@ describe("commitRoleMove", () => {
 
     commitRoleMove(deps, 4);
 
-    expect(applyHostMove).toHaveBeenCalledWith(4, PlayerSymbol.X);
+    expect(applyHostMove).toHaveBeenCalledWith(4, PlayerSymbol.X, undefined);
   });
 
   it("refuses a host move while the socket is down", () => {

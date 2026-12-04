@@ -354,6 +354,7 @@ export const es: Record<StringKey, string> = {
   "peer.wantsRematch": "{name} quiere la revancha. Acepta o rechaza abajo.",
   "peer.moveRejected": "El anfitrión ha rechazado el movimiento",
   "peer.hostLeft": "El anfitrión ha salido de la partida",
+  "peer.upgradeRequired": "Esta sala usa reglas más recientes. Recarga para obtener la última versión e inténtalo de nuevo.",
   "peer.timeout": "A {name} se le acabó el tiempo",
   "peer.waitingHost": "Esperando al anfitrión…",
   "peer.opponentConnecting": "Rival conectándose…",

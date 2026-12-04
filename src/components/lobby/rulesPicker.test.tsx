@@ -42,10 +42,65 @@ describe("LobbyForm rules picker", () => {
     expect(screen.getByRole("radiogroup", { name: "Rules" })).toBeTruthy();
   });
 
-  it("hides the rules picker for Online", () => {
+  it("hides the rules picker for Online quick match", () => {
+    render(
+      <LobbyForm
+        onStart={vi.fn()}
+        initialOnlineSetup={{ gameMode: GameModes.ONLINE, onlineAction: "quick", onlineRoomId: "" }}
+      />,
+    );
+    expect(screen.queryByRole("radiogroup", { name: "Rules" })).toBeNull();
+  });
+
+  it("hides the rules picker for Online join — the host's rules govern", () => {
     render(<LobbyForm onStart={vi.fn()} />);
     fireEvent.click(screen.getByRole("radio", { name: "Online" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Join" }));
     expect(screen.queryByRole("radiogroup", { name: "Rules" })).toBeNull();
+  });
+
+  it("shows the rules picker for Online create", () => {
+    render(<LobbyForm onStart={vi.fn()} />);
+    fireEvent.click(screen.getByRole("radio", { name: "Online" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Create" }));
+    expect(screen.getByRole("radiogroup", { name: "Rules" })).toBeTruthy();
+  });
+
+  it("forces VANISH into the GameSetup for join even after a Move pick", () => {
+    const onStart = vi.fn();
+    const { container } = render(<LobbyForm onStart={onStart} />);
+
+    fireEvent.click(screen.getByRole("radio", { name: "Online" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Create" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Move" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Join" }));
+    fireEvent.change(screen.getByLabelText(/room code/i), { target: { value: "abc-defg" } });
+    submitLobby(container);
+
+    expect(onStart).toHaveBeenCalledWith(
+      expect.objectContaining({
+        gameMode: GameModes.ONLINE,
+        onlineAction: "join",
+        variant: GameVariants.VANISH,
+      }),
+    );
+  });
+
+  it("threads the picked variant into an Online create GameSetup", () => {
+    const onStart = vi.fn();
+    const { container } = render(<LobbyForm onStart={onStart} />);
+
+    fireEvent.click(screen.getByRole("radio", { name: "Online" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Create" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Move" }));
+    submitLobby(container);
+
+    expect(onStart).toHaveBeenCalledWith(
+      expect.objectContaining({
+        gameMode: GameModes.ONLINE,
+        variant: GameVariants.MOVE,
+      }),
+    );
   });
 
   it("threads the picked variant into the submitted GameSetup", () => {

@@ -3,11 +3,12 @@ import {
   Color,
   GameModes,
   GameStatus,
+  GameVariants,
   PlayerSymbol,
   SymbolShape,
   TURN_DURATION_MS,
 } from "@/game/constants";
-import { freshGameState } from "@/game/logic";
+import { createInitialGameState, freshGameState, makeMove } from "@/game/logic";
 import type { GameState } from "@/game/logic";
 import type { PeerMessage } from "@/lib/peer.wire";
 import { SYNC_REPLY_COOLDOWN_MS } from "@/lib/room-protocol/hostProtocol";
@@ -162,6 +163,70 @@ describe("usePeerRoom helpers", () => {
         PlayerSymbol.O,
       );
       expect(pendingGuestStateRef.current).toBe(initialGame);
+    });
+
+    const relocateGame = (): GameState => {
+      let state = createInitialGameState({
+        gameMode: GameModes.ONLINE,
+        variant: GameVariants.MOVE,
+        playerXName: "Host",
+        playerOName: "Guest",
+        playerColor: Color.BLUE,
+        opponentColor: Color.RED,
+        humanSymbol: PlayerSymbol.X,
+      });
+      for (const index of [0, 3, 1, 4, 8, 7]) {
+        const next = makeMove(state, index);
+        if (!next) throw new Error("seed placements must be legal");
+        state = next;
+      }
+      return state;
+    };
+
+    it("dispatches an optimistic relocation with from on the wire", () => {
+      const initialGame = relocateGame();
+      const stateRef = { current: initialGame };
+      const roomRef = {
+        current: { send: vi.fn(() => true) } as unknown as RoomClient,
+      };
+      const pendingGuestStateRef = { current: null as GameState | null };
+      const setState = vi.fn();
+
+      const success = dispatchGuestMove(
+        { roomRef, stateRef, pendingGuestStateRef, setState },
+        2,
+        PlayerSymbol.X,
+        8,
+      );
+
+      expect(success).toBe(true);
+      expect(roomRef.current.send).toHaveBeenCalledWith({ type: "move", index: 2, from: 8 });
+      expect(pendingGuestStateRef.current).toBe(initialGame);
+      expect(stateRef.current.board[8]).toBeNull();
+      expect(stateRef.current.board[2]).toBe(PlayerSymbol.X);
+      expect(stateRef.current.moves[PlayerSymbol.X]).toEqual([0, 1, 2]);
+    });
+
+    it("refuses a relocation the engine rejects — nothing on the wire, no optimistic drift", () => {
+      const initialGame = relocateGame();
+      const stateRef = { current: initialGame };
+      const roomRef = {
+        current: { send: vi.fn(() => true) } as unknown as RoomClient,
+      };
+      const pendingGuestStateRef = { current: null as GameState | null };
+      const setState = vi.fn();
+
+      const success = dispatchGuestMove(
+        { roomRef, stateRef, pendingGuestStateRef, setState },
+        2,
+        PlayerSymbol.X,
+        3,
+      );
+
+      expect(success).toBe(false);
+      expect(roomRef.current.send).not.toHaveBeenCalled();
+      expect(stateRef.current).toBe(initialGame);
+      expect(pendingGuestStateRef.current).toBeNull();
     });
   });
 

@@ -6,10 +6,10 @@ import {
   randomPlayerSymbol,
   TURN_DURATION_MS,
 } from "@/game/constants";
-import { createInitialGameState, isGameActive } from "@/game/logic";
+import { createInitialGameState, isGameActive, variantOf } from "@/game/logic";
 import type { GameState } from "@/game/logic";
 import { toWireGameState } from "@/lib/peer.wire";
-import { applyAuthorizedMove, applyForfeitIfActive, applyHostGuestJoin } from "@/lib/peer.apply";
+import { applyAuthorizedMove, applyForfeitIfActive, applyHostGuestJoin, isLegacyProtocolRoom } from "@/lib/peer.apply";
 import { sanitizeDisplayName } from "@/lib/identity";
 import type { PeerMessage } from "@/lib/peer.wire";
 import type { RoomClient } from "@/lib/roomClient";
@@ -104,7 +104,7 @@ function sendPauseFrameIfPaused(deps: HostProtocolDeps) {
   deps.roomRef.current?.send({ type: "pause", paused: true });
 }
 
-export function applyHostMove(deps: HostProtocolDeps, index: number, actor: PlayerSymbol) {
+export function applyHostMove(deps: HostProtocolDeps, index: number, actor: PlayerSymbol, from?: number) {
   const { stateRef, hostSymbolRef, commitHostState, pausedRef } = deps;
   {
     // Mirrors sendMove's pause gate: the clock is frozen, so no move may
@@ -113,7 +113,7 @@ export function applyHostMove(deps: HostProtocolDeps, index: number, actor: Play
     // TURN_DURATION_MS and hand the guest free time.
     if (pausedRef.current) return;
     const current = stateRef.current;
-    const next = applyAuthorizedMove(current, index, actor);
+    const next = applyAuthorizedMove(current, index, actor, from);
     if (!next) {
       // Only the guest's failed moves need a wire correction — it drives the
       // guest's optimistic-move rollback. The host's own moves are validated
@@ -188,6 +188,7 @@ function resetForRematch(deps: HostProtocolDeps, closePrompt: boolean) {
   if (pending) hostPendingSettingsRef.current = null;
   const reset = createInitialGameState({
     gameMode: GameModes.ONLINE,
+    variant: variantOf(state),
     playerXName: newHostSymbol === PlayerSymbol.X ? hostName : guestPlayer.username,
     playerOName: newHostSymbol === PlayerSymbol.O ? hostName : guestPlayer.username,
     playerColor: hostColor,
@@ -264,6 +265,14 @@ export function handleHostMessage(deps: HostProtocolDeps, message: PeerMessage) 
       const hostSymbol = hostSymbolRef.current;
       if (hostSymbol === null) {
         resyncGuest(deps);
+        return;
+      }
+      if (
+        !isLegacyProtocolRoom(stateRef.current) &&
+        (message.protocolVersion ?? 1) < 2
+      ) {
+        roomRef.current?.send({ type: "joinRefused" });
+        roomRef.current?.send({ type: "leave" });
         return;
       }
       const result = applyHostGuestJoin(stateRef.current, hostSymbol, {
@@ -375,7 +384,7 @@ export function handleHostMessage(deps: HostProtocolDeps, message: PeerMessage) 
         return;
       }
       const guestSymbol = oppositeSymbol(hostSymbol);
-      applyHostMove(deps, message.index, guestSymbol);
+      applyHostMove(deps, message.index, guestSymbol, message.from);
       return;
     }
     if (message.type === "rematchRequested") {

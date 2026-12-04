@@ -20,6 +20,7 @@ import {
   SymbolShape,
   type PeerSide,
   type TurnAction,
+  type GameVariant,
 } from "@/game/constants";
 import { COPY_FLASH_MS, GameStatus } from "@/game/constants";
 import { Board } from "./board";
@@ -55,6 +56,7 @@ import {
   saveHostSnapshot,
 } from "@/lib/hostSnapshot";
 import { statusMessageText } from "@/lib/room-protocol/messageI18n";
+import { relocateClick, relocateRequired, selectionKey as selectionKeyFor } from "@/lib/moveSelection";
 import { Check as CheckIcon, Copy as CopyIcon, Link2 as LinkIcon } from "lucide";
 import { Loader2, Share2, Wifi } from "lucide-react";
 import { MorphIcon } from "morphicons/react";
@@ -68,6 +70,7 @@ interface OnlineGameSurfaceProps {
     color: Color;
     playerShape: SymbolShape;
     gameMode: typeof GameModes.ONLINE;
+    variant?: GameVariant;
     onlineRoomId: string;
     onlineAction: TurnAction;
     resumeRole?: PeerSide;
@@ -82,6 +85,7 @@ export function OnlineGameSurface({ config, onExit }: OnlineGameSurfaceProps) {
     hostDisplayName: config.displayName,
     hostColor: config.color,
     hostShape: config.playerShape,
+    hostVariant: config.variant,
     gameMode: GameModes.ONLINE,
   });
   const isQuick = config.onlineAction === "quick";
@@ -644,6 +648,40 @@ function OnlineGameArea({
   onExit: () => void;
 }) {
   const localSymbol = localPlayerSymbol(peer.state);
+  const paused = onlineSurfacePaused(peer, overlaysPaused);
+  const [selection, setSelection] = useState<{ key: string; from: number | null }>({
+    key: "",
+    from: null,
+  });
+  const key = selectionKeyFor(peer.state.gameState, paused);
+  if (selection.key !== key) {
+    setSelection({ key, from: null });
+  }
+  const relocatePhase =
+    relocateRequired(peer.state.gameState) &&
+    localSymbol !== null &&
+    peer.state.gameState.currentPlayer === localSymbol;
+  const selectedFrom = relocatePhase && selection.key === key ? selection.from : null;
+  const selectableIndices: readonly number[] = relocatePhase
+    ? peer.state.gameState.moves[peer.state.gameState.currentPlayer]
+    : [];
+  const cancelSelection = useCallback(() => {
+    setSelection((cur) => (cur.from === null ? cur : { ...cur, from: null }));
+  }, [setSelection]);
+  const handleCellClick = (index: number) => {
+    if (!relocatePhase) {
+      peer.sendMove(index);
+      return;
+    }
+    const click = relocateClick(peer.state.gameState, index, selectedFrom);
+    if (click.kind === "pick") {
+      setSelection((cur) => ({ ...cur, from: click.from }));
+      return;
+    }
+    if (click.kind === "commit") {
+      peer.sendMove(click.to, click.from);
+    }
+  };
   const message = onlineMessage(peer.state.status, statusMessageText(peer.state));
   const canRequestRematch = canRequestOnlineRematch(peer.state);
   const rematch = onlineRematchProps(peer, canRequestRematch);
@@ -679,7 +717,8 @@ function OnlineGameArea({
         onOpenSettings={onOpenSettings}
         onEditIdentity={peer.state.role === "host" ? onEditIdentity : undefined}
         onPauseChange={onPauseChange}
-        paused={onlineSurfacePaused(peer, overlaysPaused)}
+        moveSelection={selectedFrom !== null ? "placed" : selectableIndices.length > 0 ? "picking" : null}
+        paused={paused}
         onAcceptRematch={rematch.onAcceptRematch}
         onDeclineRematch={rematch.onDeclineRematch}
         onCancelRematch={rematch.onCancelRematch}
@@ -699,8 +738,11 @@ function OnlineGameArea({
           previewShape={preview.shape}
           disabled={isBoardInputDisabled(peer, localSymbol)}
           disabledReason={boardDisabledReason(peer, localSymbol)}
+          selectableIndices={selectableIndices}
+          selectedIndex={selectedFrom}
+          onCancelSelection={cancelSelection}
           showVanish
-          onCellClick={peer.sendMove}
+          onCellClick={handleCellClick}
         />
       </div>
     </>

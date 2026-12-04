@@ -285,7 +285,10 @@ export function LobbyForm({ roomInvite, initialOnlineSetup, onStart, onReplayTut
       aiDifficulty,
       opponentName,
       opponentType,
-      variant: gameMode === GameModes.ONLINE ? GameVariants.VANISH : variant,
+      variant:
+        gameMode === GameModes.ONLINE && onlineAction !== "create"
+          ? GameVariants.VANISH
+          : variant,
       onlineRoomId: onlineRoomId.trim(),
       onlineAction,
     }),
@@ -406,7 +409,7 @@ export function LobbyForm({ roomInvite, initialOnlineSetup, onStart, onReplayTut
             disabledModes={disabledModes}
           />
 
-          {gameMode !== GameModes.ONLINE && (
+          {(gameMode !== GameModes.ONLINE || onlineAction === "create") && (
             <RulesPicker
               selectedVariant={variant}
               onVariantChange={(next) => {

@@ -353,6 +353,7 @@ export const en = {
   "peer.wantsRematch": "{name} wants a rematch. Accept or decline below.",
   "peer.moveRejected": "Move was rejected by host",
   "peer.hostLeft": "Host left the game",
+  "peer.upgradeRequired": "This room uses newer rules. Reload to get the latest version and try again.",
   "peer.timeout": "{name} ran out of time",
   "peer.waitingHost": "Waiting for host…",
   "peer.opponentConnecting": "Opponent connecting…",

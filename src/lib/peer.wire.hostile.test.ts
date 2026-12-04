@@ -846,13 +846,13 @@ describe("variant field on the wire", () => {
     expect(isPeerMessage({ type: "gameUpdate", gameState })).toBe(true);
   });
 
-  it("rejects a MOVE-variant state on every frame type", () => {
+  it("accepts a MOVE-variant state on every frame type", () => {
     const gameState = { ...baselineState(), variant: "MOVE" };
-    expect(isPeerMessage({ type: "gameUpdate", gameState })).toBe(false);
-    expect(isPeerMessage({ type: "state_snapshot", gameState })).toBe(false);
+    expect(isPeerMessage({ type: "gameUpdate", gameState })).toBe(true);
+    expect(isPeerMessage({ type: "state_snapshot", gameState })).toBe(true);
     expect(
       isPeerMessage({ type: "gameStart", gameState, symbol: PlayerSymbol.X }),
-    ).toBe(false);
+    ).toBe(true);
     expect(
       isPeerMessage({
         type: "joined",
@@ -860,11 +860,85 @@ describe("variant field on the wire", () => {
         color: Color.RED,
         gameState,
       }),
-    ).toBe(false);
+    ).toBe(true);
   });
 
   it("rejects unknown variant strings", () => {
     const gameState = { ...baselineState(), variant: "SPEED" };
     expect(isPeerMessage({ type: "gameUpdate", gameState })).toBe(false);
+  });
+});
+
+describe("MOVE-variant wire contract", () => {
+  const moveState = () => {
+    const state = baselineState();
+    state.variant = "MOVE" as never;
+    state.nextToRemove = { [PlayerSymbol.X]: null, [PlayerSymbol.O]: null };
+    return state;
+  };
+
+  const relocateState = () => {
+    let state = moveState();
+    for (const index of [0, 3, 1, 4, 8, 7]) {
+      const next = makeMove(state, index);
+      if (!next) throw new Error("seed placements must be legal");
+      state = next;
+    }
+    return state;
+  };
+
+  it("accepts a MOVE-variant state whose nextToRemove is null for both", () => {
+    expect(isPeerMessage({ type: "gameUpdate", gameState: relocateState() })).toBe(true);
+  });
+
+  it("rejects a MOVE state carrying a non-null nextToRemove", () => {
+    const state = relocateState();
+    state.nextToRemove = { ...state.nextToRemove, [PlayerSymbol.X]: 0 };
+    expect(isPeerMessage({ type: "gameUpdate", gameState: state })).toBe(false);
+  });
+
+  it("accepts a move frame with a bounded from index", () => {
+    expect(isPeerMessage({ type: "move", index: 2, from: 8 })).toBe(true);
+    expect(isPeerMessage({ type: "move", index: 2 })).toBe(true);
+  });
+
+  it("rejects a move frame with a hostile from index", () => {
+    expect(isPeerMessage({ type: "move", index: 2, from: -1 })).toBe(false);
+    expect(isPeerMessage({ type: "move", index: 2, from: 9 })).toBe(false);
+    expect(isPeerMessage({ type: "move", index: 2, from: 1.5 })).toBe(false);
+    expect(isPeerMessage({ type: "move", index: 2, from: Number.MAX_SAFE_INTEGER })).toBe(false);
+  });
+
+  it("host rejects a relocation from an opponent's mark", () => {
+    const state = relocateState();
+    expect(applyAuthorizedMove(state, 2, PlayerSymbol.X, 3)).toBeNull();
+  });
+
+  it("host rejects a relocation from an empty cell", () => {
+    const state = relocateState();
+    expect(applyAuthorizedMove(state, 2, PlayerSymbol.X, 5)).toBeNull();
+  });
+
+  it("host rejects a relocation in a VANISH room", () => {
+    let state = baselineState();
+    for (const index of [0, 3, 1, 4, 8, 7]) {
+      const next = makeMove(state, index);
+      if (!next) throw new Error("seed placements must be legal");
+      state = next;
+    }
+    expect(applyAuthorizedMove(state, 2, PlayerSymbol.X, 8)).toBeNull();
+  });
+
+  it("host rejects a placement in MOVE when the mover already has three marks", () => {
+    const state = relocateState();
+    expect(applyAuthorizedMove(state, 2, PlayerSymbol.X)).toBeNull();
+  });
+
+  it("host accepts a legal relocation in MOVE", () => {
+    const state = relocateState();
+    const next = applyAuthorizedMove(state, 2, PlayerSymbol.X, 8);
+    expect(next).not.toBeNull();
+    expect(next?.board[8]).toBeNull();
+    expect(next?.board[2]).toBe(PlayerSymbol.X);
   });
 });

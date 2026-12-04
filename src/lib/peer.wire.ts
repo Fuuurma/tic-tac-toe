@@ -32,16 +32,17 @@ import { isReaction, type Reaction } from "@/lib/social";
 
 export type PeerMessage =
   | { type: "social_reaction"; id: Reaction }
-  | { type: "join"; displayName: string; guestId: string; preferredColor?: Color }
+  | { type: "join"; displayName: string; guestId: string; preferredColor?: Color; protocolVersion?: number }
   | { type: "joined"; symbol: PlayerSymbol; color: Color; gameState: GameState }
   | { type: "gameStart"; symbol: PlayerSymbol; gameState: GameState }
   | { type: "gameUpdate"; gameState: GameState; timeoutName?: string }
-  | { type: "move"; index: number }
+  | { type: "move"; index: number; from?: number }
   | { type: "rematchRequested"; requesterSymbol: PlayerSymbol }
   | { type: "rematchAccept" }
   | { type: "rematchDecline" }
   | { type: "rematchCancel" }
   | { type: "leave" }
+  | { type: "joinRefused" }
   | { type: "sync_request" }
   | { type: "state_snapshot"; gameState: GameState; symbol?: PlayerSymbol }
   /**
@@ -340,10 +341,15 @@ const gameStateInvariantsHold = (state: GameState): boolean => {
     return false;
   }
 
+  const isMoveVariant = state.variant === GameVariants.MOVE;
   for (const symbol of [PlayerSymbol.X, PlayerSymbol.O] as const) {
     const ledger = symbol === PlayerSymbol.X ? movesX : movesO;
     const winnerPointer = winner === symbol && completed && state.forfeited !== true;
-    const expected = ledger.length < state.maxMoves || winnerPointer ? null : ledger[0];
+    const expected = isMoveVariant
+      ? null
+      : ledger.length < state.maxMoves || winnerPointer
+        ? null
+        : ledger[0];
     if (state.nextToRemove[symbol] !== expected) return false;
   }
 
@@ -471,7 +477,13 @@ const isGameState = (value: unknown): value is GameState => {
 
   if (!isGameMode(state.gameMode)) return false;
 
-  if (state.variant !== undefined && state.variant !== GameVariants.VANISH) return false;
+  if (
+    state.variant !== undefined &&
+    state.variant !== GameVariants.VANISH &&
+    state.variant !== GameVariants.MOVE
+  ) {
+    return false;
+  }
 
   if (state.aiDifficulty !== undefined && !isAiDifficulty(state.aiDifficulty)) {
     return false;
@@ -571,7 +583,12 @@ export const isPeerMessage = (value: unknown): value is PeerMessage => {
       return (
         isBoundedDisplayName(message.displayName) &&
         isBoundedIdentifier(message.guestId) &&
-        isBoundedOptionalColor(message.preferredColor)
+        isBoundedOptionalColor(message.preferredColor) &&
+        (message.protocolVersion === undefined ||
+          (typeof message.protocolVersion === "number" &&
+            Number.isInteger(message.protocolVersion) &&
+            message.protocolVersion >= 1 &&
+            message.protocolVersion <= 999))
       );
     case "joined":
       return (
@@ -593,13 +610,17 @@ export const isPeerMessage = (value: unknown): value is PeerMessage => {
           isBoundedDisplayName(message.timeoutName))
       );
     case "move":
-      return isBoundedCellIndex(message.index);
+      return (
+        isBoundedCellIndex(message.index) &&
+        (message.from === undefined || isBoundedCellIndex(message.from))
+      );
     case "rematchRequested":
       return isPlayerSymbol(message.requesterSymbol);
     case "rematchAccept":
     case "rematchDecline":
     case "rematchCancel":
     case "leave":
+    case "joinRefused":
     case "sync_request":
       // These frames carry no payload: the protocol defines nothing but
       // their type. A frame that smuggles extra fields is not a frame this

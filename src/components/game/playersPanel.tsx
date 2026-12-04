@@ -394,7 +394,7 @@ function useConfirmReset(
 function useActivePlayer(gameState: GameState, moveSelection: "picking" | "placed" | null) {
   const activePlayer = gameState.players[gameState.currentPlayer];
   const isAITurn = activePlayer.type === PlayerTypes.COMPUTER;
-  const relocating = !isAITurn && mustRelocate(gameState);
+  const relocating = !isAITurn && moveSelection !== null && mustRelocate(gameState);
   const activeLabel = isAITurn
     ? t("game.thinking", { name: activePlayer.username || t("settings.aiFallback") })
     : relocating

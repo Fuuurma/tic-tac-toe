@@ -3,6 +3,8 @@ import {
   GAME_ID,
   GameModes,
   GameStatus,
+  GameVariants,
+  type GameVariant,
   PLAYER_CONFIG,
   PlayerSymbol,
   SymbolShape,
@@ -46,6 +48,7 @@ export interface RoomLifecycleDeps {
   hostDisplayName: string;
   hostColor: Color;
   hostShape?: SymbolShape;
+  hostVariant?: GameVariant;
   setState: React.Dispatch<React.SetStateAction<PeerRoomState>>;
   update: (patch: Partial<PeerRoomState>) => void;
   handleWsEvent: (event: { type: string; [k: string]: unknown }) => void;
@@ -153,6 +156,7 @@ export function buildRoomClient(deps: RoomLifecycleDeps, wsUrl: string, role: Pe
           displayName: deps.hostDisplayName,
           guestId: identity.guestId,
           preferredColor: deps.hostColor,
+          protocolVersion: 2,
         });
       }
       // F252: the guest's one-shot join fanned out to zero peers if the
@@ -174,6 +178,7 @@ export function buildRoomClient(deps: RoomLifecycleDeps, wsUrl: string, role: Pe
           displayName: deps.hostDisplayName,
           guestId: identity.guestId,
           preferredColor: deps.hostColor,
+          protocolVersion: 2,
         });
       }
     } else if (isPeerMessage(msg)) {
@@ -312,6 +317,9 @@ export function startAsHost(
     guestSymbol = oppositeSymbol(hostSymbol);
     const waitingGame = createInitialGameState({
       gameMode: GameModes.ONLINE,
+      variant: deps.quickMatchHostRef.current
+        ? GameVariants.VANISH
+        : (deps.hostVariant ?? GameVariants.VANISH),
       playerXName:
         hostSymbol === PlayerSymbol.X
           ? sanitizeDisplayName(hostDisplayName, generateGuestDisplayName())

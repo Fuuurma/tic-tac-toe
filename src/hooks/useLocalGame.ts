@@ -21,9 +21,9 @@ import {
   isValidMove,
   makeMove,
   makeShift,
-  mustRelocate,
 } from "@/game/logic";
 import { getAIMove } from "@/game/ai";
+import { relocateClick, relocateRequired, selectionKey as selectionKeyFor } from "@/lib/moveSelection";
 import {
   commitLocalMove,
   startLocalTurnTimer,
@@ -80,15 +80,14 @@ export function useLocalGame(input: LocalGameInput) {
     key: "",
     from: null,
   });
-  const selectionKey = `${gameState.moveCount}:${gameState.currentPlayer}:${paused}`;
-  if (selection.key !== selectionKey) {
-    setSelection({ key: selectionKey, from: null });
+  const key = selectionKeyFor(gameState, paused);
+  if (selection.key !== key) {
+    setSelection({ key, from: null });
   }
   const relocatePhase =
-    isGameActive(gameState) &&
-    mustRelocate(gameState) &&
+    relocateRequired(gameState) &&
     gameState.players[gameState.currentPlayer].type === PlayerTypes.HUMAN;
-  const selectedFrom = relocatePhase && selection.key === selectionKey ? selection.from : null;
+  const selectedFrom = relocatePhase && selection.key === key ? selection.from : null;
   const selectableIndices: readonly number[] = relocatePhase
     ? gameState.moves[gameState.currentPlayer]
     : [];
@@ -118,21 +117,18 @@ export function useLocalGame(input: LocalGameInput) {
       if (pausedRef.current) return;
       const snapshot = gameStateRef.current;
       if (
-        isGameActive(snapshot) &&
-        mustRelocate(snapshot) &&
+        relocateRequired(snapshot) &&
         snapshot.players[snapshot.currentPlayer].type === PlayerTypes.HUMAN
       ) {
-        const symbol = snapshot.currentPlayer;
-        if (snapshot.board[index] === symbol) {
-          setSelection((cur) => ({ ...cur, from: cur.from === index ? null : index }));
+        const click = relocateClick(snapshot, index, selection.from);
+        if (click.kind === "pick") {
+          setSelection((cur) => ({ ...cur, from: click.from }));
           return;
         }
-        if (snapshot.board[index] !== null) return;
-        if (selection.from === null) return;
-        const from = selection.from;
+        if (click.kind !== "commit") return;
         setGameState((cur) => {
           if (cur.players[cur.currentPlayer].type === PlayerTypes.COMPUTER) return cur;
-          return makeShift(cur, from, index) ?? cur;
+          return makeShift(cur, click.from, click.to) ?? cur;
         });
         setSelection((cur) => ({ ...cur, from: null }));
         return;

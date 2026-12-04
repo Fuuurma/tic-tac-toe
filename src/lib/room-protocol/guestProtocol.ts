@@ -240,6 +240,16 @@ export function handleGuestMessage(deps: GuestProtocolDeps, message: PeerMessage
       });
       return;
     }
+    if (message.type === "joinRefused") {
+      stopTimer();
+      setState((prev) => ({
+        ...prev,
+        status: "disconnected" as const,
+        ...keyedMessage("peer.upgradeRequired"),
+        canRetryReconnect: false,
+      }));
+      return;
+    }
     if (message.type === "leave") {
       // Host explicitly left. The close event will follow, but we can
       // show a more specific message now.
@@ -254,6 +264,7 @@ export function handleGuestMessage(deps: GuestProtocolDeps, message: PeerMessage
         const guestSymbol = guestSymbolRef.current ?? prev.guestSymbol;
         const gameState = applyForfeitIfActive(current, guestSymbol);
         stateRef.current = gameState;
+        if (prev.messageKey === "peer.upgradeRequired") return prev;
         return {
           ...prev,
           status: "disconnected" as const,
