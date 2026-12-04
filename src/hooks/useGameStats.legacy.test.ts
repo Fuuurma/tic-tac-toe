@@ -29,6 +29,7 @@ describe("breakdownRows earlier-games row", () => {
       "Easy",
       "Normal",
       "Hard",
+      "Master",
     ]);
     expect(rows[0].bucket).toEqual({ wins: 6, losses: 4 });
   });
@@ -77,6 +78,7 @@ describe("breakdownRows earlier-games row", () => {
       "Easy",
       "Normal",
       "Hard",
+      "Master",
       "Online",
     ]);
   });

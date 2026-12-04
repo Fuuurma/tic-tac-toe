@@ -1,9 +1,10 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   AI_Difficulty,
   Color,
   GameModes,
   GameStatus,
+  GameVariants,
   PlayerSymbol,
 } from "@/game/constants";
 import { applyAuthorizedMove } from "@/lib/peer.apply";
@@ -126,6 +127,7 @@ function benchmark(): { rows: BenchRow[]; worst: BenchRow } {
     AI_Difficulty.EASY,
     AI_Difficulty.NORMAL,
     AI_Difficulty.HARD,
+    AI_Difficulty.MASTER,
   ] as const) {
     for (const { label, state } of representativeMobileStates()) {
       const warmed = warmAi(state);
@@ -181,7 +183,7 @@ describe("AI move-time budget (mobile representative states)", () => {
       ).toBeLessThan(SEARCH_REGRESSION_CEILING_MS);
     }
     expect(worst.medianMs).toBeGreaterThan(0);
-    expect(rows.length).toBe(representativeMobileStatesCount() * 3);
+    expect(rows.length).toBe(representativeMobileStatesCount() * 4);
   });
 });
 
@@ -190,6 +192,22 @@ function representativeMobileStatesCount(): number {
   for (const _ of representativeMobileStates()) n += 1;
   return n;
 }
+
+describe("Solver build cost", () => {
+  it("measures the one-off retrograde solve per variant", async () => {
+    const lines: string[] = [];
+    for (const variant of [GameVariants.VANISH, GameVariants.MOVE]) {
+      vi.resetModules();
+      const { solve } = await import("@/game/solver");
+      const start = performance.now();
+      const solution = solve(variant);
+      const ms = performance.now() - start;
+      lines.push(`${variant}: ${ms.toFixed(1)}ms over ${solution.stateCount} states`);
+      expect(ms).toBeLessThan(2_000);
+    }
+    console.warn(`[ai.bench] solver build — ${lines.join("; ")}`);
+  }, 30_000);
+});
 
 describe("Logic pure-function timing", () => {
   it("makeMove stays well under a frame budget across a full game", () => {

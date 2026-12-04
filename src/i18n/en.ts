@@ -41,6 +41,8 @@ export const en = {
   "difficulty.easy": "Easy",
   "difficulty.normal": "Normal",
   "difficulty.hard": "Hard",
+  "difficulty.master": "Master",
+  "difficulty.master.description": "Plays perfectly. Good luck.",
 
   "color.blue": "Blue",
   "color.green": "Green",

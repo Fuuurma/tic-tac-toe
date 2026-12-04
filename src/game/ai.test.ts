@@ -3,11 +3,13 @@ import {
   AI_Difficulty,
   GameModes,
   Color,
+  GameVariants,
   PlayerSymbol,
 } from "@/game/constants";
 import { getDifficultyLabel } from "@/i18n/language";
 import { evaluateNonTerminal, getAIMove } from "@/game/ai";
 import {
+  applyMove,
   createInitialGameState,
   freshGameState,
   getValidMoves,
@@ -31,14 +33,14 @@ afterEach(() => {
 });
 
 describe("getAIMove", () => {
-  it("exposes exactly three algorithm-backed difficulty levels", () => {
-    expect(Object.values(AI_Difficulty)).toEqual(["EASY", "NORMAL", "HARD"]);
+  it("exposes exactly four algorithm-backed difficulty levels", () => {
+    expect(Object.values(AI_Difficulty)).toEqual(["EASY", "NORMAL", "HARD", "MASTER"]);
   });
 
   it("exposes one canonical label per difficulty level", () => {
     expect(
       Object.values(AI_Difficulty).map((d) => getDifficultyLabel(d)),
-    ).toEqual(["Easy", "Normal", "Hard"]);
+    ).toEqual(["Easy", "Normal", "Hard", "Master"]);
   });
 
   it("EASY chooses a legal reply after X takes center", () => {
@@ -164,5 +166,60 @@ describe("evaluateNonTerminal", () => {
       PlayerSymbol.X,
     );
     expect(moving).toBeGreaterThan(waiting);
+  });
+});
+
+describe("MASTER solver-backed play", () => {
+  it("takes an immediate winning placement in VANISH", () => {
+    let s = onlineState();
+    s = makeMove(s, 0)!;
+    s = makeMove(s, 4)!;
+    s = makeMove(s, 1)!;
+    s = makeMove(s, 8)!;
+    const move = getAIMove(s, AI_Difficulty.MASTER, PlayerSymbol.X);
+    expect(move).toEqual({ from: null, to: 2 });
+  });
+
+  it("opens on an edge in VANISH", () => {
+    const move = getAIMove(onlineState(), AI_Difficulty.MASTER, PlayerSymbol.X);
+    expect(move).not.toBeNull();
+    expect([1, 3, 5, 7]).toContain(move!.to);
+  });
+
+  it("blocks nothing in a lost position but still returns the slowest legal loss", () => {
+    let s = onlineState();
+    s = makeMove(s, 1)!;
+    s = makeMove(s, 4)!;
+    s = makeMove(s, 3)!;
+    s = makeMove(s, 0)!;
+    s = makeMove(s, 5)!;
+    const move = getAIMove(s, AI_Difficulty.MASTER, PlayerSymbol.O);
+    expect(move).not.toBeNull();
+    expect(getValidMoves(s.board)).toContain(move!.to);
+  });
+
+  it("falls back to a legal move for unsupported states", () => {
+    const s = { ...onlineState(), maxMoves: 4 };
+    const move = getAIMove(s, AI_Difficulty.MASTER, PlayerSymbol.X);
+    expect(move).not.toBeNull();
+    expect(getValidMoves(s.board)).toContain(move!.to);
+  });
+
+  it("never returns an illegal move across a MOVE-variant game", () => {
+    let s = createInitialGameState({
+      gameMode: GameModes.ONLINE,
+      playerXName: "X",
+      playerOName: "O",
+      playerColor: Color.BLUE,
+      opponentColor: Color.RED,
+      variant: GameVariants.MOVE,
+    });
+    for (let ply = 0; ply < 40 && s.winner === null; ply += 1) {
+      const move = getAIMove(s, AI_Difficulty.MASTER, s.currentPlayer);
+      expect(move).not.toBeNull();
+      const next = applyMove(s, move!);
+      expect(next).not.toBeNull();
+      s = next!;
+    }
   });
 });

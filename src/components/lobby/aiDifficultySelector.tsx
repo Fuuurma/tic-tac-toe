@@ -1,8 +1,10 @@
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import {
   AI_Difficulty,
+  GameVariants,
   type AI_Difficulty as AI_DifficultyType,
 } from "@/game/constants";
+import { warmUpSolver } from "@/game/ai";
 import { getDifficultyLabel, t, useStrings } from "@/i18n/language";
 import { handleRadioGroupKeyDown } from "@/lib/radioGroup";
 import { cn } from "@/lib/utils";
@@ -39,6 +41,20 @@ export function AI_DifficultySelector({
 
   useDismissOnOutsidePress(rootRef, open, () => setOpen(false));
 
+  useEffect(() => {
+    if (selectedDifficulty !== AI_Difficulty.MASTER) return;
+    const warm = () => {
+      warmUpSolver(GameVariants.VANISH);
+      warmUpSolver(GameVariants.MOVE);
+    };
+    if (typeof requestIdleCallback === "function") {
+      const id = requestIdleCallback(warm);
+      return () => cancelIdleCallback(id);
+    }
+    const id = window.setTimeout(warm, 0);
+    return () => window.clearTimeout(id);
+  }, [selectedDifficulty]);
+
   return (
     <PickerDisclosureRoot
       ref={rootRef}
@@ -66,7 +82,7 @@ export function AI_DifficultySelector({
         <div
           role="radiogroup"
           aria-label={t("settings.aiDifficulty")}
-          className="grid grid-cols-3 gap-2"
+          className="grid grid-cols-2 sm:grid-cols-4 gap-2"
           onKeyDown={handleRadioGroupKeyDown}
         >
           {DIFFICULTIES.map((value) => {
@@ -94,6 +110,9 @@ export function AI_DifficultySelector({
           })}
         </div>
       </PickerPanel>
+      {selectedDifficulty === AI_Difficulty.MASTER && (
+        <p className="text-xs text-muted-foreground">{t("difficulty.master.description")}</p>
+      )}
     </PickerDisclosureRoot>
   );
 }

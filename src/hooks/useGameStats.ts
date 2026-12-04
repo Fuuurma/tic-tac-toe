@@ -332,11 +332,7 @@ export const breakdownRows = (
   };
 
   if (currentMode === GameModes.VS_COMPUTER) {
-    for (const difficulty of [
-      AI_Difficulty.EASY,
-      AI_Difficulty.NORMAL,
-      AI_Difficulty.HARD,
-    ] as const) {
+    for (const difficulty of Object.values(AI_Difficulty)) {
       push(GameModes.VS_COMPUTER, difficulty);
     }
   } else if (currentMode) {
@@ -351,19 +347,11 @@ export const breakdownRows = (
     if (gameMode === currentMode) continue;
     const keys =
       gameMode === GameModes.VS_COMPUTER
-        ? [
-            AI_Difficulty.EASY,
-            AI_Difficulty.NORMAL,
-            AI_Difficulty.HARD,
-          ].map((d) => breakdownKey(gameMode, d))
+        ? Object.values(AI_Difficulty).map((d) => breakdownKey(gameMode, d))
         : [breakdownKey(gameMode)];
     if (!keys.some((key) => !isEmpty(key))) continue;
     if (gameMode === GameModes.VS_COMPUTER) {
-      for (const difficulty of [
-        AI_Difficulty.EASY,
-        AI_Difficulty.NORMAL,
-        AI_Difficulty.HARD,
-      ] as const) {
+      for (const difficulty of Object.values(AI_Difficulty)) {
         push(gameMode, difficulty);
       }
     } else {

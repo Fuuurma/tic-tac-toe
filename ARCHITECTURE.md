@@ -79,7 +79,7 @@ Everything from here down is how it works and why. The visual contract is
 - `TURN_DURATION_MS = 10_000` (default turn budget; `TURN_DURATION_OPTIONS` = 5/10/20s)
 - `GAME_RULES.MAX_MOVES_PER_PLAYER = 3`
 - `BOARD_SIZE = 9`
-- AI difficulties: EASY (weighted random with center/corner preference), NORMAL (depth-4 eviction-aware alpha-beta Minimax with randomized equal-score choices), HARD (depth-8 cycle-safe alpha-beta Minimax with stable best play)
+- AI difficulties: EASY (weighted random with center/corner preference), NORMAL (depth-4 eviction-aware alpha-beta Minimax with randomized equal-score choices), HARD (depth-8 cycle-safe alpha-beta Minimax with stable best play), MASTER (perfect play: a retrograde solver in `src/game/solver.ts` exhaustively solves both variants once per session — Vanish is a forced win in 13 plies for the opener on an edge, Move loops forever — and the policy plays fastest wins, slowest losses and maximum-trap undecided moves)
 - Helpers in `constants.ts`: `oppositeSymbol(symbol)`, `randomPlayerSymbol()`, `oppositeColor(color)` — use these instead of inline ternaries
 
 ## Online Match Modes

@@ -301,7 +301,7 @@ test("the record breakdown stays above the board after a win", async ({ page }) 
   await page.getByRole("button", { name: "Show record breakdown" }).click();
   const panel = page.getByRole("group", { name: /record by mode/i });
   await expect(panel).toBeVisible();
-  await expect(panel.locator("dt")).toHaveCount(5);
+  await expect(panel.locator("dt")).toHaveCount(6);
 
   const covered = await panel.locator("dt").evaluateAll((rows) =>
     rows
@@ -391,7 +391,7 @@ test("starts a vs Computer game and the AI responds", async ({ page }) => {
   await openOpponentSettings(page);
   await page.getByRole("button", { name: /Difficulty/ }).click();
   const difficultyGroup = page.getByRole("radiogroup", { name: "AI difficulty" });
-  await expect(difficultyGroup.getByRole("radio")).toHaveCount(3);
+  await expect(difficultyGroup.getByRole("radio")).toHaveCount(4);
   await expect(page.getByRole("radio", { name: "Insane", exact: true })).toHaveCount(0);
   // Pick a difficulty that is NOT the default: selecting "Normal" proved
   // nothing, because a handler that always stored NORMAL passed this spec.

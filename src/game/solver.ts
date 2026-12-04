@@ -1,0 +1,296 @@
+import { GameVariants, PlayerSymbol, WINNING_COMBINATIONS, type GameVariant } from "./constants";
+import { GAME_RULES } from "./constants";
+import type { GameState } from "./logic";
+
+export type SolverOutcome = "win" | "loss" | "undecided";
+
+export interface SolverEntry {
+  outcome: SolverOutcome;
+  plies: number;
+}
+
+export interface CanonicalState {
+  sideToMove: number;
+  xLedger: readonly number[];
+  oLedger: readonly number[];
+  terminal: boolean;
+  successorKeys: number[];
+}
+
+export interface Solution {
+  variant: GameVariant;
+  stateCount: number;
+  states: CanonicalState[];
+  entry(key: number): SolverEntry | undefined;
+}
+
+const SLOT_SENTINEL = 15;
+const INFINITE_PLIES = 1_000_000_000;
+const OUTCOME_WIN = 1;
+const OUTCOME_LOSS = 2;
+
+const keyOf = (side: number, xl: readonly number[], ol: readonly number[], sort: boolean): number => {
+  const xs = sort ? xl.slice().sort((a, b) => a - b) : xl;
+  const os = sort ? ol.slice().sort((a, b) => a - b) : ol;
+  const x0 = xs[0] ?? SLOT_SENTINEL;
+  const x1 = xs[1] ?? SLOT_SENTINEL;
+  const x2 = xs[2] ?? SLOT_SENTINEL;
+  const o0 = os[0] ?? SLOT_SENTINEL;
+  const o1 = os[1] ?? SLOT_SENTINEL;
+  const o2 = os[2] ?? SLOT_SENTINEL;
+  return (
+    side |
+    (x0 << 1) | (x1 << 5) | (x2 << 9) |
+    (o0 << 13) | (o1 << 17) | (o2 << 21)
+  );
+};
+
+const keyFromGameState = (state: GameState, sort: boolean): number => {
+  const side =
+    (state.currentPlayer === PlayerSymbol.X) !== (state.winner !== null) ? 0 : 1;
+  return keyOf(side, state.moves[PlayerSymbol.X], state.moves[PlayerSymbol.O], sort);
+};
+
+const LINE_MASKS = WINNING_COMBINATIONS.map(
+  ([a, b, c]) => (1 << a) | (1 << b) | (1 << c),
+);
+
+const maskHasLine = (mask: number): boolean => {
+  for (const line of LINE_MASKS) {
+    if ((mask & line) === line) return true;
+  }
+  return false;
+};
+
+const buildSolution = (variant: GameVariant): Solution => {
+  const sort = variant === GameVariants.MOVE;
+  const ids = new Map<number, number>();
+  const sideOf: number[] = [];
+  const xLedger: number[][] = [];
+  const oLedger: number[][] = [];
+  const xMask: number[] = [];
+  const oMask: number[] = [];
+  const terminal: boolean[] = [];
+  const successors: number[][] = [];
+
+  const register = (
+    side: number,
+    xl: number[],
+    ol: number[],
+    xm: number,
+    om: number,
+    isTerminal: boolean,
+  ): number => {
+    const key = keyOf(side, xl, ol, sort);
+    const existing = ids.get(key);
+    if (existing !== undefined) return existing;
+    const id = sideOf.length;
+    ids.set(key, id);
+    sideOf.push(side);
+    xLedger.push(xl);
+    oLedger.push(ol);
+    xMask.push(xm);
+    oMask.push(om);
+    terminal.push(isTerminal);
+    successors.push([]);
+    return id;
+  };
+
+  register(0, [], [], 0, 0, false);
+
+  for (let i = 0; i < sideOf.length; i += 1) {
+    if (terminal[i]) continue;
+    const side = sideOf[i];
+    const ownL = side === 0 ? xLedger[i] : oLedger[i];
+    const ownM = side === 0 ? xMask[i] : oMask[i];
+    const oppM = side === 0 ? oMask[i] : xMask[i];
+    const occupied = ownM | oppM;
+    const empties: number[] = [];
+    for (let cell = 0; cell < 9; cell += 1) {
+      if ((occupied & (1 << cell)) === 0) empties.push(cell);
+    }
+    const relocating = sort && ownL.length === 3;
+    const succ = successors[i];
+
+    const place = (to: number) => {
+      const xl = xLedger[i].slice();
+      const ol = oLedger[i].slice();
+      let xm = xMask[i];
+      let om = oMask[i];
+      const ledger = side === 0 ? xl : ol;
+      if (!sort && ledger.length === 3) {
+        const oldest = ledger.shift()!;
+        if (side === 0) xm &= ~(1 << oldest);
+        else om &= ~(1 << oldest);
+      }
+      ledger.push(to);
+      let moverMask;
+      if (side === 0) {
+        xm |= 1 << to;
+        moverMask = xm;
+      } else {
+        om |= 1 << to;
+        moverMask = om;
+      }
+      succ.push(register(1 - side, xl, ol, xm, om, maskHasLine(moverMask)));
+    };
+
+    if (relocating) {
+      for (const from of ownL) {
+        for (const to of empties) {
+          const xl = xLedger[i].slice();
+          const ol = oLedger[i].slice();
+          let xm = xMask[i];
+          let om = oMask[i];
+          const ledger = side === 0 ? xl : ol;
+          const at = ledger.indexOf(from);
+          ledger.splice(at, 1);
+          ledger.push(to);
+          let moverMask;
+          if (side === 0) {
+            xm = (xm & ~(1 << from)) | (1 << to);
+            moverMask = xm;
+          } else {
+            om = (om & ~(1 << from)) | (1 << to);
+            moverMask = om;
+          }
+          succ.push(register(1 - side, xl, ol, xm, om, maskHasLine(moverMask)));
+        }
+      }
+    } else {
+      for (const to of empties) place(to);
+    }
+  }
+
+  const count = sideOf.length;
+  const outcome = new Uint8Array(count);
+  const plies = new Int32Array(count).fill(-1);
+  const remaining = new Int32Array(count);
+  const predecessors: number[][] = [];
+  for (let i = 0; i < count; i += 1) predecessors.push([]);
+  const queue: number[] = [];
+  for (let i = 0; i < count; i += 1) {
+    remaining[i] = successors[i].length;
+    for (const child of successors[i]) predecessors[child].push(i);
+    if (terminal[i]) {
+      outcome[i] = OUTCOME_LOSS;
+      plies[i] = 0;
+      queue.push(i);
+    }
+  }
+
+  for (let head = 0; head < queue.length; head += 1) {
+    const s = queue[head];
+    for (const p of predecessors[s]) {
+      if (outcome[p] !== 0) continue;
+      if (outcome[s] === OUTCOME_LOSS) {
+        outcome[p] = OUTCOME_WIN;
+        queue.push(p);
+      } else {
+        remaining[p] -= 1;
+        if (remaining[p] === 0) {
+          outcome[p] = OUTCOME_LOSS;
+          queue.push(p);
+        }
+      }
+    }
+  }
+
+  for (let i = 0; i < count; i += 1) {
+    if (outcome[i] !== 0 && !terminal[i]) plies[i] = INFINITE_PLIES;
+  }
+  for (let pass = 0; pass < 64; pass += 1) {
+    let changed = false;
+    for (let i = 0; i < count; i += 1) {
+      if (outcome[i] === OUTCOME_WIN) {
+        let best = INFINITE_PLIES;
+        for (const child of successors[i]) {
+          if (outcome[child] === OUTCOME_LOSS && plies[child] + 1 < best) {
+            best = plies[child] + 1;
+          }
+        }
+        if (best < plies[i]) {
+          plies[i] = best;
+          changed = true;
+        }
+      } else if (outcome[i] === OUTCOME_LOSS && !terminal[i]) {
+        let worst = 0;
+        let finite = true;
+        for (const child of successors[i]) {
+          if (plies[child] === INFINITE_PLIES) {
+            finite = false;
+            break;
+          }
+          if (plies[child] + 1 > worst) worst = plies[child] + 1;
+        }
+        if (finite && worst < plies[i]) {
+          plies[i] = worst;
+          changed = true;
+        }
+      }
+    }
+    if (!changed) break;
+  }
+
+  const entries = new Map<number, SolverEntry>();
+  for (const [key, id] of ids) {
+    entries.set(key, {
+      outcome:
+        outcome[id] === OUTCOME_WIN ? "win" : outcome[id] === OUTCOME_LOSS ? "loss" : "undecided",
+      plies: plies[id],
+    });
+  }
+
+  const states = sideOf.map((side, id) => ({
+    sideToMove: side,
+    xLedger: xLedger[id],
+    oLedger: oLedger[id],
+    terminal: terminal[id],
+    successorKeys: successors[id].map((child) =>
+      keyOf(sideOf[child], xLedger[child], oLedger[child], sort),
+    ),
+  }));
+
+  return {
+    variant,
+    stateCount: count,
+    states,
+    entry: (key) => entries.get(key),
+  };
+};
+
+const solutions = new Map<GameVariant, Solution>();
+
+export const solve = (variant: GameVariant): Solution => {
+  const cached = solutions.get(variant);
+  if (cached) return cached;
+  const built = buildSolution(variant);
+  solutions.set(variant, built);
+  return built;
+};
+
+export const isSupportedPosition = (state: GameState): boolean =>
+  state.maxMoves === GAME_RULES.MAX_MOVES_PER_PLAYER &&
+  state.board.length === GAME_RULES.BOARD_SIZE;
+
+export const lookup = (state: GameState): SolverEntry | null => {
+  if (!isSupportedPosition(state)) return null;
+  const variant = state.variant ?? GameVariants.VANISH;
+  const solution = solve(variant);
+  return solution.entry(
+    keyFromGameState(state, variant === GameVariants.MOVE),
+  ) ?? null;
+};
+
+export const canonicalKeyOf = (state: GameState): number =>
+  keyFromGameState(state, (state.variant ?? GameVariants.VANISH) === GameVariants.MOVE);
+
+export const lookupEntry = (
+  variant: GameVariant,
+  state: GameState,
+): SolverEntry | null => {
+  if (!isSupportedPosition(state)) return null;
+  return solve(variant).entry(
+    keyFromGameState(state, variant === GameVariants.MOVE),
+  ) ?? null;
+};

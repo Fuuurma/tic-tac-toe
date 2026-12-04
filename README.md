@@ -20,7 +20,7 @@ source is `public/privacy.html`.
 - Vite 8 + React 19 + TypeScript
 - Tailwind CSS v4
 - Shared Cloudflare Worker + Durable Object WebSocket relay
-- Client-side AI with three levels: Easy (weighted random with center/corner preference), Normal (depth-4 eviction-aware alpha-beta Minimax with varied equal-score choices), and Hard (depth-8 cycle-safe alpha-beta Minimax)
+- Client-side AI with three levels: Easy (weighted random with center/corner preference), Normal (depth-4 eviction-aware alpha-beta Minimax with varied equal-score choices), Hard (depth-8 cycle-safe alpha-beta Minimax), and Master (perfect play from an exhaustive retrograde solver over both rule variants)
 - Vitest + Playwright
 - Cloudflare Pages for the static build
 

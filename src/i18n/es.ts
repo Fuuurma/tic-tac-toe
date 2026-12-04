@@ -40,6 +40,8 @@ export const es: Record<StringKey, string> = {
   "difficulty.easy": "Fácil",
   "difficulty.normal": "Normal",
   "difficulty.hard": "Difícil",
+  "difficulty.master": "Maestro",
+  "difficulty.master.description": "Juega perfecto. Suerte.",
 
   "color.blue": "Azul",
   "color.green": "Verde",

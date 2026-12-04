@@ -83,6 +83,7 @@ export const AI_Difficulty = {
   EASY: "EASY",
   NORMAL: "NORMAL",
   HARD: "HARD",
+  MASTER: "MASTER",
 } as const;
 export type AI_Difficulty = (typeof AI_Difficulty)[keyof typeof AI_Difficulty];
 

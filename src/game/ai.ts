@@ -4,6 +4,7 @@ import {
   PlayerSymbol,
   WINNING_COMBINATIONS,
   oppositeSymbol,
+  type GameVariant,
 } from "./constants";
 import {
   applyMove,
@@ -15,6 +16,11 @@ import {
   type GameState,
   type Move,
 } from "./logic";
+import { isSupportedPosition, lookupEntry, solve } from "./solver";
+
+export const warmUpSolver = (variant: GameVariant): void => {
+  solve(variant);
+};
 
 const WIN_SCORE = 100_000;
 const MINIMAX_DEPTH_NORMAL = 4;
@@ -272,6 +278,53 @@ const easyMove = (state: GameState): Move | null => {
   return moves[moves.length - 1];
 };
 
+interface ScoredChild {
+  move: Move;
+  state: GameState;
+  outcome: "win" | "loss" | "undecided";
+  plies: number;
+}
+
+const randomOf = <T>(items: T[]): T => items[Math.floor(Math.random() * items.length)];
+
+const masterMove = (state: GameState): Move | null => {
+  if (!isSupportedPosition(state)) return null;
+  const variant = variantOf(state);
+  const children: ScoredChild[] = [];
+  for (const move of legalMoves(state)) {
+    const next = applyMove(state, move);
+    if (!next) continue;
+    const entry = lookupEntry(variant, next);
+    if (!entry) return null;
+    children.push({ move, state: next, outcome: entry.outcome, plies: entry.plies });
+  }
+  if (children.length === 0) return null;
+
+  const winning = children.filter((child) => child.outcome === "loss");
+  if (winning.length > 0) {
+    const fastest = Math.min(...winning.map((child) => child.plies));
+    return randomOf(winning.filter((child) => child.plies === fastest)).move;
+  }
+
+  const undecided = children.filter((child) => child.outcome === "undecided");
+  if (undecided.length > 0) {
+    const scored = undecided.map((child) => {
+      let traps = 0;
+      for (const reply of legalMoves(child.state)) {
+        const replied = applyMove(child.state, reply);
+        if (!replied) continue;
+        if (lookupEntry(variant, replied)?.outcome === "win") traps += 1;
+      }
+      return { move: child.move, traps };
+    });
+    const most = Math.max(...scored.map((entry) => entry.traps));
+    return randomOf(scored.filter((entry) => entry.traps === most)).move;
+  }
+
+  const slowest = Math.max(...children.map((child) => child.plies));
+  return randomOf(children.filter((child) => child.plies === slowest)).move;
+};
+
 export const getAIMove = (
   state: GameState,
   difficulty: AI_Difficulty,
@@ -300,6 +353,14 @@ export const getAIMove = (
         depth: MINIMAX_DEPTH_HARD,
         randomizeTies: false,
       });
+    case AI_Difficulty.MASTER:
+      return (
+        masterMove(state) ??
+        pickBest(state, aiSymbol, {
+          depth: MINIMAX_DEPTH_HARD,
+          randomizeTies: false,
+        })
+      );
     default:
       return easyMove(state);
   }

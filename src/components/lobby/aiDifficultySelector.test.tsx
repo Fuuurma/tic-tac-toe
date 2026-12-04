@@ -38,7 +38,7 @@ describe("AI_DifficultySelector", () => {
     const group = screen.getByRole("radiogroup", { name: "AI difficulty" });
     const radios = screen.getAllByRole("radio");
 
-    expect(radios).toHaveLength(3);
+    expect(radios).toHaveLength(4);
     expect(group.contains(radios[0])).toBe(true);
     expect(screen.getByRole("radio", { name: "Normal" }).getAttribute("aria-checked")).toBe("true");
     expect(radios.filter((radio) => radio.getAttribute("tabindex") === "0")).toEqual([

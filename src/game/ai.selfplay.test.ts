@@ -268,3 +268,55 @@ describe("MOVE variant self-play", () => {
     expect(result.opponentWins).toBe(0);
   }, 60_000);
 });
+
+describe("Master solver play", () => {
+  it("Master never loses to Hard in VANISH from either seat", () => {
+    const result = versus(AI_Difficulty.MASTER, AI_Difficulty.HARD, 5, 0x4a57e);
+    expect(result.illegalMoves).toBe(0);
+    expect(result.opponentWins).toBe(0);
+  }, 120_000);
+
+  it("Master never loses to Hard in MOVE from either seat", () => {
+    const result = versus(
+      AI_Difficulty.MASTER,
+      AI_Difficulty.HARD,
+      5,
+      0x4a57e,
+      moveVariantState,
+    );
+    expect(result.illegalMoves).toBe(0);
+    expect(result.opponentWins).toBe(0);
+  }, 120_000);
+
+  it("Master as X in VANISH beats Hard within a bounded ply count", () => {
+    const originalRandom = Math.random;
+    try {
+      for (let game = 0; game < 4; game += 1) {
+        Math.random = seededRandom(0xbeef + game);
+        const state = playMatch(AI_Difficulty.MASTER, AI_Difficulty.HARD, 40);
+        expect(state.winner).toBe(PlayerSymbol.X);
+        expect(state.moveCount).toBeLessThanOrEqual(30);
+      }
+    } finally {
+      Math.random = originalRandom;
+    }
+  }, 120_000);
+
+  it("Master vs Master in MOVE never ends before the ply cap", () => {
+    const originalRandom = Math.random;
+    try {
+      for (let game = 0; game < 3; game += 1) {
+        Math.random = seededRandom(0xcafe + game);
+        const state = playMatch(
+          AI_Difficulty.MASTER,
+          AI_Difficulty.MASTER,
+          120,
+          moveVariantState,
+        );
+        expect(state.winner).toBeNull();
+      }
+    } finally {
+      Math.random = originalRandom;
+    }
+  }, 60_000);
+});
