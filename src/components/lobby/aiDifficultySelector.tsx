@@ -1,10 +1,8 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import {
   AI_Difficulty,
-  GameVariants,
   type AI_Difficulty as AI_DifficultyType,
 } from "@/game/constants";
-import { warmUpSolver } from "@/game/ai";
 import { getDifficultyLabel, t, useStrings } from "@/i18n/language";
 import { handleRadioGroupKeyDown } from "@/lib/radioGroup";
 import { cn } from "@/lib/utils";
@@ -40,21 +38,6 @@ export function AI_DifficultySelector({
   const panelId = useId();
 
   useDismissOnOutsidePress(rootRef, open, () => setOpen(false));
-
-  useEffect(() => {
-    if (selectedDifficulty !== AI_Difficulty.MASTER) return;
-    const warm = () => {
-      warmUpSolver(GameVariants.VANISH);
-      warmUpSolver(GameVariants.MOVE);
-      warmUpSolver(GameVariants.SLIDE);
-    };
-    if (typeof requestIdleCallback === "function") {
-      const id = requestIdleCallback(warm);
-      return () => cancelIdleCallback(id);
-    }
-    const id = window.setTimeout(warm, 0);
-    return () => window.clearTimeout(id);
-  }, [selectedDifficulty]);
 
   return (
     <PickerDisclosureRoot

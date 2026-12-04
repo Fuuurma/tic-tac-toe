@@ -558,6 +558,9 @@
     "fcb642605acd780f": 1,
     "ff1db8c4a764b9d4": 1
   },
+  "src/components/game/board.hoverPreview.test.tsx": {
+    "15f6e8f490cf6db6": 1
+  },
   "src/components/game/board.moveVariant.test.tsx": {
     "15f6e8f490cf6db6": 1
   },
@@ -1791,7 +1794,6 @@
     "83f88ed5db8fef0b": 1,
     "8f3d34ee12c225b0": 1,
     "96b1c58f22f8d310": 1,
-    "9f5cbd8f67d4b538": 1,
     "a2c2339691fc48fb": 1,
     "a2d890d24ab62e7c": 1,
     "b1577fb6039a42c8": 1,
@@ -1809,7 +1811,6 @@
     "edc2c12c2820bfd5": 1,
     "ee18e6e5aa16b4a4": 1,
     "f0a19273e06cd8ff": 1,
-    "f2585c34bb84256e": 1,
     "f77022495888b1a8": 1,
     "fef47d3a9125d14b": 1
   },

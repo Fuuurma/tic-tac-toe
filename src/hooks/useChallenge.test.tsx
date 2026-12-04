@@ -16,6 +16,11 @@ import {
   PlayerSymbol,
   PlayerTypes,
 } from "@/game/constants";
+import { solve } from "@/game/solver";
+
+solve(GameVariants.VANISH);
+solve(GameVariants.MOVE);
+solve(GameVariants.SLIDE);
 
 const start = (): GameState =>
   createInitialGameState({

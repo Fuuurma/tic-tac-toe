@@ -17,11 +17,23 @@ export interface CanonicalState {
   successorKeys: number[];
 }
 
+export interface SolverTables {
+  keys: Int32Array;
+  outcome: Uint8Array;
+  plies: Int32Array;
+}
+
 export interface Solution {
   variant: GameVariant;
   stateCount: number;
   states: CanonicalState[];
   entry(key: number): SolverEntry | undefined;
+}
+
+export interface BuiltTables {
+  tables: SolverTables;
+  stateCount: number;
+  states: CanonicalState[];
 }
 
 const SLOT_SENTINEL = 15;
@@ -62,7 +74,7 @@ const maskHasLine = (mask: number): boolean => {
   return false;
 };
 
-const buildSolution = (variant: GameVariant): Solution => {
+const buildSolution = (variant: GameVariant): BuiltTables => {
   const sort = variant === GameVariants.MOVE;
   const ids = new Map<number, number>();
   const sideOf: number[] = [];
@@ -244,14 +256,17 @@ const buildSolution = (variant: GameVariant): Solution => {
     if (!changed) break;
   }
 
-  const entries = new Map<number, SolverEntry>();
-  for (const [key, id] of ids) {
-    entries.set(key, {
-      outcome:
-        outcome[id] === OUTCOME_WIN ? "win" : outcome[id] === OUTCOME_LOSS ? "loss" : "undecided",
-      plies: plies[id],
-    });
-  }
+  const keyed: { key: number; id: number }[] = [];
+  for (const [key, id] of ids) keyed.push({ key, id });
+  keyed.sort((a, b) => a.key - b.key);
+  const keys = new Int32Array(count);
+  const outcomeTable = new Uint8Array(count);
+  const pliesTable = new Int32Array(count);
+  keyed.forEach(({ key, id }, slot) => {
+    keys[slot] = key;
+    outcomeTable[slot] = outcome[id];
+    pliesTable[slot] = plies[id];
+  });
 
   const states = sideOf.map((side, id) => ({
     sideToMove: side,
@@ -264,21 +279,58 @@ const buildSolution = (variant: GameVariant): Solution => {
   }));
 
   return {
-    variant,
+    tables: { keys, outcome: outcomeTable, plies: pliesTable },
     stateCount: count,
     states,
-    entry: (key) => entries.get(key),
   };
 };
 
+const entryFromTables = (tables: SolverTables, key: number): SolverEntry | undefined => {
+  const { keys, outcome, plies } = tables;
+  let lo = 0;
+  let hi = keys.length - 1;
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1;
+    const probe = keys[mid];
+    if (probe === key) {
+      const code = outcome[mid];
+      return {
+        outcome: code === OUTCOME_WIN ? "win" : code === OUTCOME_LOSS ? "loss" : "undecided",
+        plies: plies[mid],
+      };
+    }
+    if (probe < key) lo = mid + 1;
+    else hi = mid - 1;
+  }
+  return undefined;
+};
+
+const solutionFromTables = (variant: GameVariant, tables: SolverTables): Solution => ({
+  variant,
+  stateCount: tables.keys.length,
+  states: [],
+  entry: (key) => entryFromTables(tables, key),
+});
+
 const solutions = new Map<GameVariant, Solution>();
+
+export const buildTables = (variant: GameVariant): BuiltTables => buildSolution(variant);
+
+export const installSolution = (variant: GameVariant, tables: SolverTables): Solution => {
+  const installed = solutionFromTables(variant, tables);
+  solutions.set(variant, installed);
+  return installed;
+};
+
+export const readySolution = (variant: GameVariant): Solution | null =>
+  solutions.get(variant) ?? null;
 
 export const solve = (variant: GameVariant): Solution => {
   const cached = solutions.get(variant);
   if (cached) return cached;
-  const built = buildSolution(variant);
-  solutions.set(variant, built);
-  return built;
+  const built = buildTables(variant);
+  const installed = installSolution(variant, built.tables);
+  return { ...installed, states: built.states };
 };
 
 export const isSupportedPosition = (state: GameState): boolean =>
@@ -288,7 +340,8 @@ export const isSupportedPosition = (state: GameState): boolean =>
 export const lookup = (state: GameState): SolverEntry | null => {
   if (!isSupportedPosition(state)) return null;
   const variant = state.variant ?? GameVariants.VANISH;
-  const solution = solve(variant);
+  const solution = readySolution(variant);
+  if (!solution) return null;
   return solution.entry(
     keyFromGameState(state, variant === GameVariants.MOVE),
   ) ?? null;
@@ -302,7 +355,9 @@ export const lookupEntry = (
   state: GameState,
 ): SolverEntry | null => {
   if (!isSupportedPosition(state)) return null;
-  return solve(variant).entry(
+  const solution = readySolution(variant);
+  if (!solution) return null;
+  return solution.entry(
     keyFromGameState(state, variant === GameVariants.MOVE),
   ) ?? null;
 };

@@ -4,7 +4,6 @@ import {
   PlayerSymbol,
   WINNING_COMBINATIONS,
   oppositeSymbol,
-  type GameVariant,
 } from "./constants";
 import {
   applyMove,
@@ -16,13 +15,15 @@ import {
   type GameState,
   type Move,
 } from "./logic";
-import { isSupportedPosition, lookupEntry, solve } from "./solver";
-
-export const warmUpSolver = (variant: GameVariant): void => {
-  solve(variant);
-};
+import { isSupportedPosition, lookupEntry } from "./solver";
 
 const WIN_SCORE = 100_000;
+const SEARCH_ABORTED = Symbol("search-aborted");
+let searchTimeBudgetMs = 120;
+
+export const setSearchTimeBudgetMs = (ms: number): void => {
+  searchTimeBudgetMs = ms;
+};
 const MINIMAX_DEPTH_NORMAL = 4;
 const MINIMAX_DEPTH_HARD = 8;
 const IMMEDIATE_THREAT_SCORE = 400;
@@ -38,6 +39,8 @@ interface SearchOptions {
 interface SearchContext {
   player: PlayerSymbol;
   path: Set<string>;
+  deadline: number;
+  nodes: number;
 }
 
 const stateKey = (state: GameState): string =>
@@ -194,6 +197,10 @@ const minimax = (
   depth: number,
   context: SearchContext,
 ): number => {
+  context.nodes += 1;
+  if ((context.nodes & 2047) === 0 && performance.now() > context.deadline) {
+    throw SEARCH_ABORTED;
+  }
   const { winner } = checkWinner(state.board);
   if (winner !== null) return scoreTerminal(winner, context.player, depth);
   if (depth === 0) return evaluateNonTerminal(state, context.player);
@@ -228,10 +235,12 @@ const minimax = (
   return best;
 };
 
-const pickBest = (
+const pickBestAtDepth = (
   state: GameState,
   player: PlayerSymbol,
-  options: SearchOptions,
+  depth: number,
+  randomizeTies: boolean,
+  deadline: number,
 ): Move | null => {
   const children = orderedChildren(state, player);
   if (children.length === 0) return null;
@@ -240,6 +249,8 @@ const pickBest = (
   const context: SearchContext = {
     player,
     path: new Set([rootKey]),
+    deadline,
+    nodes: 0,
   };
   let bestScore = -Infinity;
   let bestMoves: Move[] = [];
@@ -248,7 +259,7 @@ const pickBest = (
       child.state,
       -Infinity,
       Infinity,
-      options.depth - 1,
+      depth - 1,
       context,
     );
     if (score > bestScore) {
@@ -259,8 +270,39 @@ const pickBest = (
     }
   }
 
-  if (!options.randomizeTies || bestMoves.length === 1) return bestMoves[0];
+  if (!randomizeTies || bestMoves.length === 1) return bestMoves[0];
   return bestMoves[Math.floor(Math.random() * bestMoves.length)];
+};
+
+const pickBest = (
+  state: GameState,
+  player: PlayerSymbol,
+  options: SearchOptions,
+): Move | null => {
+  const deadline = performance.now() + searchTimeBudgetMs;
+  if (!Number.isFinite(deadline)) {
+    return pickBestAtDepth(state, player, options.depth, options.randomizeTies, deadline);
+  }
+  let result: Move | null = null;
+  for (let depth = 1; depth <= options.depth; depth += 1) {
+    let completed: Move | null;
+    try {
+      completed = pickBestAtDepth(
+        state,
+        player,
+        depth,
+        options.randomizeTies,
+        deadline,
+      );
+    } catch (error) {
+      if (error !== SEARCH_ABORTED) throw error;
+      break;
+    }
+    if (completed === null) return result;
+    result = completed;
+    if (performance.now() > deadline) break;
+  }
+  return result;
 };
 
 const easyMove = (state: GameState): Move | null => {

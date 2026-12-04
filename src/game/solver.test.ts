@@ -13,6 +13,10 @@ const startState = (variant: (typeof GameVariants)[keyof typeof GameVariants]) =
     opponentColor: Color.BLUE,
   });
 
+solve(GameVariants.VANISH);
+solve(GameVariants.MOVE);
+solve(GameVariants.SLIDE);
+
 describe("solver", () => {
   it("solves VANISH: start is a win in exactly 13 plies", () => {
     const start = startState(GameVariants.VANISH);

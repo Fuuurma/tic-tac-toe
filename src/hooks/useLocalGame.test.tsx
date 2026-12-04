@@ -224,8 +224,6 @@ describe("useLocalGame computer-opening turn", () => {
   it("plays the opening move without waiting for the turn to expire", () => {
     const { result } = renderComputerOpening();
 
-    // The AI's reply lands inside the first clock second now: no tick can
-    // pass first, which is the stronger version of the same guarantee.
     act(() => {
       vi.advanceTimersByTime(AI_MOVE_DELAY_MS + 0.6 * AI_MOVE_DELAY_JITTER_MS);
     });

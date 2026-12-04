@@ -1,3 +1,4 @@
+import { solve } from "./solver";
 import { describe, expect, it } from "vitest";
 import { bestMoves, challengeStatus } from "./challenge";
 import {
@@ -15,6 +16,10 @@ import {
   PlayerTypes,
 } from "./constants";
 import { getAIMove } from "./ai";
+
+solve(GameVariants.VANISH);
+solve(GameVariants.MOVE);
+solve(GameVariants.SLIDE);
 
 const vanishState = (): GameState =>
   createInitialGameState({

@@ -23,7 +23,6 @@ import {
   ONLINE_UNAVAILABLE,
 } from "@/lib/matchmaking";
 import { t, getDifficultyLabel, useStrings } from "@/i18n/language";
-import { warmUpSolver } from "@/game/ai";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -355,7 +354,6 @@ export function LobbyForm({ roomInvite, initialOnlineSetup, onStart, onReplayTut
   }, [onlineUnavailable, payload, onStart]);
 
   const startChallenge = useCallback(() => {
-    warmUpSolver(GameVariants.VANISH);
     const err = validate(payload);
     if (err) {
       setError(err);

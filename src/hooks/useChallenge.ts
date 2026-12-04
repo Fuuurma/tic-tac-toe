@@ -2,6 +2,8 @@ import { useCallback, useState } from "react";
 import { GameStatus, PlayerSymbol, PlayerTypes } from "@/game/constants";
 import type { GameState } from "@/game/logic";
 import { bestMoves, challengeStatus } from "@/game/challenge";
+import { useSolverReady } from "./useSolverReady";
+import { variantOf } from "@/game/logic";
 
 export interface ChallengeHudState {
   forced: boolean;
@@ -21,6 +23,7 @@ export function useChallenge(gameState: GameState, enabled: boolean): ChallengeH
     if (gameState.moveCount === 0 && assisted) setAssisted(false);
   }
 
+  useSolverReady(variantOf(gameState));
   const status = enabled ? challengeStatus(gameState) : null;
   const humanToMove =
     gameState.gameStatus === GameStatus.ACTIVE &&

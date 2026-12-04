@@ -16,6 +16,11 @@ import {
   type GameState,
 } from "@/game/logic";
 import { getAIMove } from "@/game/ai";
+import { solve } from "./solver";
+
+solve(GameVariants.VANISH);
+solve(GameVariants.MOVE);
+solve(GameVariants.SLIDE);
 
 /**
  * Mobile AI move-time budget.

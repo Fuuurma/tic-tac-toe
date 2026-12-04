@@ -15,6 +15,11 @@ import {
   getValidMoves,
   makeMove,
 } from "@/game/logic";
+import { solve } from "./solver";
+
+solve(GameVariants.VANISH);
+solve(GameVariants.MOVE);
+solve(GameVariants.SLIDE);
 
 /** Create an active online state so makeMove works with proper move tracking. */
 const onlineState = () => {

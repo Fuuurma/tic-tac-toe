@@ -7,6 +7,11 @@ import {
   getValidMoves,
   type GameState,
 } from "@/game/logic";
+import { solve } from "./solver";
+
+solve(GameVariants.VANISH);
+solve(GameVariants.MOVE);
+solve(GameVariants.SLIDE);
 
 const onlineState = () =>
   createInitialGameState({

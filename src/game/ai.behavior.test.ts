@@ -2,6 +2,11 @@ import { describe, expect, it } from "vitest";
 import { AI_Difficulty, GameModes, GameVariants, Color, PlayerSymbol } from "@/game/constants";
 import { getAIMove } from "@/game/ai";
 import { applyMove, createInitialGameState, getValidMoves, legalMoves, makeMove } from "@/game/logic";
+import { solve } from "./solver";
+
+solve(GameVariants.VANISH);
+solve(GameVariants.MOVE);
+solve(GameVariants.SLIDE);
 
 const moveVariantState = () =>
   createInitialGameState({

@@ -29,6 +29,7 @@ import {
 } from "@/components/lobby/playerSettingsSheet";
 import { setUpdatePromptGameActive } from "@/components/updatePromptStore";
 import { useLocalGame } from "@/hooks/useLocalGame";
+import { requestSolutions } from "@/lib/solverClient";
 import { useChallenge } from "@/hooks/useChallenge";
 import { readChallengeBest, writeChallengeBest } from "@/lib/challengeBest";
 import { useGameStats } from "@/hooks/useGameStats";
@@ -143,6 +144,17 @@ export default function App() {
     setUpdatePromptGameActive(view === "game");
     return () => setUpdatePromptGameActive(false);
   }, [view]);
+
+  useEffect(() => {
+    const kick = () =>
+      requestSolutions([GameVariants.VANISH, GameVariants.MOVE, GameVariants.SLIDE]);
+    if (typeof requestIdleCallback === "function") {
+      const id = requestIdleCallback(kick);
+      return () => cancelIdleCallback(id);
+    }
+    const id = window.setTimeout(kick, 0);
+    return () => window.clearTimeout(id);
+  }, []);
 
   const handleStart = (payload: LobbyFormPayload) => {
     // `LobbyFormPayload` IS `GameSetup`, so there is nothing to copy across —
