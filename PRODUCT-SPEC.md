@@ -2,7 +2,7 @@
 
 ## Players and product value
 
-The game is for people who want a quick strategy round on their own, on a shared device, or with a friend on another device. Players can start as guests. The three-mark limit gives familiar tic-tac-toe a new decision on every fourth move, and the turn clock keeps the pace brisk. The value worth paying for would be a polished version of that experience with a reliable way to get into a round. [README](README.md) · [Game rules](ARCHITECTURE.md#game-rules)
+The game is for people who want a quick strategy round on their own, on a shared device, or with a friend on another device. Players can start as guests. A three-mark limit — with two rule sets for what happens past it, vanishing or relocating — gives familiar tic-tac-toe a new decision on every turn, and the turn clock keeps the pace brisk. The value worth paying for would be a polished version of that experience with a reliable way to get into a round. [README](README.md) · [Game rules](ARCHITECTURE.md#game-rules)
 
 ## Player journeys
 

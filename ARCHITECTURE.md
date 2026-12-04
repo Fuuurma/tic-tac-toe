@@ -70,7 +70,7 @@ Everything from here down is how it works and why. The visual contract is
 
 ## Game rules
 
-- 3-piece strategic variant: max 3 pieces per player, oldest auto-removed on 4th
+- Two rule variants share one engine: **Vanish** — max 3 pieces per player, oldest auto-removed on the 4th; **Move** — 3 pieces placed, then each turn relocates one own piece to any empty cell, no auto-removal, no draw. The variant rides on `GameState.variant` (absent = Vanish, so older wire states still parse); `variantOf()` is the only reader. Both variants funnel through `legalMoves`/`applyMove`, which is what the AI, the random-timeout fallback and the local UI consume
 - 10s turn timer; on timeout, random legal move
 - Win detection: 3 in a row/column/diagonal
 

@@ -69,10 +69,14 @@ Worker at `~/Projects/fuurma-matchmaking` on `127.0.0.1:8787`.
 
 ## Game rules and controls
 
-- Each player can place three marks. On a fourth move, that player's oldest
-  mark is removed automatically.
+- Two rule sets, picked in the lobby for local games. **Vanish**: each player
+  can place three marks; on a fourth move, that player's oldest mark is
+  removed automatically. **Move**: each player places three marks, then every
+  turn picks up one of their own marks and moves it to any empty cell.
 - Use number keys `1`–`9` to play the matching board cell (1 = top-left,
-  9 = bottom-right); shortcuts stay out of text inputs and dialogs.
+  9 = bottom-right). In Move rules the keys also pick up one of your own
+  marks when you must relocate; `Escape` drops a picked-up mark. Shortcuts
+  stay out of text inputs and dialogs.
 - Display names persist after starting a game, and invalid room codes explain
   the required format inline.
 
