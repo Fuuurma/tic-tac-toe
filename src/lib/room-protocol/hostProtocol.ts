@@ -189,6 +189,7 @@ function resetForRematch(deps: HostProtocolDeps, closePrompt: boolean) {
   const reset = createInitialGameState({
     gameMode: GameModes.ONLINE,
     variant: variantOf(state),
+    turnDurationMs: state.turnDurationMs,
     playerXName: newHostSymbol === PlayerSymbol.X ? hostName : guestPlayer.username,
     playerOName: newHostSymbol === PlayerSymbol.O ? hostName : guestPlayer.username,
     playerColor: hostColor,

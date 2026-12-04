@@ -9,7 +9,7 @@ import {
   oppositeSymbol,
   type PeerSide,
 } from "@/game/constants";
-import { applyMove, isGameActive, variantOf, type GameState } from "@/game/logic";
+import { applyMove, isGameActive, turnDurationOf, variantOf, type GameState } from "@/game/logic";
 import { sanitizeDisplayName } from "@/lib/identity";
 import { t } from "@/i18n/language";
 import type { StringKey } from "@/i18n/en";
@@ -113,8 +113,8 @@ export const applyHostGuestJoin = (
   const gameState: GameState = {
     ...state,
     gameStatus: GameStatus.ACTIVE,
-    turnTimeRemaining: TURN_DURATION_MS,
-    turnDeadlineAt: now + TURN_DURATION_MS,
+    turnTimeRemaining: turnDurationOf(state) ?? TURN_DURATION_MS,
+    turnDeadlineAt: now + (turnDurationOf(state) ?? TURN_DURATION_MS),
     players: {
       ...state.players,
       [guestSymbol]: {
@@ -156,4 +156,4 @@ export const applyAuthorizedMove = (
 };
 
 export const isLegacyProtocolRoom = (state: GameState): boolean =>
-  variantOf(state) === GameVariants.VANISH;
+  variantOf(state) === GameVariants.VANISH && turnDurationOf(state) === TURN_DURATION_MS;

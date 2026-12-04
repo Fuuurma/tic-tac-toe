@@ -40,6 +40,7 @@ interface GamePreferences {
   opponentName?: string;
   aiDifficulty?: AI_DifficultyType;
   variant?: GameVariant;
+  turnDurationMs?: number | null;
 }
 
 const PREFERENCES_STORAGE_KEY = "tic-tac-toe:preferences";
@@ -91,6 +92,14 @@ export function loadPreferences(
   if (opponentName) out.opponentName = opponentName;
   if (isDifficulty(prefs.aiDifficulty)) out.aiDifficulty = prefs.aiDifficulty;
   if (isVariant(prefs.variant)) out.variant = prefs.variant;
+  if (
+    prefs.turnDurationMs === null ||
+    prefs.turnDurationMs === 5_000 ||
+    prefs.turnDurationMs === 10_000 ||
+    prefs.turnDurationMs === 20_000
+  ) {
+    out.turnDurationMs = prefs.turnDurationMs;
+  }
   return out;
 }
 

@@ -181,3 +181,33 @@ describe("startLocalTurnTimer pause gate", () => {
     expect(getGame().turnNotice).toBe("Ada ran out of time");
   });
 });
+
+describe("clockless games (turnDurationMs null)", () => {
+  it("never forces a move and never mints a deadline", () => {
+    const game = activeGame({
+      turnDurationMs: null,
+      turnTimeRemaining: undefined,
+      turnDeadlineAt: undefined,
+    });
+    const { deps, getGame } = makeDeps(game);
+    startLocalTurnTimer(deps);
+
+    vi.advanceTimersByTime(5_000);
+
+    expect(getGame().board.every((cell) => cell === null)).toBe(true);
+    expect(getGame().turnDeadlineAt).toBeUndefined();
+    expect(getGame().turnTimeRemaining).toBeUndefined();
+  });
+
+  it("a clockless game's pause/resume leaves no clock fields behind", () => {
+    const game = activeGame({
+      turnDurationMs: null,
+      turnTimeRemaining: undefined,
+      turnDeadlineAt: undefined,
+    });
+    const { deps, getGame } = makeDeps(game);
+    startLocalTurnTimer(deps);
+    vi.advanceTimersByTime(3_000);
+    expect(getGame().turnTimeRemaining).toBeUndefined();
+  });
+});

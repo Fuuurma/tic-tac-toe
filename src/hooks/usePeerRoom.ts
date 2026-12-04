@@ -83,6 +83,7 @@ interface PeerRoomOptions {
   hostShape?: SymbolShape;
   gameMode: typeof GameModes.ONLINE;
   hostVariant?: GameVariant;
+  hostTurnDurationMs?: number | null;
 }
 
 export const SOCIAL_COOLDOWN_MS = 3000;
@@ -979,6 +980,7 @@ export function usePeerRoom(options: PeerRoomOptions) {
       hostColor: options.hostColor,
       hostShape: options.hostShape,
       hostVariant: options.hostVariant,
+      hostTurnDurationMs: options.hostTurnDurationMs,
       setState,
       update,
       handleWsEvent,

@@ -64,6 +64,15 @@ export const en = {
   "variant.move": "Move",
   "variant.vanish.desc": "Your oldest mark disappears on your 4th move",
   "variant.move.desc": "After 3 marks, move one of yours to any empty cell",
+  "timer.group": "Turn timer",
+  "timer.5": "5 seconds",
+  "timer.10": "10 seconds",
+  "timer.20": "20 seconds",
+  "timer.off": "No clock",
+  "timer.5.desc": "Fast turns, no drifting off",
+  "timer.10.desc": "The classic pace",
+  "timer.20.desc": "Room to think",
+  "timer.off.desc": "Take all the time you want",
 
   "lobby.start": "Start Game",
   "lobby.quickMatch": "Quick Match",
@@ -228,7 +237,9 @@ export const en = {
     "On a keyboard, press 1-9 to place your mark on the matching cell, or Tab into the board and use the arrow keys to pick a cell. The layout reads left to right, top to bottom: 1 is top-left, 9 is bottom-right.",
   "help.tip5.title": "Turn timer",
   "help.tip5.body":
-    "You have 10 seconds per turn. Run out and a random legal move is played for you. Stay sharp.",
+    "You have {seconds} seconds per turn. Run out and a random legal move is played for you. Stay sharp.",
+  "help.tip5.body.off":
+    "There is no time limit per turn. Take as long as you like — the game waits for you.",
   "help.tip6.title": "Move rules",
   "help.tip6.body":
     "In the Move variant nothing disappears. Once you have 3 marks on the board, each turn you pick up one of your marks and move it to any empty cell. Three in a row still wins.",

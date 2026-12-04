@@ -9,7 +9,6 @@ import {
   PlayerSymbol,
   PlayerTypes,
   SymbolShape,
-  TURN_DURATION_MS,
   WINNING_COMBINATIONS,
   type AI_Difficulty as _AI_DifficultyType,
   type GameMode as _GameModeType,
@@ -17,7 +16,7 @@ import {
   type PlayerType as _PlayerTypeType,
   AI_Difficulty,
 } from "@/game/constants";
-import { type GameState } from "@/game/logic";
+import { turnDurationOf, type GameState } from "@/game/logic";
 import { isReaction, type Reaction } from "@/lib/social";
 
 /**
@@ -61,7 +60,7 @@ export const PEER_MAX_NAME_LENGTH = 20;
 /** Allowed move indices are 0..BOARD_SIZE-1 — keep a numeric guard rail here too. */
 export const PEER_MAX_BOARD_INDEX = GAME_RULES.BOARD_SIZE - 1;
 /** Turn timer wire values must stay inside the configured duration window. */
-export const PEER_MAX_TURN_MS = TURN_DURATION_MS;
+export const PEER_MAX_TURN_MS = 20_000;
 /** Absolute timer deadlines must remain finite safe integers on the wire. */
 export const PEER_MAX_TURN_DEADLINE = Number.MAX_SAFE_INTEGER;
 /** Error strings on the wire are UX copy, not an unbounded dump. */
@@ -485,6 +484,15 @@ const isGameState = (value: unknown): value is GameState => {
     return false;
   }
 
+  if (
+    state.turnDurationMs !== undefined &&
+    state.turnDurationMs !== 5_000 &&
+    state.turnDurationMs !== 10_000 &&
+    state.turnDurationMs !== 20_000
+  ) {
+    return false;
+  }
+
   if (state.aiDifficulty !== undefined && !isAiDifficulty(state.aiDifficulty)) {
     return false;
   }
@@ -498,7 +506,8 @@ const isGameState = (value: unknown): value is GameState => {
     !(typeof state.turnTimeRemaining === "number" &&
       Number.isFinite(state.turnTimeRemaining) &&
       state.turnTimeRemaining >= 0 &&
-      state.turnTimeRemaining <= PEER_MAX_TURN_MS)
+      state.turnTimeRemaining <= PEER_MAX_TURN_MS &&
+      state.turnTimeRemaining <= turnDurationOf(state as unknown as GameState)!)
   ) {
     return false;
   }

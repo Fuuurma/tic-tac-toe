@@ -1266,6 +1266,9 @@
     "c8f77e8af88ad689": 1,
     "d60ae3360168f807": 1
   },
+  "src/components/lobby/timerPicker.test.tsx": {
+    "15f6e8f490cf6db6": 1
+  },
   "src/components/onboarding/onboardingFlow.test.tsx": {
     "15f6e8f490cf6db6": 1,
     "26df6608169024b2": 1,

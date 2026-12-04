@@ -63,6 +63,15 @@ export const es: Record<StringKey, string> = {
   "variant.move": "Mover",
   "variant.vanish.desc": "Tu marca más antigua desaparece en tu 4.ª jugada",
   "variant.move.desc": "Tras 3 marcas, mueve una de las tuyas a cualquier casilla vacía",
+  "timer.group": "Tiempo por turno",
+  "timer.5": "5 segundos",
+  "timer.10": "10 segundos",
+  "timer.20": "20 segundos",
+  "timer.off": "Sin reloj",
+  "timer.5.desc": "Turnos rápidos, sin despistes",
+  "timer.10.desc": "El ritmo clásico",
+  "timer.20.desc": "Tiempo para pensar",
+  "timer.off.desc": "Tómate todo el tiempo que quieras",
 
   "lobby.start": "Empezar",
   "lobby.quickMatch": "Partida rápida",
@@ -229,7 +238,9 @@ export const es: Record<StringKey, string> = {
     "Con teclado, pulsa del 1 al 9 para colocar tu marca en la casilla correspondiente, o entra en el tablero con Tab y usa las flechas para elegir casilla. Es de izquierda a derecha y de arriba abajo: el 1 es arriba a la izquierda y el 9 abajo a la derecha.",
   "help.tip5.title": "Temporizador",
   "help.tip5.body":
-    "Tienes 10 segundos por turno. Si se acaban, se juega un movimiento aleatorio por ti. Estate atento.",
+    "Tienes {seconds} segundos por turno. Si se agotan, se juega una jugada legal al azar por ti. Mantente atento.",
+  "help.tip5.body.off":
+    "No hay límite de tiempo por turno. Tómate todo el tiempo que quieras: la partida te espera.",
   "help.tip6.title": "Reglas de Mover",
   "help.tip6.body":
     "En la variante Mover nada desaparece. Cuando tengas 3 marcas en el tablero, en cada turno recoges una de tus marcas y la mueves a cualquier casilla vacía. Tres en racha sigue ganando.",

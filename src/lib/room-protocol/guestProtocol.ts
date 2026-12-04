@@ -1,6 +1,6 @@
 import { rebuildDeadline } from "@/game/turnClock";
 import { GameStatus, PlayerSymbol } from "@/game/constants";
-import { isGameActive } from "@/game/logic";
+import { turnDurationOf, isGameActive } from "@/game/logic";
 import type { GameState } from "@/game/logic";
 import { type PeerMessage } from "@/lib/peer.wire";
 import { applyForfeitIfActive } from "@/lib/peer.apply";
@@ -102,6 +102,7 @@ export function handleGuestMessage(deps: GuestProtocolDeps, message: PeerMessage
             turnDeadlineAt: rebuildDeadline(
               message.gameState.turnTimeRemaining,
               Date.now(),
+              turnDurationOf(message.gameState) ?? undefined,
             ),
           }
         : message.gameState;

@@ -942,3 +942,62 @@ describe("MOVE-variant wire contract", () => {
     expect(next?.board[2]).toBe(PlayerSymbol.X);
   });
 });
+
+describe("turnDurationMs on the wire", () => {
+  it("accepts the selectable budgets and an absent field", () => {
+    for (const turnDurationMs of [undefined, 5_000, 10_000, 20_000]) {
+      const gameState = {
+        ...baselineState(),
+        turnDurationMs,
+        turnTimeRemaining: turnDurationMs ?? TURN_DURATION_MS,
+      };
+      if (turnDurationMs === undefined) delete gameState.turnDurationMs;
+      expect(isPeerMessage({ type: "gameUpdate", gameState })).toBe(true);
+    }
+  });
+
+  it("rejects null — a clockless game never goes online", () => {
+    const gameState = { ...baselineState(), turnDurationMs: null };
+    expect(isPeerMessage({ type: "gameUpdate", gameState })).toBe(false);
+  });
+
+  it("rejects non-selectable budgets", () => {
+    for (const turnDurationMs of [0, 1, 7_000, 15_000, -5_000, 5_000.5, "5000"]) {
+      const gameState = { ...baselineState(), turnDurationMs };
+      expect(isPeerMessage({ type: "gameUpdate", gameState })).toBe(false);
+    }
+  });
+
+  it("accepts a remaining budget up to the state's own duration", () => {
+    const gameState = {
+      ...baselineState(),
+      turnDurationMs: 20_000,
+      turnTimeRemaining: 20_000,
+    };
+    expect(isPeerMessage({ type: "gameUpdate", gameState })).toBe(true);
+  });
+
+  it("rejects a remaining budget past the state's own duration", () => {
+    const gameState = {
+      ...baselineState(),
+      turnDurationMs: 5_000,
+      turnTimeRemaining: 5_001,
+    };
+    expect(isPeerMessage({ type: "gameUpdate", gameState })).toBe(false);
+  });
+
+  it("caps a legacy (absent-duration) state at the 10s budget", () => {
+    const gameState = { ...baselineState(), turnTimeRemaining: 10_001 };
+    delete (gameState as Record<string, unknown>).turnDurationMs;
+    expect(isPeerMessage({ type: "gameUpdate", gameState })).toBe(false);
+  });
+
+  it("accepts a 20s remaining that the old 10s ceiling would have dropped", () => {
+    const gameState = {
+      ...baselineState(),
+      turnDurationMs: 20_000,
+      turnTimeRemaining: 15_000,
+    };
+    expect(isPeerMessage({ type: "gameUpdate", gameState })).toBe(true);
+  });
+});

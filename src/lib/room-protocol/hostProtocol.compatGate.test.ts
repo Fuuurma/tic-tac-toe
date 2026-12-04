@@ -20,10 +20,11 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-const waitingRoom = (variant?: "MOVE"): GameState => {
+const waitingRoom = (variant?: "MOVE", turnDurationMs?: number): GameState => {
   const state = createInitialGameState({
     gameMode: GameModes.ONLINE,
     variant: variant === "MOVE" ? GameVariants.MOVE : GameVariants.VANISH,
+    turnDurationMs,
     playerXName: "Host",
     playerOName: "Waiting for opponent",
     playerColor: Color.BLUE,
@@ -137,5 +138,66 @@ describe("join compatibility gate", () => {
 
     expect(deps.stateRef.current.variant).toBe(GameVariants.MOVE);
     expect(deps.stateRef.current.moveCount).toBe(0);
+  });
+
+  it("refuses a v1 guest in a 5-second room", () => {
+    const deps = makeDeps(waitingRoom(undefined, 5_000));
+
+    handleHostMessage(deps, join());
+
+    expect(sentTypes(deps)).toEqual(["joinRefused", "leave"]);
+    expect(deps.guestJoinedRef.current).toBe(false);
+  });
+
+  it("refuses a v1 guest in a 20-second room", () => {
+    const deps = makeDeps(waitingRoom(undefined, 20_000));
+
+    handleHostMessage(deps, join(1));
+
+    expect(sentTypes(deps)).toEqual(["joinRefused", "leave"]);
+  });
+
+  it("seats a v2 guest in a 20-second room", () => {
+    const deps = makeDeps(waitingRoom(undefined, 20_000));
+
+    handleHostMessage(deps, join(2));
+
+    expect(sentTypes(deps)).toContain("joined");
+    expect(deps.guestJoinedRef.current).toBe(true);
+    expect(deps.stateRef.current.turnDurationMs).toBe(20_000);
+  });
+
+  it("seats a v1 guest in an explicit 10-second room — the legacy default", () => {
+    const deps = makeDeps(waitingRoom(undefined, 10_000));
+
+    handleHostMessage(deps, join());
+
+    expect(sentTypes(deps)).toContain("joined");
+    expect(deps.guestJoinedRef.current).toBe(true);
+  });
+
+  it("a rematch keeps the room's turn budget", () => {
+    let state = createInitialGameState({
+      gameMode: GameModes.ONLINE,
+      variant: GameVariants.VANISH,
+      turnDurationMs: 20_000,
+      playerXName: "Host",
+      playerOName: "Guest",
+      playerColor: Color.BLUE,
+      opponentColor: Color.RED,
+      humanSymbol: PlayerSymbol.X,
+    });
+    for (const index of [0, 3, 1, 4, 2]) {
+      const next = makeMove(state, index);
+      if (!next) throw new Error("seed moves must be legal");
+      state = next;
+    }
+    const deps = makeDeps(state);
+    deps.guestJoinedRef.current = true;
+    deps.rematchPendingRef.current = true;
+
+    handleHostMessage(deps, { type: "rematchAccept" });
+
+    expect(deps.stateRef.current.turnDurationMs).toBe(20_000);
   });
 });

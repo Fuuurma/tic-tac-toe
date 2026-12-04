@@ -57,6 +57,7 @@ import {
 } from "@/lib/hostSnapshot";
 import { statusMessageText } from "@/lib/room-protocol/messageI18n";
 import { relocateClick, relocateRequired, selectionKey as selectionKeyFor } from "@/lib/moveSelection";
+import { turnDurationOf } from "@/game/logic";
 import { Check as CheckIcon, Copy as CopyIcon, Link2 as LinkIcon } from "lucide";
 import { Loader2, Share2, Wifi } from "lucide-react";
 import { MorphIcon } from "morphicons/react";
@@ -71,6 +72,7 @@ interface OnlineGameSurfaceProps {
     playerShape: SymbolShape;
     gameMode: typeof GameModes.ONLINE;
     variant?: GameVariant;
+    turnDurationMs?: number | null;
     onlineRoomId: string;
     onlineAction: TurnAction;
     resumeRole?: PeerSide;
@@ -86,6 +88,7 @@ export function OnlineGameSurface({ config, onExit }: OnlineGameSurfaceProps) {
     hostColor: config.color,
     hostShape: config.playerShape,
     hostVariant: config.variant,
+    hostTurnDurationMs: config.turnDurationMs,
     gameMode: GameModes.ONLINE,
   });
   const isQuick = config.onlineAction === "quick";
@@ -1150,7 +1153,7 @@ function OnlineSheets({
           setHowToPlayOpen(true);
         }}
       />
-      <HelpDrawer inline isOpen={howToPlayOpen} onClose={() => setHowToPlayOpen(false)} />
+      <HelpDrawer inline isOpen={howToPlayOpen} onClose={() => setHowToPlayOpen(false)} turnDurationMs={turnDurationOf(peer.state.gameState)} />
     </>
   );
 }

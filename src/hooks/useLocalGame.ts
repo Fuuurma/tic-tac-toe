@@ -41,6 +41,7 @@ export interface LocalGameInput {
   aiDifficulty?: AI_Difficulty;
   opponentType?: import("@/game/constants").PlayerType;
   variant?: import("@/game/constants").GameVariant;
+  turnDurationMs?: number | null;
 }
 
 function buildInitialState(input: LocalGameInput, humanSymbol: PlayerSymbol): GameState {
@@ -56,6 +57,7 @@ function buildInitialState(input: LocalGameInput, humanSymbol: PlayerSymbol): Ga
     aiDifficulty: input.aiDifficulty,
     opponentType: input.opponentType,
     variant: input.variant,
+    turnDurationMs: input.turnDurationMs,
   });
 }
 

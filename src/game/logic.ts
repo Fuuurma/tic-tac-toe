@@ -41,6 +41,7 @@ export interface GameState {
   moves: Record<PlayerSymbol, number[]>;
   gameMode: GameMode;
   variant?: GameVariant;
+  turnDurationMs?: number | null;
   nextToRemove: Record<PlayerSymbol, number | null>;
   maxMoves: number;
   moveCount: number;
@@ -95,9 +96,13 @@ export const freshGameState = (): GameState => ({
 export const variantOf = (state: GameState): GameVariant =>
   state.variant ?? GameVariants.VANISH;
 
+export const turnDurationOf = (state: GameState): number | null =>
+  state.turnDurationMs === undefined ? TURN_DURATION_MS : state.turnDurationMs;
+
 interface InitialGameStateInput {
   gameMode: GameMode;
   variant?: GameVariant;
+  turnDurationMs?: number | null;
   playerXName: string;
   playerOName: string;
   playerColor: Color;
@@ -127,11 +132,14 @@ export const createInitialGameState = (
     gameStatus: GameStatus.ACTIVE,
     gameMode: input.gameMode,
     variant: input.variant ?? GameVariants.VANISH,
+    turnDurationMs: input.turnDurationMs,
     aiDifficulty: input.aiDifficulty,
-    turnTimeRemaining: TURN_DURATION_MS,
+    turnTimeRemaining:
+      input.turnDurationMs === null ? undefined : (input.turnDurationMs ?? TURN_DURATION_MS),
     // `now` is injectable so unit tests + replay can pin the deadline;
     // production callers omit it and the engine reads the wall clock.
-    turnDeadlineAt: now + TURN_DURATION_MS,
+    turnDeadlineAt:
+      input.turnDurationMs === null ? undefined : now + (input.turnDurationMs ?? TURN_DURATION_MS),
     players: {
       [PlayerSymbol.X]: {
         ...state.players[PlayerSymbol.X],
@@ -307,8 +315,11 @@ const finishTurn = (
     // F135: a finished game has no turn clock. The dead state is spelled
     // out rather than omitted — an absent turnTimeRemaining reads as the
     // full budget to rebuildDeadline, minting a fresh deadline on game-over.
-    turnTimeRemaining: winner ? 0 : TURN_DURATION_MS,
-    turnDeadlineAt: winner ? undefined : now + TURN_DURATION_MS,
+    turnTimeRemaining: winner ? 0 : turnDurationOf(state) === null ? undefined : (turnDurationOf(state) ?? TURN_DURATION_MS),
+    turnDeadlineAt:
+      winner || turnDurationOf(state) === null
+        ? undefined
+        : now + (turnDurationOf(state) ?? TURN_DURATION_MS),
     turnNotice: undefined,
   };
 };

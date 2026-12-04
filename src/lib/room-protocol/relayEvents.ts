@@ -6,7 +6,7 @@ import {
   PlayerSymbol,
   oppositeSymbol,
 } from "@/game/constants";
-import { isGameActive } from "@/game/logic";
+import { isGameActive, turnDurationOf } from "@/game/logic";
 import type { GameState } from "@/game/logic";
 import { PEER_MAX_ERROR_LENGTH } from "@/lib/peer.wire";
 import { applyForfeitIfActive, peerLeftMessageKey } from "@/lib/peer.apply";
@@ -230,8 +230,8 @@ export function handleRelayEvent(
           const reconciled = fullResetAllowed
             ? {
                 ...current,
-                turnTimeRemaining: TURN_DURATION_MS,
-                turnDeadlineAt: Date.now() + TURN_DURATION_MS,
+                turnTimeRemaining: turnDurationOf(current) ?? TURN_DURATION_MS,
+                turnDeadlineAt: Date.now() + (turnDurationOf(current) ?? TURN_DURATION_MS),
               }
             : current;
           commitHostState(reconciled);
@@ -361,7 +361,7 @@ export function handleRelayEvent(
         // before the host's gameUpdate arrives (fleet 09-07 P1).
         const resynthesized = {
           ...current,
-          turnDeadlineAt: rebuildDeadline(current.turnTimeRemaining, Date.now()),
+          turnDeadlineAt: rebuildDeadline(current.turnTimeRemaining, Date.now(), turnDurationOf(current) ?? undefined),
         };
         stateRef.current = resynthesized;
         // Commit unconditionally: the ref above is already resynthesized,

@@ -91,6 +91,8 @@ export const GAME_RULES = {
   MAX_MOVES_PER_PLAYER: 3,
 } as const;
 export const TURN_DURATION_MS = 10_000;
+
+export const TURN_DURATION_OPTIONS = [5_000, 10_000, 20_000] as const;
 export const REMATCH_TIMEOUT_MS = 30_000;
 // F712: bound on a guest's "Waiting for host…" wait. Must exceed the relay's
 // 30s reconnect grace so a dropped-but-seated host resolves through the DO's
@@ -126,6 +128,7 @@ export interface GameSetup {
   opponentShape: SymbolShape;
   gameMode: GameMode;
   variant: GameVariant;
+  turnDurationMs?: number | null;
   aiDifficulty: AI_Difficulty;
   opponentName: string;
   opponentType: PlayerType;

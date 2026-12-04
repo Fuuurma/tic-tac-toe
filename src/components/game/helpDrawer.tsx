@@ -6,6 +6,7 @@ interface HelpDrawerProps {
   isOpen: boolean;
   onClose: () => void;
   inline?: boolean;
+  turnDurationMs?: number | null;
   /** Offered where leaving the screen costs nothing (the lobby), never mid-game. */
   onReplayTutorial?: () => void;
 }
@@ -19,7 +20,7 @@ const TIPS: { Icon: typeof Clock; titleKey: `help.tip${1 | 2 | 3 | 4 | 5 | 6}.ti
   { Icon: Move, titleKey: "help.tip6.title", bodyKey: "help.tip6.body" },
 ];
 
-export function HelpDrawer({ isOpen, onClose, inline = false, onReplayTutorial }: HelpDrawerProps) {
+export function HelpDrawer({ isOpen, onClose, inline = false, turnDurationMs, onReplayTutorial }: HelpDrawerProps) {
   const { t } = useStrings();
   return (
     <Sheet
@@ -59,7 +60,13 @@ export function HelpDrawer({ isOpen, onClose, inline = false, onReplayTutorial }
             </span>
             <div className="min-w-0 flex-1">
               <p className="text-base font-bold text-foreground">{t(titleKey)}</p>
-              <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{t(bodyKey)}</p>
+              <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
+                {bodyKey === "help.tip5.body"
+                  ? turnDurationMs === null
+                    ? t("help.tip5.body.off")
+                    : t("help.tip5.body", { seconds: (turnDurationMs ?? 10_000) / 1000 })
+                  : t(bodyKey)}
+              </p>
             </div>
           </li>
         ))}

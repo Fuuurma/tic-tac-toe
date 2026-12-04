@@ -237,3 +237,23 @@ describe("peer-room turnTimer — forced-move legality", () => {
     expect(after!.currentPlayer).not.toBe(game.currentPlayer);
   });
 });
+
+describe("clockless games (turnDurationMs null)", () => {
+  it("never forces a move and never mints a deadline", () => {
+    const game = activeGame({
+      turnDurationMs: null,
+      turnTimeRemaining: undefined,
+      turnDeadlineAt: undefined,
+    });
+    const broadcasts: GameState[] = [];
+    const deps = makeDeps(game, "host", (g) => broadcasts.push(g));
+    startTurnTimer(deps);
+
+    vi.advanceTimersByTime(5_000);
+
+    expect(deps.stateRef.current.board.every((cell) => cell === null)).toBe(true);
+    expect(deps.stateRef.current.turnDeadlineAt).toBeUndefined();
+    expect(deps.stateRef.current.turnTimeRemaining).toBeUndefined();
+    expect(broadcasts).toHaveLength(0);
+  });
+});

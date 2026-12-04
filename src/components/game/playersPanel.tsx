@@ -15,7 +15,7 @@ import {
   GameVariants,
   oppositeSymbol,
 } from "@/game/constants";
-import { mustRelocate, variantOf, type GameState } from "@/game/logic";
+import { mustRelocate, turnDurationOf, variantOf, type GameState } from "@/game/logic";
 import type { GameStats } from "@/hooks/useGameStats";
 import { Button } from "@/components/ui/button";
 import { GameMark } from "@/components/lobby/gameMark";
@@ -277,11 +277,12 @@ export function PlayersPanel({
         !isActive && "glass",
       )}
     >
-      {isActive && (
+      {isActive && turnDurationOf(gameState) !== null && (
         <TurnTimerOverlay
           panelSize={panelSize}
           seconds={seconds}
           paused={paused}
+          duration={turnDurationOf(gameState) ?? TURN_DURATION_MS}
           turnKey={`${gameState.moveCount}-${gameState.currentPlayer}`}
         />
       )}
@@ -472,11 +473,13 @@ function TurnTimerOverlay({
   panelSize,
   seconds,
   paused,
+  duration,
   turnKey,
 }: {
   panelSize: { width: number; height: number };
   seconds: number;
   paused?: boolean;
+  duration: number;
   turnKey: string;
 }) {
   return (
@@ -530,7 +533,7 @@ function TurnTimerOverlay({
             className="animate-countdown-border"
             style={
               {
-                "--timer-duration": `${TURN_DURATION_MS}ms`,
+                "--timer-duration": `${duration}ms`,
                 // Freeze the ring with the clock. `animation-play-state`
                 // holds the current offset instead of restarting the
                 // animation, so the ring resumes exactly where the

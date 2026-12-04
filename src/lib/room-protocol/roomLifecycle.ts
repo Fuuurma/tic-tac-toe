@@ -1,4 +1,4 @@
-import {
+import { TURN_DURATION_MS,
   Color,
   GAME_ID,
   GameModes,
@@ -12,7 +12,7 @@ import {
   oppositeSymbol,
   randomPlayerSymbol,
 } from "@/game/constants";
-import { createInitialGameState, freshGameState } from "@/game/logic";
+import { turnDurationOf, createInitialGameState, freshGameState } from "@/game/logic";
 import type { GameState } from "@/game/logic";
 import { rebuildDeadline } from "@/game/turnClock";
 import { isPeerMessage, migrateLegacyShapes } from "@/lib/peer.wire";
@@ -49,6 +49,7 @@ export interface RoomLifecycleDeps {
   hostColor: Color;
   hostShape?: SymbolShape;
   hostVariant?: GameVariant;
+  hostTurnDurationMs?: number | null;
   setState: React.Dispatch<React.SetStateAction<PeerRoomState>>;
   update: (patch: Partial<PeerRoomState>) => void;
   handleWsEvent: (event: { type: string; [k: string]: unknown }) => void;
@@ -309,6 +310,7 @@ export function startAsHost(
             turnDeadlineAt: rebuildDeadline(
               snapshot.gameState.turnTimeRemaining,
               now,
+              turnDurationOf(snapshot.gameState) ?? undefined,
             ),
           }
         : snapshot.gameState;
@@ -320,6 +322,9 @@ export function startAsHost(
       variant: deps.quickMatchHostRef.current
         ? GameVariants.VANISH
         : (deps.hostVariant ?? GameVariants.VANISH),
+      turnDurationMs: deps.quickMatchHostRef.current
+        ? TURN_DURATION_MS
+        : (deps.hostTurnDurationMs ?? TURN_DURATION_MS),
       playerXName:
         hostSymbol === PlayerSymbol.X
           ? sanitizeDisplayName(hostDisplayName, generateGuestDisplayName())

@@ -69,10 +69,13 @@ Worker at `~/Projects/fuurma-matchmaking` on `127.0.0.1:8787`.
 
 ## Game rules and controls
 
-- Two rule sets, picked in the lobby for local games. **Vanish**: each player
+- Two rule sets, picked in the lobby (the room creator picks for online
+  create/join games; quick match is always Vanish). **Vanish**: each player
   can place three marks; on a fourth move, that player's oldest mark is
   removed automatically. **Move**: each player places three marks, then every
   turn picks up one of their own marks and moves it to any empty cell.
+- The turn timer is configurable: 5, 10 (default) or 20 seconds, or Off for
+  local games. Run out of time and a random legal move is played for you.
 - Use number keys `1`–`9` to play the matching board cell (1 = top-left,
   9 = bottom-right). In Move rules the keys also pick up one of your own
   marks when you must relocate; `Escape` drops a picked-up mark. Shortcuts

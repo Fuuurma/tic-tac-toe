@@ -1,5 +1,5 @@
 import { useCallback, useId, useMemo, useState } from "react";
-import {
+import { TURN_DURATION_MS,
   AI_Difficulty,
   AVAILABLE_COLORS,
   COLOR_RGB,
@@ -33,6 +33,7 @@ import {
 import { ctaStyle } from "@/lib/ctaStyle";
 import { GameModeSelector } from "./gameModeSelector";
 import { RulesPicker } from "./rulesPicker";
+import { TimerPicker } from "./timerPicker";
 import { GameMark } from "./gameMark";
 import {
   SettingsSheet,
@@ -242,6 +243,8 @@ export function LobbyForm({ roomInvite, initialOnlineSetup, onStart, onReplayTut
     gameMode,
     variant,
     setVariant,
+    turnDurationMs,
+    setTurnDurationMs,
     aiDifficulty,
     opponentName,
     opponentType,
@@ -289,6 +292,12 @@ export function LobbyForm({ roomInvite, initialOnlineSetup, onStart, onReplayTut
         gameMode === GameModes.ONLINE && onlineAction !== "create"
           ? GameVariants.VANISH
           : variant,
+      turnDurationMs:
+        gameMode === GameModes.ONLINE
+          ? onlineAction !== "create"
+            ? TURN_DURATION_MS
+            : (turnDurationMs ?? TURN_DURATION_MS)
+          : turnDurationMs,
       onlineRoomId: onlineRoomId.trim(),
       onlineAction,
     }),
@@ -303,6 +312,7 @@ export function LobbyForm({ roomInvite, initialOnlineSetup, onStart, onReplayTut
       opponentName,
       opponentType,
       variant,
+      turnDurationMs,
       onlineRoomId,
       onlineAction,
     ],
@@ -419,6 +429,17 @@ export function LobbyForm({ roomInvite, initialOnlineSetup, onStart, onReplayTut
             />
           )}
 
+          {(gameMode !== GameModes.ONLINE || onlineAction === "create") && (
+            <TimerPicker
+              selectedDuration={turnDurationMs}
+              allowOff={gameMode !== GameModes.ONLINE}
+              onDurationChange={(next) => {
+                setTurnDurationMs(next);
+                savePreferences({ turnDurationMs: next });
+              }}
+            />
+          )}
+
           {gameMode === GameModes.ONLINE && (
             <OnlineMatchSection
               playerCount={online ? playerCount : null}
@@ -481,6 +502,7 @@ export function LobbyForm({ roomInvite, initialOnlineSetup, onStart, onReplayTut
         isOpen={howToPlayOpen}
         onClose={() => setHowToPlayOpen(false)}
         onReplayTutorial={onReplayTutorial}
+        turnDurationMs={turnDurationMs}
       />
     </form>
   );
@@ -498,6 +520,9 @@ function useLobbyPlayers(invite: RoomInvite, onlineDraft: OnlineSetupDraft | nul
   const [opponentShape, setOpponentShape] = useState<SymbolShape>(() => initialOpponentShape(initialPrefs));
   const [gameMode, setGameMode] = useState<GameMode>(() => onlineDraft?.gameMode ?? initialGameMode(invite));
   const [variant, setVariant] = useState<GameVariant>(() => initialPrefs.variant ?? GameVariants.VANISH);
+  const [turnDurationMs, setTurnDurationMs] = useState<number | null>(
+    () => initialPrefs.turnDurationMs === undefined ? TURN_DURATION_MS : initialPrefs.turnDurationMs,
+  );
   const [aiDifficulty, setAI_Difficulty] = useState<AI_DifficultyType>(() => initialAI_Difficulty(initialPrefs));
   const [opponentName, setOpponentName] = useState<string>(() => initialOpponentName(initialPrefs));
 
@@ -601,6 +626,8 @@ function useLobbyPlayers(invite: RoomInvite, onlineDraft: OnlineSetupDraft | nul
     gameMode,
     variant,
     setVariant,
+    turnDurationMs,
+    setTurnDurationMs,
     aiDifficulty,
     opponentName,
     opponentType,

@@ -1,5 +1,5 @@
 import { freezeRemaining, rebuildDeadline } from "@/game/turnClock";
-import { applyMove, isGameActive, randomLegalMove } from "@/game/logic";
+import { applyMove, isGameActive, randomLegalMove, turnDurationOf } from "@/game/logic";
 import type { GameState } from "@/game/logic";
 import { t } from "@/i18n/language";
 import { keyedMessage } from "./messageI18n";
@@ -41,12 +41,12 @@ export function startTurnTimer(deps: TurnTimerDeps) {
   stopTurnTimer(deps);
   tickRef.current = window.setInterval(() => {
     let current = stateRef.current;
-    if (!isGameActive(current)) {
+    if (!isGameActive(current) || turnDurationOf(current) === null) {
       stopTurnTimer(deps);
       return;
     }
 
-    const deadline = current.turnDeadlineAt ?? rebuildDeadline(current.turnTimeRemaining, Date.now());
+    const deadline = current.turnDeadlineAt ?? rebuildDeadline(current.turnTimeRemaining, Date.now(), turnDurationOf(current) ?? undefined);
     if (current.turnDeadlineAt === undefined) {
       current = { ...current, turnDeadlineAt: deadline };
       stateRef.current = current;

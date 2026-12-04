@@ -13,7 +13,7 @@ import {
   type GameSetup,
 } from "@/game/constants";
 
-import { variantOf } from "@/game/logic";
+import { turnDurationOf, variantOf } from "@/game/logic";
 import { LobbyForm, type LobbyFormPayload } from "@/components/lobby/lobbyForm";
 import { OnboardingFlow } from "@/components/onboarding/onboardingFlow";
 import { BackgroundPattern } from "@/components/backgroundPattern";
@@ -89,6 +89,7 @@ function resumedHostGameSetup(snapshot: HostSnapshot): GameSetup {
       prefs.opponentShape ?? PLAYER_CONFIG[PlayerSymbol.O].defaultShape,
     gameMode: GameModes.ONLINE,
     variant: variantOf(snapshot.gameState),
+    turnDurationMs: turnDurationOf(snapshot.gameState),
     aiDifficulty: prefs.aiDifficulty ?? AI_Difficulty.NORMAL,
     opponentName: prefs.opponentName ?? t("lobby.defaultAI"),
     opponentType: PlayerTypes.HUMAN,
@@ -238,6 +239,7 @@ function GameView({ config, onExit }: { config: GameSetup; onExit: () => void })
         playerShape: config.playerShape,
         gameMode: GameModes.ONLINE,
         variant: config.variant,
+        turnDurationMs: config.turnDurationMs,
         onlineRoomId: config.onlineRoomId,
         onlineAction: config.onlineAction,
         resumeRole: config.resumeRole,
@@ -324,6 +326,7 @@ function LocalGameSurface({
       aiDifficulty: opponentSettings.aiDifficulty,
       opponentType: opponentSettings.opponentType,
       variant: config.variant,
+      turnDurationMs: config.turnDurationMs,
     }),
     [
       config.gameMode,
@@ -336,6 +339,7 @@ function LocalGameSurface({
       opponentSettings.aiDifficulty,
       opponentSettings.opponentType,
       config.variant,
+      config.turnDurationMs,
     ],
   );
   // The local game's status line renders from `gameState.turnNotice` (see
@@ -403,6 +407,7 @@ function LocalGameSurface({
         inline
         isOpen={howToPlayOpen}
         onClose={() => setHowToPlayOpen(false)}
+        turnDurationMs={turnDurationOf(gameState)}
       />
       <SettingsSheet
         isOpen={settingsOpen}

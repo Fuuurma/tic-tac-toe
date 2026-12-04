@@ -1,7 +1,7 @@
 import { freezeRemaining, rebuildDeadline } from "@/game/turnClock";
-import { applyMove, randomLegalMove } from "@/game/logic";
+import { applyMove, randomLegalMove, turnDurationOf } from "@/game/logic";
 import type { GameState } from "@/game/logic";
-import { GameStatus } from "@/game/constants";
+import { GameStatus, TURN_DURATION_MS } from "@/game/constants";
 import { t } from "@/i18n/language";
 
 /**
@@ -78,10 +78,12 @@ export function startLocalTurnTimer(deps: LocalTurnTimerDeps) {
     if (pausedRef.current) return;
     const prev = stateRef.current;
     if (prev.winner !== null || prev.gameStatus !== GameStatus.ACTIVE) return;
+    if (turnDurationOf(prev) === null) return;
     // Use the absolute deadline so the timer stays correct even when
     // the browser throttles setInterval in background tabs. Falls back
     // to decrementing turnTimeRemaining when no deadline is set.
-    const deadline = prev.turnDeadlineAt ?? rebuildDeadline(prev.turnTimeRemaining, Date.now());
+    const budget = turnDurationOf(prev) ?? TURN_DURATION_MS;
+    const deadline = prev.turnDeadlineAt ?? rebuildDeadline(prev.turnTimeRemaining, Date.now(), budget);
     const remaining = freezeRemaining(deadline, Date.now());
     if (remaining <= 0) {
       const random = randomLegalMove(prev);

@@ -36,8 +36,9 @@ import { TURN_DURATION_MS } from "./constants";
 export function freezeRemaining(
   deadlineAt: number | undefined,
   now: number,
+  budget: number = TURN_DURATION_MS,
 ): number {
-  const deadline = deadlineAt ?? now + TURN_DURATION_MS;
+  const deadline = deadlineAt ?? now + budget;
   return Math.max(0, deadline - now);
 }
 
@@ -51,6 +52,7 @@ export function freezeRemaining(
 export function rebuildDeadline(
   remaining: number | undefined,
   now: number,
+  budget: number = TURN_DURATION_MS,
 ): number {
-  return now + (remaining ?? TURN_DURATION_MS);
+  return now + (remaining ?? budget);
 }
