@@ -19,6 +19,16 @@ const moveRelocateState = () => {
   return s;
 };
 
+const slideVariantState = () =>
+  createInitialGameState({
+    gameMode: GameModes.ONLINE,
+    playerXName: "X",
+    playerOName: "O",
+    playerColor: Color.BLUE,
+    opponentColor: Color.RED,
+    variant: GameVariants.SLIDE,
+  });
+
 const onlineState = () =>
   createInitialGameState({
     gameMode: GameModes.ONLINE,
@@ -121,6 +131,51 @@ describe("AI behavior regressions", () => {
     "%s never returns an illegal move across a MOVE self-play game",
     (difficulty) => {
       let s = moveVariantState();
+      for (let ply = 0; ply < 40 && s.winner === null; ply += 1) {
+        const move = getAIMove(s, difficulty, s.currentPlayer);
+        if (move === null) break;
+        const legal = legalMoves(s);
+        expect(
+          legal.some((m) => m.from === move.from && m.to === move.to),
+          `ply ${ply}: ${JSON.stringify(move)}`,
+        ).toBe(true);
+        const next = applyMove(s, move);
+        expect(next).not.toBeNull();
+        s = next!;
+      }
+    },
+  );
+
+  it.each([AI_Difficulty.NORMAL, AI_Difficulty.HARD, AI_Difficulty.MASTER])(
+    "%s takes an immediate winning slide in SLIDE",
+    (difficulty) => {
+      let s = slideVariantState();
+      for (const cell of [0, 3, 1, 6, 5, 8]) s = makeMove(s, cell)!;
+      expect(s.currentPlayer).toBe(PlayerSymbol.X);
+      expect(s.moves[PlayerSymbol.X]).toEqual([0, 1, 5]);
+      const move = getAIMove(s, difficulty, PlayerSymbol.X);
+      expect(move).not.toBeNull();
+      expect(applyMove(s, move!)?.winner).toBe(PlayerSymbol.X);
+    },
+  );
+
+  it.each([AI_Difficulty.NORMAL, AI_Difficulty.HARD])(
+    "%s blocks an immediate opponent winning slide in SLIDE",
+    (difficulty) => {
+      let m = slideVariantState();
+      for (const cell of [3, 0, 4, 1, 8, 5]) m = makeMove(m, cell)!;
+      expect(m.currentPlayer).toBe(PlayerSymbol.X);
+      expect(m.moves[PlayerSymbol.O]).toEqual([0, 1, 5]);
+      const move = getAIMove(m, difficulty, PlayerSymbol.X);
+      expect(move).not.toBeNull();
+      expect(move!.to).toBe(2);
+    },
+  );
+
+  it.each(Object.values(AI_Difficulty))(
+    "%s never returns an illegal move across a SLIDE self-play game",
+    (difficulty) => {
+      let s = slideVariantState();
       for (let ply = 0; ply < 40 && s.winner === null; ply += 1) {
         const move = getAIMove(s, difficulty, s.currentPlayer);
         if (move === null) break;

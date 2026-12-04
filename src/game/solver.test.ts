@@ -46,6 +46,19 @@ describe("solver", () => {
     expect(solve(GameVariants.MOVE).stateCount).toBe(5_390);
   });
 
+  it("solves SLIDE: start is undecided and no opening wins", () => {
+    const start = startState(GameVariants.SLIDE);
+    expect(lookup(start)?.outcome).toBe("undecided");
+    for (let cell = 0; cell < 9; cell += 1) {
+      const child = applyMove(start, { from: null, to: cell });
+      expect(lookup(child!)?.outcome, `opening ${cell}`).not.toBe("loss");
+    }
+  });
+
+  it("reaches 128,170 states in SLIDE", () => {
+    expect(solve(GameVariants.SLIDE).stateCount).toBe(128_170);
+  });
+
   it("returns null for unsupported states", () => {
     const start = startState(GameVariants.VANISH);
     expect(lookup({ ...start, maxMoves: 4 })).toBeNull();

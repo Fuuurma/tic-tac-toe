@@ -46,6 +46,7 @@ export function AI_DifficultySelector({
     const warm = () => {
       warmUpSolver(GameVariants.VANISH);
       warmUpSolver(GameVariants.MOVE);
+      warmUpSolver(GameVariants.SLIDE);
     };
     if (typeof requestIdleCallback === "function") {
       const id = requestIdleCallback(warm);

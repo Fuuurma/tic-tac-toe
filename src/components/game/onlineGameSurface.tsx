@@ -21,6 +21,7 @@ import {
   type PeerSide,
   type TurnAction,
   type GameVariant,
+  GameVariants,
 } from "@/game/constants";
 import { COPY_FLASH_MS, GameStatus } from "@/game/constants";
 import { Board } from "./board";
@@ -56,8 +57,8 @@ import {
   saveHostSnapshot,
 } from "@/lib/hostSnapshot";
 import { statusMessageText } from "@/lib/room-protocol/messageI18n";
-import { relocateClick, relocateRequired, selectionKey as selectionKeyFor } from "@/lib/moveSelection";
-import { turnDurationOf } from "@/game/logic";
+import { selectionClick, selectionInteraction, selectionKey as selectionKeyFor, shiftTargets } from "@/lib/moveSelection";
+import {turnDurationOf , variantOf } from "@/game/logic";
 import { Check as CheckIcon, Copy as CopyIcon, Link2 as LinkIcon } from "lucide";
 import { Loader2, Share2, Wifi } from "lucide-react";
 import { MorphIcon } from "morphicons/react";
@@ -661,13 +662,15 @@ function OnlineGameArea({
     setSelection({ key, from: null });
   }
   const relocatePhase =
-    relocateRequired(peer.state.gameState) &&
+    selectionInteraction(peer.state.gameState) &&
     localSymbol !== null &&
     peer.state.gameState.currentPlayer === localSymbol;
   const selectedFrom = relocatePhase && selection.key === key ? selection.from : null;
   const selectableIndices: readonly number[] = relocatePhase
     ? peer.state.gameState.moves[peer.state.gameState.currentPlayer]
     : [];
+  const targetIndices: readonly number[] | undefined =
+    selectedFrom !== null ? shiftTargets(peer.state.gameState, selectedFrom) : undefined;
   const cancelSelection = useCallback(() => {
     setSelection((cur) => (cur.from === null ? cur : { ...cur, from: null }));
   }, [setSelection]);
@@ -676,13 +679,17 @@ function OnlineGameArea({
       peer.sendMove(index);
       return;
     }
-    const click = relocateClick(peer.state.gameState, index, selectedFrom);
+    const click = selectionClick(peer.state.gameState, index, selectedFrom);
     if (click.kind === "pick") {
       setSelection((cur) => ({ ...cur, from: click.from }));
       return;
     }
     if (click.kind === "commit") {
       peer.sendMove(click.to, click.from);
+      return;
+    }
+    if (click.kind === "place") {
+      peer.sendMove(click.to);
     }
   };
   const message = onlineMessage(peer.state.status, statusMessageText(peer.state));
@@ -743,6 +750,8 @@ function OnlineGameArea({
           disabledReason={boardDisabledReason(peer, localSymbol)}
           selectableIndices={selectableIndices}
           selectedIndex={selectedFrom}
+          targetIndices={targetIndices}
+          targetsAreSlides={variantOf(peer.state.gameState) === GameVariants.SLIDE}
           onCancelSelection={cancelSelection}
           showVanish
           onCellClick={handleCellClick}

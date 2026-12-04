@@ -22,6 +22,8 @@ interface BoardProps {
   hintIndex?: number | null;
   selectableIndices?: readonly number[];
   selectedIndex?: number | null;
+  targetIndices?: readonly number[];
+  targetsAreSlides?: boolean;
   onCancelSelection?: () => void;
   /** Fade retired marks out instead of removing them in a single frame. */
   showVanish?: boolean;
@@ -54,6 +56,8 @@ export const Board = memo(function Board({
   hintIndex,
   selectableIndices,
   selectedIndex,
+  targetIndices,
+  targetsAreSlides,
   onCancelSelection,
   showVanish,
   onCellClick,
@@ -218,7 +222,8 @@ export const Board = memo(function Board({
                     isHint={hintIndex === index}
                     isSelectable={!disabled && !isMoveLocked && (selectableIndices?.includes(index) ?? false)}
                     isSelected={selectedIndex === index}
-                    moveTarget={value === null && selectedIndex !== null && selectedIndex !== undefined}
+                    moveTarget={value === null && selectedIndex !== null && selectedIndex !== undefined && (targetIndices === undefined || targetIndices.includes(index))}
+                    slideTarget={targetsAreSlides === true}
                     showVanish={showVanish}
                     tabIndex={index === rovingIndex ? 0 : -1}
                     ref={cellRefCallbacks[index]}

@@ -941,6 +941,46 @@ describe("MOVE-variant wire contract", () => {
     expect(next?.board[8]).toBeNull();
     expect(next?.board[2]).toBe(PlayerSymbol.X);
   });
+
+  const slideRelocateState = () => {
+    let state = baselineState();
+    state.variant = "SLIDE" as never;
+    for (const index of [0, 3, 1, 4, 8, 7]) {
+      const next = makeMove(state, index);
+      if (!next) throw new Error("seed placements must be legal");
+      state = next;
+    }
+    return state;
+  };
+
+  it("accepts a SLIDE-variant state whose nextToRemove follows the ledger", () => {
+    const state = slideRelocateState();
+    expect(state.nextToRemove[PlayerSymbol.X]).toBe(0);
+    expect(isPeerMessage({ type: "gameUpdate", gameState: state })).toBe(true);
+  });
+
+  it("host accepts an adjacent slide in SLIDE", () => {
+    const state = slideRelocateState();
+    const next = applyAuthorizedMove(state, 2, PlayerSymbol.X, 1);
+    expect(next).not.toBeNull();
+    expect(next?.board[1]).toBeNull();
+    expect(next?.board[2]).toBe(PlayerSymbol.X);
+    expect(next?.moves[PlayerSymbol.X]).toEqual([0, 8, 2]);
+  });
+
+  it("host rejects a non-adjacent slide in SLIDE", () => {
+    const state = slideRelocateState();
+    expect(applyAuthorizedMove(state, 2, PlayerSymbol.X, 8)).toBeNull();
+    expect(applyAuthorizedMove(state, 6, PlayerSymbol.X, 1)).toBeNull();
+  });
+
+  it("host still accepts a placement at three marks in SLIDE", () => {
+    const state = slideRelocateState();
+    const next = applyAuthorizedMove(state, 2, PlayerSymbol.X);
+    expect(next).not.toBeNull();
+    expect(next?.board[0]).toBeNull();
+    expect(next?.board[2]).toBe(PlayerSymbol.X);
+  });
 });
 
 describe("turnDurationMs on the wire", () => {

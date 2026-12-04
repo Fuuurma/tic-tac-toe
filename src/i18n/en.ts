@@ -28,6 +28,7 @@ export const en = {
   "board.occupiedCellSelectable": "Row {row} column {col}, occupied by {mark}, pick up",
   "board.occupiedCellSelected": "Row {row} column {col}, occupied by {mark}, picked up",
   "board.emptyCellMoveHere": "Row {row} column {col}, empty, move here",
+  "board.emptyCellSlideHere": "Row {row} column {col}, empty, slide here",
 
   "shape.x": "X",
   "shape.o": "O",
@@ -64,8 +65,10 @@ export const en = {
   "variant.group": "Rules",
   "variant.vanish": "Vanish",
   "variant.move": "Move",
+  "variant.slide": "Slide",
   "variant.vanish.desc": "Your oldest mark disappears on your 4th move",
   "variant.move.desc": "After 3 marks, move one of yours to any empty cell",
+  "variant.slide.desc": "Place (oldest vanishes) or slide a mark one step",
   "timer.group": "Turn timer",
   "timer.5": "5 seconds",
   "timer.10": "10 seconds",
@@ -202,6 +205,8 @@ export const en = {
   "game.turn": "{name}'s turn",
   "game.movePick": "Pick one of your marks to move",
   "game.movePlace": "Now choose an empty cell",
+  "game.slidePick": "Place a mark or pick one to slide",
+  "game.slidePlace": "Slide to a highlighted cell",
   "game.rulesLabel": "Rules: {variant}",
   "game.aiThinking": "AI is thinking",
   "game.waitingMove": "Waiting for your move",
@@ -245,6 +250,9 @@ export const en = {
   "help.tip6.title": "Move rules",
   "help.tip6.body":
     "In the Move variant nothing disappears. Once you have 3 marks on the board, each turn you pick up one of your marks and move it to any empty cell. Three in a row still wins.",
+  "help.tip7.title": "Slide rules",
+  "help.tip7.body":
+    "In the Slide variant you choose each turn: place a new mark (your oldest vanishes) or slide one of your marks a single step in any direction, diagonals included. Three in a row still wins.",
 
   "ob.shell.skip": "Skip",
   "ob.shell.step": "Step {current} of {total}",

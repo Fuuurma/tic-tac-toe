@@ -32,7 +32,7 @@ const reconstruct = (
 };
 
 describe("solver equivalence with the engine", () => {
-  for (const variant of [GameVariants.VANISH, GameVariants.MOVE]) {
+  for (const variant of [GameVariants.VANISH, GameVariants.MOVE, GameVariants.SLIDE]) {
     it(
       `matches applyMove on every reachable ${variant} state`,
       { timeout: 120_000 },

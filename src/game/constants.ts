@@ -39,6 +39,7 @@ export type GameMode = (typeof GameModes)[keyof typeof GameModes];
 export const GameVariants = {
   VANISH: "VANISH",
   MOVE: "MOVE",
+  SLIDE: "SLIDE",
 } as const;
 export type GameVariant = (typeof GameVariants)[keyof typeof GameVariants];
 

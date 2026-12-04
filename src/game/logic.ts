@@ -96,6 +96,31 @@ export const freshGameState = (): GameState => ({
 export const variantOf = (state: GameState): GameVariant =>
   state.variant ?? GameVariants.VANISH;
 
+export interface VariantRules {
+  evictsOldest: boolean;
+  placementAtMax: boolean;
+  shiftScope: "none" | "anywhere" | "adjacent";
+}
+
+export const variantRules = (variant: GameVariant): VariantRules => {
+  if (variant === GameVariants.MOVE) {
+    return { evictsOldest: false, placementAtMax: false, shiftScope: "anywhere" };
+  }
+  if (variant === GameVariants.SLIDE) {
+    return { evictsOldest: true, placementAtMax: true, shiftScope: "adjacent" };
+  }
+  return { evictsOldest: true, placementAtMax: true, shiftScope: "none" };
+};
+
+export const isAdjacent = (a: number, b: number): boolean => {
+  if (a === b) return false;
+  const rowA = Math.floor(a / 3);
+  const colA = a % 3;
+  const rowB = Math.floor(b / 3);
+  const colB = b % 3;
+  return Math.abs(rowA - rowB) <= 1 && Math.abs(colA - colB) <= 1;
+};
+
 export const turnDurationOf = (state: GameState): number | null =>
   state.turnDurationMs === undefined ? TURN_DURATION_MS : state.turnDurationMs;
 
@@ -180,7 +205,7 @@ export const isValidMove = (state: GameState, index: number, symbol: PlayerSymbo
   if (index < 0 || index >= GAME_RULES.BOARD_SIZE) return false;
   if (state.board[index] !== null) return false;
   if (
-    variantOf(state) === GameVariants.MOVE &&
+    !variantRules(variantOf(state)).placementAtMax &&
     state.moves[symbol].length >= state.maxMoves
   ) {
     return false;
@@ -194,7 +219,8 @@ export const isValidShift = (
   to: number,
   symbol: PlayerSymbol,
 ): boolean => {
-  if (variantOf(state) !== GameVariants.MOVE) return false;
+  const rules = variantRules(variantOf(state));
+  if (rules.shiftScope === "none") return false;
   if (state.gameStatus !== GameStatus.ACTIVE || state.winner !== null) return false;
   if (state.currentPlayer !== symbol) return false;
   if (!Number.isInteger(from) || !Number.isInteger(to)) return false;
@@ -203,6 +229,7 @@ export const isValidShift = (
   if (state.moves[symbol].length !== state.maxMoves) return false;
   if (state.board[from] !== symbol) return false;
   if (state.board[to] !== null) return false;
+  if (rules.shiftScope === "adjacent" && !isAdjacent(from, to)) return false;
   return true;
 };
 
@@ -298,14 +325,14 @@ const finishTurn = (
     board,
     moves,
     nextToRemove:
-      variantOf(state) === GameVariants.MOVE
-        ? { [PlayerSymbol.X]: null, [PlayerSymbol.O]: null }
-        : {
+      variantRules(variantOf(state)).evictsOldest
+        ? {
             ...state.nextToRemove,
             [symbol]: winner === null && playerMoves.length === state.maxMoves
               ? playerMoves[0]
               : null,
-          },
+          }
+        : { [PlayerSymbol.X]: null, [PlayerSymbol.O]: null },
     players: updatedPlayers,
     winner,
     winningCombination: combination,
@@ -324,17 +351,21 @@ const finishTurn = (
 
 export const legalMovesFor = (state: GameState, symbol: PlayerSymbol): Move[] => {
   const empty = getValidMoves(state.board);
-  if (
-    variantOf(state) === GameVariants.MOVE &&
-    state.moves[symbol].length >= state.maxMoves
-  ) {
-    const shifts: Move[] = [];
-    for (const from of state.moves[symbol]) {
-      for (const to of empty) shifts.push({ from, to });
-    }
-    return shifts;
+  const rules = variantRules(variantOf(state));
+  const ledger = state.moves[symbol];
+  const moves: Move[] = [];
+  if (rules.placementAtMax || ledger.length < state.maxMoves) {
+    for (const to of empty) moves.push({ from: null, to });
   }
-  return empty.map((to) => ({ from: null, to }));
+  if (rules.shiftScope !== "none" && ledger.length >= state.maxMoves) {
+    for (const from of ledger) {
+      for (const to of empty) {
+        if (rules.shiftScope === "adjacent" && !isAdjacent(from, to)) continue;
+        moves.push({ from, to });
+      }
+    }
+  }
+  return moves;
 };
 
 export const mustRelocate = (state: GameState): boolean =>

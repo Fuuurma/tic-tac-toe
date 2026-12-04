@@ -11,6 +11,8 @@ interface LocalBoardProps {
   onCellClick: (index: number) => void;
   selectableIndices?: readonly number[];
   selectedIndex?: number | null;
+  targetIndices?: readonly number[];
+  targetsAreSlides?: boolean;
   onCancelSelection?: () => void;
 }
 
@@ -20,7 +22,7 @@ interface LocalBoardProps {
  * Shared by the vs Computer / vs Friend surface and the play-while-you-wait
  * warm-up, so "when is a cell dead and what does it say" has one answer.
  */
-export function LocalBoard({ gameState, paused, onCellClick, selectableIndices, selectedIndex, onCancelSelection }: LocalBoardProps) {
+export function LocalBoard({ gameState, paused, onCellClick, selectableIndices, selectedIndex, targetIndices, targetsAreSlides, onCancelSelection }: LocalBoardProps) {
   useStrings();
   const previewPlayer =
     gameState.players[gameState.currentPlayer].type === PlayerTypes.HUMAN
@@ -80,6 +82,8 @@ export function LocalBoard({ gameState, paused, onCellClick, selectableIndices, 
       disabledReason={boardDisabledReason}
       selectableIndices={selectableIndices}
       selectedIndex={selectedIndex}
+      targetIndices={targetIndices}
+      targetsAreSlides={targetsAreSlides}
       onCancelSelection={onCancelSelection}
       showVanish
       onCellClick={onCellClick}

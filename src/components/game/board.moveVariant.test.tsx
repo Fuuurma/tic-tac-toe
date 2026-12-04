@@ -18,6 +18,8 @@ const renderBoard = (props: {
   selectedIndex?: number | null;
   onCancelSelection?: () => void;
   onCellClick?: (index: number) => void;
+  targetIndices?: readonly number[];
+  targetsAreSlides?: boolean;
 }) => (
   render(
     <Board
@@ -29,6 +31,8 @@ const renderBoard = (props: {
       disabled={false}
       selectableIndices={props.selectableIndices}
       selectedIndex={props.selectedIndex}
+      targetIndices={props.targetIndices}
+      targetsAreSlides={props.targetsAreSlides}
       onCancelSelection={props.onCancelSelection}
       onCellClick={props.onCellClick ?? vi.fn()}
     />,
@@ -143,5 +147,29 @@ describe("Board MOVE-variant selection", () => {
     fireEvent.keyDown(dialogButton, { key: "Escape" });
     expect(onCancelSelection).not.toHaveBeenCalled();
     dialog.remove();
+  });
+
+  it("labels only the listed target cells as slide destinations", () => {
+    renderBoard({
+      board: xBoard(0, 1, 5),
+      selectableIndices: [0, 1, 5],
+      selectedIndex: 1,
+      targetIndices: [2, 4],
+      targetsAreSlides: true,
+    });
+
+    for (const [row, col] of [[1, 3], [2, 2]] as const) {
+      expect(
+        screen.getByRole("button", {
+          name: new RegExp(`Row ${row} column ${col}, empty, slide here`),
+        }),
+      ).toBeDefined();
+    }
+    expect(
+      screen.queryByRole("button", { name: /Row 3 column 2, empty, slide here/ }),
+    ).toBeNull();
+    expect(
+      screen.getByRole("button", { name: /Row 3 column 2, empty/ }),
+    ).toBeDefined();
   });
 });

@@ -1750,6 +1750,9 @@
   "src/hooks/useLocalGame.moveVariant.test.tsx": {
     "15f6e8f490cf6db6": 1
   },
+  "src/hooks/useLocalGame.slideVariant.test.tsx": {
+    "15f6e8f490cf6db6": 1
+  },
   "src/hooks/useLocalGame.test.tsx": {
     "01e40aa3376c5a09": 1,
     "033e59d68ad59983": 1,

@@ -481,7 +481,8 @@ const isGameState = (value: unknown): value is GameState => {
   if (
     state.variant !== undefined &&
     state.variant !== GameVariants.VANISH &&
-    state.variant !== GameVariants.MOVE
+    state.variant !== GameVariants.MOVE &&
+    state.variant !== GameVariants.SLIDE
   ) {
     return false;
   }

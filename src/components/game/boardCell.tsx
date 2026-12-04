@@ -28,6 +28,7 @@ interface BoardCellProps {
   isSelectable?: boolean;
   isSelected?: boolean;
   moveTarget?: boolean;
+  slideTarget?: boolean;
   /** Let a retired mark fade out instead of vanishing in one frame. */
   showVanish?: boolean;
   tabIndex: number;
@@ -100,7 +101,7 @@ export const BoardCell = memo(
         type="button"
         ref={ref}
         tabIndex={props.tabIndex}
-        aria-label={buildAriaLabel(index, value, valueShape, isNextToRemove, disabledReason, isHint, props.isSelectable, props.isSelected, props.moveTarget)}
+        aria-label={buildAriaLabel(index, value, valueShape, isNextToRemove, disabledReason, isHint, props.isSelectable, props.isSelected, props.moveTarget, props.slideTarget)}
         aria-keyshortcuts={String(index + 1)}
         aria-disabled={isDisabled || (value !== null && !props.isSelectable)}
         aria-pressed={props.isSelectable ? props.isSelected === true : undefined}
@@ -274,6 +275,7 @@ const buildAriaLabel = (
   isSelectable?: boolean,
   isSelected?: boolean,
   moveTarget?: boolean,
+  slideTarget?: boolean,
 ): string => {
   const row = Math.floor(index / 3) + 1;
   const col = (index % 3) + 1;
@@ -285,7 +287,7 @@ const buildAriaLabel = (
       ? t("board.occupiedCellRemoving", { row, col, mark })
       : t("board.occupiedCell", { row, col, mark });
   }
-  if (moveTarget) return t("board.emptyCellMoveHere", { row, col });
+  if (moveTarget) return slideTarget ? t("board.emptyCellSlideHere", { row, col }) : t("board.emptyCellMoveHere", { row, col });
   // An unplayable cell used to announce as plain "empty", which tells a
   // screen-reader user nothing about why it cannot be played — the board
   // looked interactive and behaved like a dead end. Say it outright.

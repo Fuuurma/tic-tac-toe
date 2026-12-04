@@ -23,7 +23,7 @@ import {
   makeShift,
 } from "@/game/logic";
 import { getAIMove } from "@/game/ai";
-import { relocateClick, relocateRequired, selectionKey as selectionKeyFor } from "@/lib/moveSelection";
+import { selectionClick, selectionInteraction, selectionKey as selectionKeyFor, shiftTargets } from "@/lib/moveSelection";
 import {
   commitLocalMove,
   startLocalTurnTimer,
@@ -87,12 +87,14 @@ export function useLocalGame(input: LocalGameInput) {
     setSelection({ key, from: null });
   }
   const relocatePhase =
-    relocateRequired(gameState) &&
+    selectionInteraction(gameState) &&
     gameState.players[gameState.currentPlayer].type === PlayerTypes.HUMAN;
   const selectedFrom = relocatePhase && selection.key === key ? selection.from : null;
   const selectableIndices: readonly number[] = relocatePhase
     ? gameState.moves[gameState.currentPlayer]
     : [];
+  const targetIndices: readonly number[] | undefined =
+    selectedFrom !== null ? shiftTargets(gameState, selectedFrom) : undefined;
   const cancelSelection = useCallback(() => {
     setSelection((cur) => (cur.from === null ? cur : { ...cur, from: null }));
   }, []);
@@ -119,21 +121,23 @@ export function useLocalGame(input: LocalGameInput) {
       if (pausedRef.current) return;
       const snapshot = gameStateRef.current;
       if (
-        relocateRequired(snapshot) &&
+        selectionInteraction(snapshot) &&
         snapshot.players[snapshot.currentPlayer].type === PlayerTypes.HUMAN
       ) {
-        const click = relocateClick(snapshot, index, selection.from);
+        const click = selectionClick(snapshot, index, selection.from);
         if (click.kind === "pick") {
           setSelection((cur) => ({ ...cur, from: click.from }));
           return;
         }
-        if (click.kind !== "commit") return;
-        setGameState((cur) => {
-          if (cur.players[cur.currentPlayer].type === PlayerTypes.COMPUTER) return cur;
-          return makeShift(cur, click.from, click.to) ?? cur;
-        });
-        setSelection((cur) => ({ ...cur, from: null }));
-        return;
+        if (click.kind === "commit") {
+          setGameState((cur) => {
+            if (cur.players[cur.currentPlayer].type === PlayerTypes.COMPUTER) return cur;
+            return makeShift(cur, click.from, click.to) ?? cur;
+          });
+          setSelection((cur) => ({ ...cur, from: null }));
+          return;
+        }
+        if (click.kind === "ignore") return;
       }
       setGameState((prev) => {
         if (!isValidMove(prev, index, prev.currentPlayer)) return prev;
@@ -295,5 +299,5 @@ export function useLocalGame(input: LocalGameInput) {
     [stopTimer],
   );
 
-  return { gameState, humanSymbol, handleCellClick, handleReset, exit, setPaused, paused, selectableIndices, selectedIndex: selectedFrom, cancelSelection };
+  return { gameState, humanSymbol, handleCellClick, handleReset, exit, setPaused, paused, selectableIndices, selectedIndex: selectedFrom, cancelSelection, targetIndices };
 }

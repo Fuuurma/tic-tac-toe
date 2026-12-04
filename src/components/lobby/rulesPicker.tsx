@@ -9,13 +9,19 @@ interface RulesPickerProps {
   onVariantChange: (variant: GameVariant) => void;
 }
 
-const VARIANTS: GameVariant[] = [GameVariants.VANISH, GameVariants.MOVE];
+const VARIANTS: GameVariant[] = [GameVariants.VANISH, GameVariants.MOVE, GameVariants.SLIDE];
 
-const variantLabel = (variant: GameVariant): string =>
-  variant === GameVariants.MOVE ? t("variant.move") : t("variant.vanish");
+const variantLabel = (variant: GameVariant): string => {
+  if (variant === GameVariants.MOVE) return t("variant.move");
+  if (variant === GameVariants.SLIDE) return t("variant.slide");
+  return t("variant.vanish");
+};
 
-const variantDescription = (variant: GameVariant): string =>
-  variant === GameVariants.MOVE ? t("variant.move.desc") : t("variant.vanish.desc");
+const variantDescription = (variant: GameVariant): string => {
+  if (variant === GameVariants.MOVE) return t("variant.move.desc");
+  if (variant === GameVariants.SLIDE) return t("variant.slide.desc");
+  return t("variant.vanish.desc");
+};
 
 export function RulesPicker({ selectedVariant, onVariantChange }: RulesPickerProps) {
   useStrings();
@@ -23,7 +29,7 @@ export function RulesPicker({ selectedVariant, onVariantChange }: RulesPickerPro
     <div
       role="radiogroup"
       aria-label={t("variant.group")}
-      className="grid grid-cols-2 gap-2"
+      className="grid grid-cols-1 min-[400px]:grid-cols-3 gap-2"
       onKeyDown={handleRadioGroupKeyDown}
     >
       {VARIANTS.map((value) => {

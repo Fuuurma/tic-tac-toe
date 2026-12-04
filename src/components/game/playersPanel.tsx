@@ -298,7 +298,7 @@ export function PlayersPanel({
           message={message}
           activeLabel={activeLabel}
           relocating={relocating}
-          variantLabel={variantOf(gameState) === GameVariants.MOVE ? t("variant.move") : t("variant.vanish")}
+          variantLabel={variantOf(gameState) === GameVariants.MOVE ? t("variant.move") : variantOf(gameState) === GameVariants.SLIDE ? t("variant.slide") : t("variant.vanish")}
         />
         <HudToolbar
           onOpenSettings={onOpenSettings}
@@ -396,14 +396,23 @@ function useActivePlayer(gameState: GameState, moveSelection: "picking" | "place
   const activePlayer = gameState.players[gameState.currentPlayer];
   const isAITurn = activePlayer.type === PlayerTypes.COMPUTER;
   const relocating = !isAITurn && moveSelection !== null && mustRelocate(gameState);
+  const sliding =
+    !isAITurn &&
+    moveSelection !== null &&
+    variantOf(gameState) === GameVariants.SLIDE &&
+    gameState.moves[gameState.currentPlayer].length >= gameState.maxMoves;
   const activeLabel = isAITurn
     ? t("game.thinking", { name: activePlayer.username || t("settings.aiFallback") })
     : relocating
       ? moveSelection === "placed"
         ? t("game.movePlace")
         : t("game.movePick")
-      : t("game.turn", { name: activePlayer.username || t("game.playerFallback") });
-  return { isAITurn, activeLabel, relocating };
+      : sliding
+        ? moveSelection === "placed"
+          ? t("game.slidePlace")
+          : t("game.slidePick")
+        : t("game.turn", { name: activePlayer.username || t("game.playerFallback") });
+  return { isAITurn, activeLabel, relocating: relocating || sliding };
 }
 
 function usePanelSize(panelRef: RefObject<HTMLDivElement | null>) {

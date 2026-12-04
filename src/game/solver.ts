@@ -109,7 +109,11 @@ const buildSolution = (variant: GameVariant): Solution => {
     for (let cell = 0; cell < 9; cell += 1) {
       if ((occupied & (1 << cell)) === 0) empties.push(cell);
     }
-    const relocating = sort && ownL.length === 3;
+    const isMove = variant === GameVariants.MOVE;
+    const isSlide = variant === GameVariants.SLIDE;
+    const full = ownL.length === 3;
+    const shifting = full && (isMove || isSlide);
+    const placing = !isMove || !full;
     const succ = successors[i];
 
     const place = (to: number) => {
@@ -118,7 +122,7 @@ const buildSolution = (variant: GameVariant): Solution => {
       let xm = xMask[i];
       let om = oMask[i];
       const ledger = side === 0 ? xl : ol;
-      if (!sort && ledger.length === 3) {
+      if (!isMove && ledger.length === 3) {
         const oldest = ledger.shift()!;
         if (side === 0) xm &= ~(1 << oldest);
         else om &= ~(1 << oldest);
@@ -135,9 +139,19 @@ const buildSolution = (variant: GameVariant): Solution => {
       succ.push(register(1 - side, xl, ol, xm, om, maskHasLine(moverMask)));
     };
 
-    if (relocating) {
+    if (placing) {
+      for (const to of empties) place(to);
+    }
+    if (shifting) {
       for (const from of ownL) {
         for (const to of empties) {
+          if (isSlide) {
+            const rowF = Math.floor(from / 3);
+            const colF = from % 3;
+            const rowT = Math.floor(to / 3);
+            const colT = to % 3;
+            if (Math.abs(rowF - rowT) > 1 || Math.abs(colF - colT) > 1) continue;
+          }
           const xl = xLedger[i].slice();
           const ol = oLedger[i].slice();
           let xm = xMask[i];
@@ -157,8 +171,6 @@ const buildSolution = (variant: GameVariant): Solution => {
           succ.push(register(1 - side, xl, ol, xm, om, maskHasLine(moverMask)));
         }
       }
-    } else {
-      for (const to of empties) place(to);
     }
   }
 

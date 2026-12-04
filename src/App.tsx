@@ -344,7 +344,7 @@ function LocalGameSurface({
   );
   // The local game's status line renders from `gameState.turnNotice` (see
   // the StatusLine below), so the hook returns no message of its own.
-  const { gameState, humanSymbol, handleCellClick, handleReset, exit, setPaused, paused, selectableIndices, selectedIndex, cancelSelection } = useLocalGame(input);
+  const { gameState, humanSymbol, handleCellClick, handleReset, exit, setPaused, paused, selectableIndices, selectedIndex, cancelSelection, targetIndices } = useLocalGame(input);
   const gameStats = useGameStats();
   const { stats } = gameStats;
   useRecordLocalResult(gameState, humanSymbol, gameStats);
@@ -400,6 +400,8 @@ function LocalGameSurface({
           onCellClick={handleCellClick}
           selectableIndices={selectableIndices}
           selectedIndex={selectedIndex}
+          targetIndices={targetIndices}
+          targetsAreSlides={variantOf(gameState) === GameVariants.SLIDE}
           onCancelSelection={cancelSelection}
         />
       </div>

@@ -70,7 +70,7 @@ Everything from here down is how it works and why. The visual contract is
 
 ## Game rules
 
-- Two rule variants share one engine: **Vanish** — max 3 pieces per player, oldest auto-removed on the 4th; **Move** — 3 pieces placed, then each turn relocates one own piece to any empty cell, no auto-removal, no draw. The variant rides on `GameState.variant` (absent = Vanish, so older wire states still parse); `variantOf()` is the only reader. Both variants funnel through `legalMoves`/`applyMove`, which is what the AI, the random-timeout fallback and the local UI consume
+- Two rule variants share one engine: **Vanish** — max 3 pieces per player, oldest auto-removed on the 4th; **Move** — 3 pieces placed, then each turn relocates one own piece to any empty cell, no auto-removal, no draw; **Slide** — placements always allowed (oldest vanishes), plus an own mark may slide one step in any of 8 directions once 3 are on the board, the slid mark becoming the newest in the ledger. The variant rides on `GameState.variant` (absent = Vanish, so older wire states still parse); `variantOf()` is the only reader. Both variants funnel through `legalMoves`/`applyMove`, which is what the AI, the random-timeout fallback and the local UI consume
 - Turn timer configurable per game (`GameState.turnDurationMs`: absent = legacy 10s, null = no clock, local play only); options are 5/10/20s online, plus Off locally. On timeout, random legal move. `turnDurationOf()` is the only reader of the field
 - Win detection: 3 in a row/column/diagonal
 
@@ -79,7 +79,7 @@ Everything from here down is how it works and why. The visual contract is
 - `TURN_DURATION_MS = 10_000` (default turn budget; `TURN_DURATION_OPTIONS` = 5/10/20s)
 - `GAME_RULES.MAX_MOVES_PER_PLAYER = 3`
 - `BOARD_SIZE = 9`
-- AI difficulties: EASY (weighted random with center/corner preference), NORMAL (depth-4 eviction-aware alpha-beta Minimax with randomized equal-score choices), HARD (depth-8 cycle-safe alpha-beta Minimax with stable best play), MASTER (perfect play: a retrograde solver in `src/game/solver.ts` exhaustively solves both variants once per session — Vanish is a forced win in 13 plies for the opener on an edge, Move loops forever — and the policy plays fastest wins, slowest losses and maximum-trap undecided moves)
+- AI difficulties: EASY (weighted random with center/corner preference), NORMAL (depth-4 eviction-aware alpha-beta Minimax with randomized equal-score choices), HARD (depth-8 cycle-safe alpha-beta Minimax with stable best play), MASTER (perfect play: a retrograde solver in `src/game/solver.ts` exhaustively solves all three variants once per session — Vanish is a forced win in 13 plies for the opener on an edge, Move and Slide loop forever — and the policy plays fastest wins, slowest losses and maximum-trap undecided moves)
 - Helpers in `constants.ts`: `oppositeSymbol(symbol)`, `randomPlayerSymbol()`, `oppositeColor(color)` — use these instead of inline ternaries
 
 ## Online Match Modes

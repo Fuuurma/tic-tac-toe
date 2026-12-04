@@ -25,6 +25,7 @@ export const es: Record<StringKey, string> = {
   "board.occupiedCellSelectable": "Fila {row}, columna {col}, ocupada por {mark}, recoger",
   "board.occupiedCellSelected": "Fila {row}, columna {col}, ocupada por {mark}, recogida",
   "board.emptyCellMoveHere": "Fila {row}, columna {col}, vacía, mover aquí",
+  "board.emptyCellSlideHere": "Fila {row}, columna {col}, vacía, deslizar aquí",
   "board.occupiedCellRemoving":
     "Fila {row}, columna {col}, ocupada por {mark}, la próxima en desaparecer",
 
@@ -63,8 +64,10 @@ export const es: Record<StringKey, string> = {
   "variant.group": "Reglas",
   "variant.vanish": "Desaparecer",
   "variant.move": "Mover",
+  "variant.slide": "Deslizar",
   "variant.vanish.desc": "Tu marca más antigua desaparece en tu 4.ª jugada",
   "variant.move.desc": "Tras 3 marcas, mueve una de las tuyas a cualquier casilla vacía",
+  "variant.slide.desc": "Coloca (la más antigua desaparece) o desliza una marca un paso",
   "timer.group": "Tiempo por turno",
   "timer.5": "5 segundos",
   "timer.10": "10 segundos",
@@ -203,6 +206,8 @@ export const es: Record<StringKey, string> = {
   "game.turn": "Turno de {name}",
   "game.movePick": "Elige una de tus marcas para moverla",
   "game.movePlace": "Ahora elige una casilla vacía",
+  "game.slidePick": "Coloca una marca o elige una para deslizarla",
+  "game.slidePlace": "Desliza a una casilla resaltada",
   "game.rulesLabel": "Reglas: {variant}",
   "game.aiThinking": "La IA está pensando",
   "game.waitingMove": "Te toca mover",
@@ -246,6 +251,9 @@ export const es: Record<StringKey, string> = {
   "help.tip6.title": "Reglas de Mover",
   "help.tip6.body":
     "En la variante Mover nada desaparece. Cuando tengas 3 marcas en el tablero, en cada turno recoges una de tus marcas y la mueves a cualquier casilla vacía. Tres en racha sigue ganando.",
+  "help.tip7.title": "Reglas de Deslizar",
+  "help.tip7.body":
+    "En la variante Deslizar eliges en cada turno: colocar una marca nueva (la más antigua desaparece) o deslizar una de tus marcas un solo paso en cualquier dirección, incluidas las diagonales. Tres en raya sigue ganando.",
 
   "ob.shell.skip": "Omitir",
   "ob.shell.step": "Paso {current} de {total}",
