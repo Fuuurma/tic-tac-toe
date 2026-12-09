@@ -70,7 +70,7 @@ Worker at `~/Projects/fuurma-matchmaking` on `127.0.0.1:8787`.
 
 ## Game rules and controls
 
-- Two rule sets, picked in the lobby (the room creator picks for online
+- Three rule sets, picked in the lobby (the room creator picks for online
   create/join games; quick match is always Vanish). **Vanish**: each player
   can place three marks; on a fourth move, that player's oldest mark is
   removed automatically. **Slide** — place (oldest vanishes) or slide a mark one step in any direction; **Move**: each player places three marks, then every

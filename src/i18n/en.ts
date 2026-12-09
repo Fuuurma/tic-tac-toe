@@ -78,6 +78,19 @@ export const en = {
   "timer.20": "20 seconds",
   "timer.off": "No clock",
 
+  "practice.action": "Practice {rule}",
+  "practice.title": "Practice {rule}",
+  "practice.picked": "Mark picked up — choose a highlighted square.",
+  "practice.move.hint": "Pick one of your marks and move it to any empty square.",
+  "practice.slide.hint": "Pick one of your marks and slide it one step — diagonals count.",
+  "practice.slide.placeNote":
+    "In a real game you can also place a new mark instead of sliding.",
+  "practice.slide.placeTry":
+    "In a real game you could place a mark there — for practice, slide one of yours.",
+  "practice.done": "Done — that's a legal move.",
+  "practice.over": "the practice is done",
+  "practice.back": "Back to options",
+
   "lobby.start": "Start Game",
   "lobby.quickMatch": "Quick Match",
   "lobby.createRoom": "Create Room",
