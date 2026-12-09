@@ -77,6 +77,16 @@ export const es: Record<StringKey, string> = {
   "timer.20": "20 segundos",
   "timer.off": "Sin reloj",
 
+  "practice.group": "Práctica",
+  "practice.action": "Probar la regla {variant}",
+  "practice.move.prompt": "Recoge una de tus marcas y muévela a cualquier casilla vacía.",
+  "practice.slide.prompt": "Recoge una de tus marcas y deslízala un paso; las diagonales cuentan.",
+  "practice.slide.note": "En una partida real también puedes colocar una marca nueva en tu turno.",
+  "practice.done.move": "Esa es la regla Mover: reubica una marca en cualquier casilla vacía.",
+  "practice.done.slide": "Esa es la regla Deslizar: un paso en cualquier dirección, diagonales incluidas.",
+  "practice.back": "Volver a opciones",
+  "practice.over": "el ejercicio ha terminado",
+
   "lobby.start": "Empezar",
   "lobby.quickMatch": "Partida rápida",
   "lobby.createRoom": "Crear sala",

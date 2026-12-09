@@ -78,6 +78,16 @@ export const en = {
   "timer.20": "20 seconds",
   "timer.off": "No clock",
 
+  "practice.group": "Practice",
+  "practice.action": "Try the {variant} rule",
+  "practice.move.prompt": "Pick up one of your marks, then move it to any empty cell.",
+  "practice.slide.prompt": "Pick up one of your marks, then slide it one step — diagonals count.",
+  "practice.slide.note": "In a real game you can also place a new mark on your turn.",
+  "practice.done.move": "That's the Move rule — relocate a mark to any empty cell.",
+  "practice.done.slide": "That's the Slide rule — one step in any direction, diagonals included.",
+  "practice.back": "Back to options",
+  "practice.over": "the exercise is done",
+
   "lobby.start": "Start Game",
   "lobby.quickMatch": "Quick Match",
   "lobby.createRoom": "Create Room",

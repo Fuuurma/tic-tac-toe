@@ -2,11 +2,11 @@
 
 ## Players and product value
 
-The game is for people who want a quick strategy round on their own, on a shared device, or with a friend on another device. Players can start as guests. A three-mark limit — with two rule sets for what happens past it, vanishing or relocating — gives familiar tic-tac-toe a new decision on every turn, and the turn clock keeps the pace brisk. The value worth paying for would be a polished version of that experience with a reliable way to get into a round. [README](README.md) · [Game rules](ARCHITECTURE.md#game-rules)
+The game is for people who want a quick strategy round on their own, on a shared device, or with a friend on another device. Players can start as guests. A three-mark limit — with three rule sets for what happens past it: the oldest mark vanishes, relocates to any empty cell, or slides a single step — gives familiar tic-tac-toe a new decision on every turn, and the turn clock keeps the pace brisk. Move and Slide can be rehearsed on the real board from the lobby's rules sheet, so a player tries the relocation before committing to a timed game. The value worth paying for would be a polished version of that experience with a reliable way to get into a round. [README](README.md) · [Game rules](ARCHITECTURE.md#game-rules)
 
 ## Player journeys
 
-- **Learn the rule.** A first-time player can practice on the real board and see the oldest mark disappear. They can skip the lesson or replay it later from the lobby.
+- **Learn the rule.** A first-time player can practice on the real board and see the oldest mark disappear. They can skip the lesson or replay it later from the lobby. Picking Move or Slide in the rules sheet opens a one-relocation rehearsal on the same board, so the rule is tried before it is played.
 - **Play on this device.** A player can choose a computer difficulty or hand the same device to another person. The installed app supports local play offline.
 - **Play online.** A guest can start Quick Match, create and share a room, or join directly from an invite. While searching or hosting, they can play the computer without losing their place. A brief disconnect leaves time to reconnect. When a connection fails, the player can see what happened and take the next available action.
 - **Finish a round.** The board and interface show whose turn it is, which mark will disappear, and how the round ended. Players can see their saved record and start another round.
