@@ -1,12 +1,16 @@
+import { useState } from "react";
 import type { GameVariant } from "@/game/constants";
+import { GameVariants } from "@/game/constants";
 import { handleRadioGroupKeyDown } from "@/lib/radioGroup";
 import { pickerTileClass } from "@/lib/pickerClasses";
 import { cn } from "@/lib/utils";
 import { t, useStrings } from "@/i18n/language";
 import { Sheet } from "@/components/ui/sheet";
+import { Button } from "@/components/ui/button";
 import { RulesPicker } from "./rulesPicker";
+import { RulePractice } from "./rulePractice";
 import { TURN_DURATION_OPTIONS } from "@/game/constants";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, Dumbbell } from "lucide-react";
 
 const clockShortLabel = (value: number | null): string =>
   value === null ? t("timer.off") : `${value / 1000}s`;
@@ -87,6 +91,9 @@ function ClockSegments({
   );
 }
 
+const practiceRuleLabel = (variant: GameVariant): string =>
+  variant === GameVariants.MOVE ? t("variant.move") : t("variant.slide");
+
 export function GameOptionsSheet({
   open,
   onClose,
@@ -105,21 +112,49 @@ export function GameOptionsSheet({
   onDurationChange: (duration: number | null) => void;
 }) {
   useStrings();
+  const [practiceVariant, setPracticeVariant] = useState<GameVariant | null>(null);
+  const canPractice =
+    selectedVariant === GameVariants.MOVE || selectedVariant === GameVariants.SLIDE;
   return (
-    <Sheet open={open} onClose={onClose} title={t("lobby.gameOptions")} size="auto">
+    <Sheet
+      open={open}
+      onClose={() => {
+        setPracticeVariant(null);
+        onClose();
+      }}
+      title={t("lobby.gameOptions")}
+      size="auto"
+    >
       <div className="flex flex-col gap-4 px-4 pb-4">
-        <div className="flex flex-col gap-1.5">
-          <p className="text-xs font-medium text-muted-foreground">{t("variant.group")}</p>
-          <RulesPicker selectedVariant={selectedVariant} onVariantChange={onVariantChange} />
-        </div>
-        <div className="flex flex-col gap-1.5">
-          <p className="text-xs font-medium text-muted-foreground">{t("timer.group")}</p>
-          <ClockSegments
-            selectedDuration={selectedDuration}
-            allowOff={allowOff}
-            onDurationChange={onDurationChange}
-          />
-        </div>
+        {practiceVariant !== null ? (
+          <RulePractice variant={practiceVariant} onExit={() => setPracticeVariant(null)} />
+        ) : (
+          <>
+            <div className="flex flex-col gap-1.5">
+              <p className="text-xs font-medium text-muted-foreground">{t("variant.group")}</p>
+              <RulesPicker selectedVariant={selectedVariant} onVariantChange={onVariantChange} />
+            </div>
+            {canPractice && (
+              <Button
+                type="button"
+                variant="outline"
+                className="w-full"
+                onClick={() => setPracticeVariant(selectedVariant)}
+              >
+                <Dumbbell className="size-4" aria-hidden="true" />
+                {t("practice.action", { rule: practiceRuleLabel(selectedVariant) })}
+              </Button>
+            )}
+            <div className="flex flex-col gap-1.5">
+              <p className="text-xs font-medium text-muted-foreground">{t("timer.group")}</p>
+              <ClockSegments
+                selectedDuration={selectedDuration}
+                allowOff={allowOff}
+                onDurationChange={onDurationChange}
+              />
+            </div>
+          </>
+        )}
       </div>
     </Sheet>
   );
