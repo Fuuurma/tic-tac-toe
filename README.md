@@ -102,7 +102,6 @@ public/                 static assets and Cloudflare Pages config
 
 Deploy the current Worker and Pages build, then verify private-room and
 quick-match play across two networks, reconnect within 30 seconds, and final
-expiry after the grace period. Keep guest play working when optional OAuth is
-not configured.
+expiry after the grace period.
 
 Private.
