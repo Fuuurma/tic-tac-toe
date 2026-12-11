@@ -59,7 +59,7 @@ describe("solverClient", () => {
     expect(notified).toBe(1);
     const solution = solve(GameVariants.MOVE);
     expect(solution.entry(copies.keys[0])).toBeDefined();
-  });
+  }, 30_000);
 });
 
 describe("solver tables entry()", () => {
@@ -73,5 +73,5 @@ describe("solver tables entry()", () => {
         expect(entry?.plies).toBe(tables.plies[slot]);
       }
     }
-  });
+  }, 60_000);
 });

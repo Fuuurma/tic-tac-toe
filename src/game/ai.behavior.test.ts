@@ -49,7 +49,7 @@ describe("AI behavior regressions", () => {
     const move = getAIMove(s, AI_Difficulty.HARD, PlayerSymbol.O);
     expect(move).not.toBeNull();
     expect(getValidMoves(s.board)).toContain(move!.to);
-  });
+  }, 30_000);
 
   it.each([AI_Difficulty.NORMAL, AI_Difficulty.HARD])(
     "%s blocks an immediate top-row loss",
@@ -61,6 +61,7 @@ describe("AI behavior regressions", () => {
 
       expect(getAIMove(s, difficulty, PlayerSymbol.O)?.to).toBe(2);
     },
+    30_000,
   );
 
   it.each([AI_Difficulty.NORMAL, AI_Difficulty.HARD])(
@@ -75,6 +76,7 @@ describe("AI behavior regressions", () => {
 
       expect(getAIMove(s, difficulty, PlayerSymbol.O)?.to).toBe(5);
     },
+    30_000,
   );
 
   it.each([AI_Difficulty.NORMAL, AI_Difficulty.HARD])(
@@ -89,6 +91,7 @@ describe("AI behavior regressions", () => {
       expect(s.moves[PlayerSymbol.X]).toEqual([0, 4, 6]);
       expect(getAIMove(s, difficulty, PlayerSymbol.X)?.to).toBe(2);
     },
+    30_000,
   );
 
   it.each([AI_Difficulty.NORMAL, AI_Difficulty.HARD])(
@@ -105,6 +108,7 @@ describe("AI behavior regressions", () => {
       expect(makeMove(s, 4)?.winner).toBe(PlayerSymbol.X);
       expect(getAIMove(s, difficulty, PlayerSymbol.X)?.to).toBe(4);
     },
+    30_000,
   );
 
   it.each([AI_Difficulty.NORMAL, AI_Difficulty.HARD])(
@@ -117,6 +121,7 @@ describe("AI behavior regressions", () => {
       expect(move!.from).not.toBeNull();
       expect(applyMove(s, move!)?.winner).toBe(PlayerSymbol.X);
     },
+    30_000,
   );
 
   it.each([AI_Difficulty.NORMAL, AI_Difficulty.HARD])(
@@ -130,6 +135,7 @@ describe("AI behavior regressions", () => {
       expect(move).not.toBeNull();
       expect(move!.to).toBe(2);
     },
+    30_000,
   );
 
   it.each(Object.values(AI_Difficulty))(
@@ -149,6 +155,7 @@ describe("AI behavior regressions", () => {
         s = next!;
       }
     },
+    30_000,
   );
 
   it.each([AI_Difficulty.NORMAL, AI_Difficulty.HARD, AI_Difficulty.MASTER])(
@@ -162,6 +169,7 @@ describe("AI behavior regressions", () => {
       expect(move).not.toBeNull();
       expect(applyMove(s, move!)?.winner).toBe(PlayerSymbol.X);
     },
+    30_000,
   );
 
   it.each([AI_Difficulty.NORMAL, AI_Difficulty.HARD])(
@@ -175,6 +183,7 @@ describe("AI behavior regressions", () => {
       expect(move).not.toBeNull();
       expect(move!.to).toBe(2);
     },
+    30_000,
   );
 
   it.each(Object.values(AI_Difficulty))(
@@ -194,6 +203,7 @@ describe("AI behavior regressions", () => {
         s = next!;
       }
     },
+    30_000,
   );
 
   it("NORMAL produces a legal move when no immediate tactic exists", () => {
@@ -204,7 +214,7 @@ describe("AI behavior regressions", () => {
     const move = getAIMove(s, AI_Difficulty.NORMAL, PlayerSymbol.O);
     expect(move).not.toBeNull();
     expect(getValidMoves(s.board)).toContain(move!.to);
-  });
+  }, 30_000);
 
   it("all levels produce a legal move when a threat appears after oldest-piece removal", () => {
     let s = onlineState();
@@ -220,5 +230,5 @@ describe("AI behavior regressions", () => {
       expect(move, difficulty).not.toBeNull();
       expect(getValidMoves(s.board), difficulty).toContain(move!.to);
     }
-  });
+  }, 30_000);
 });

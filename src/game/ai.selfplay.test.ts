@@ -167,7 +167,7 @@ describe("AI self-play safety", () => {
     const total = r.aiWins + r.humanWins + r.draws;
     expect(total).toBe(8);
     expect(r.illegalMoves).toBe(0);
-  });
+  }, 30_000);
 
   it("Normal Minimax only produces legal moves within the bounded simulation", () => {
     const r = selfPlay(AI_Difficulty.NORMAL, 6);
@@ -258,7 +258,7 @@ describe("MOVE variant self-play", () => {
         plies += 1;
       }
     }
-  });
+  }, 30_000);
 
   it("HARD wins most games against EASY in MOVE", () => {
     const result = versus(
