@@ -12,10 +12,6 @@ import {
   TURN_DURATION_OPTIONS,
   WINNING_COMBINATIONS,
   isTurnDurationOption,
-  type AI_Difficulty as _AI_DifficultyType,
-  type GameMode as _GameModeType,
-  type GameStatus as _GameStatusType,
-  type PlayerType as _PlayerTypeType,
   AI_Difficulty,
 } from "@/game/constants";
 import { turnDurationOf, type GameState } from "@/game/logic";
@@ -99,13 +95,14 @@ export const toWireGameState = (
 const isPlayerSymbol = (value: unknown): value is PlayerSymbol =>
   value === PlayerSymbol.X || value === PlayerSymbol.O;
 
-const VALID_COLORS: ReadonlySet<string> = new Set(AVAILABLE_COLORS);
-const isColor = (value: unknown): value is Color =>
-  typeof value === "string" && VALID_COLORS.has(value);
+const oneOf = <T extends string>(allowed: readonly T[]) => {
+  const set: ReadonlySet<string> = new Set(allowed);
+  return (value: unknown): value is T =>
+    typeof value === "string" && set.has(value);
+};
 
-const VALID_SHAPES: ReadonlySet<string> = new Set(Object.values(SymbolShape));
-const isSymbolShape = (value: unknown): value is SymbolShape =>
-  typeof value === "string" && VALID_SHAPES.has(value);
+const isColor = oneOf(AVAILABLE_COLORS);
+const isSymbolShape = oneOf(Object.values(SymbolShape));
 
 /**
  * An older cached client still names the hexagon the crescent replaced. Its
@@ -126,43 +123,43 @@ export const migrateLegacyShapes = (message: unknown): void => {
   }
 };
 
-const VALID_GAME_STATUSES: ReadonlySet<_GameStatusType> = new Set([
+const isGameStatus = oneOf([
   GameStatus.WAITING,
   GameStatus.ACTIVE,
   GameStatus.COMPLETED,
-] as _GameStatusType[]);
-const isGameStatus = (value: unknown): value is _GameStatusType =>
-  typeof value === "string" && VALID_GAME_STATUSES.has(value as _GameStatusType);
-
-const VALID_GAME_MODES: ReadonlySet<_GameModeType> = new Set([
+]);
+const isGameMode = oneOf([
   GameModes.VS_COMPUTER,
   GameModes.VS_FRIEND,
   GameModes.ONLINE,
-] as _GameModeType[]);
-const isGameMode = (value: unknown): value is _GameModeType =>
-  typeof value === "string" && VALID_GAME_MODES.has(value as _GameModeType);
-
-const VALID_AI_DIFFICULTIES: ReadonlySet<_AI_DifficultyType> = new Set([
+]);
+const isAiDifficulty = oneOf([
   AI_Difficulty.EASY,
   AI_Difficulty.NORMAL,
   AI_Difficulty.HARD,
-] as _AI_DifficultyType[]);
-const isAiDifficulty = (value: unknown): value is _AI_DifficultyType =>
-  typeof value === "string" &&
-  VALID_AI_DIFFICULTIES.has(value as _AI_DifficultyType);
-
-const VALID_PLAYER_TYPES: ReadonlySet<_PlayerTypeType> = new Set([
+]);
+const isPlayerType = oneOf([
   PlayerTypes.HUMAN,
   PlayerTypes.COMPUTER,
-] as _PlayerTypeType[]);
-const isPlayerType = (value: unknown): value is _PlayerTypeType =>
-  typeof value === "string" && VALID_PLAYER_TYPES.has(value as _PlayerTypeType);
+]);
+const isGameVariant = oneOf([
+  GameVariants.VANISH,
+  GameVariants.MOVE,
+  GameVariants.SLIDE,
+]);
 
-const isBoundedCellIndex = (value: unknown): value is number =>
+const isIntegerInRange = (
+  value: unknown,
+  min: number,
+  max: number,
+): value is number =>
   typeof value === "number" &&
   Number.isInteger(value) &&
-  value >= 0 &&
-  value <= PEER_MAX_BOARD_INDEX;
+  value >= min &&
+  value <= max;
+
+const isBoundedCellIndex = (value: unknown): value is number =>
+  isIntegerInRange(value, 0, PEER_MAX_BOARD_INDEX);
 
 const isBoundedIndexArray = (
   value: unknown,
@@ -222,11 +219,17 @@ const hasNoControlCharacters = (value: string): boolean => {
   return true;
 };
 
-const isBoundedDisplayName = (value: unknown): value is string =>
+const isBoundedWellFormedString = (
+  value: unknown,
+  maxLength: number,
+): value is string =>
   typeof value === "string" &&
   value.length > 0 &&
-  value.length <= PEER_MAX_NAME_LENGTH &&
-  isWellFormedUtf16(value) &&
+  value.length <= maxLength &&
+  isWellFormedUtf16(value);
+
+const isBoundedDisplayName = (value: unknown): value is string =>
+  isBoundedWellFormedString(value, PEER_MAX_NAME_LENGTH) &&
   hasNoControlCharacters(value);
 
 // Identifiers travel to the relay and into logs the same way display names
@@ -234,15 +237,12 @@ const isBoundedDisplayName = (value: unknown): value is string =>
 // splits a code point across the JSON boundary and corrupts whatever
 // renders or logs it downstream.
 const isBoundedIdentifier = (value: unknown): value is string =>
-  typeof value === "string" &&
-  value.length > 0 &&
-  value.length <= PEER_MAX_ID_LENGTH &&
-  isWellFormedUtf16(value);
+  isBoundedWellFormedString(value, PEER_MAX_ID_LENGTH);
 
-const isBoundedOptionalColor = (
+const isOptional = <T>(
   value: unknown,
-): value is Color | undefined =>
-  value === undefined || isColor(value);
+  guard: (candidate: unknown) => candidate is T,
+): value is T | undefined => value === undefined || guard(value);
 
 const isBoardCell = (value: unknown): boolean =>
   value === null || isPlayerSymbol(value);
@@ -456,21 +456,11 @@ const isGameState = (value: unknown): value is GameState => {
     return false;
   }
 
-  if (
-    typeof state.maxMoves !== "number" ||
-    !Number.isInteger(state.maxMoves) ||
-    state.maxMoves < 1 ||
-    state.maxMoves > GAME_RULES.MAX_MOVES_PER_PLAYER
-  ) {
+  if (!isIntegerInRange(state.maxMoves, 1, GAME_RULES.MAX_MOVES_PER_PLAYER)) {
     return false;
   }
 
-  if (
-    typeof state.moveCount !== "number" ||
-    !Number.isInteger(state.moveCount) ||
-    state.moveCount < 0 ||
-    state.moveCount > PEER_MAX_MOVE_COUNT
-  ) {
+  if (!isIntegerInRange(state.moveCount, 0, PEER_MAX_MOVE_COUNT)) {
     return false;
   }
 
@@ -478,12 +468,7 @@ const isGameState = (value: unknown): value is GameState => {
 
   if (!isGameMode(state.gameMode)) return false;
 
-  if (
-    state.variant !== undefined &&
-    state.variant !== GameVariants.VANISH &&
-    state.variant !== GameVariants.MOVE &&
-    state.variant !== GameVariants.SLIDE
-  ) {
+  if (state.variant !== undefined && !isGameVariant(state.variant)) {
     return false;
   }
 
@@ -542,10 +527,7 @@ const isGameState = (value: unknown): value is GameState => {
   // display names (F469): a lone surrogate renders as U+FFFD.
   if (
     state.turnNotice !== undefined &&
-    !(typeof state.turnNotice === "string" &&
-      state.turnNotice.length > 0 &&
-      state.turnNotice.length <= PEER_MAX_ERROR_LENGTH &&
-      isWellFormedUtf16(state.turnNotice))
+    !isBoundedWellFormedString(state.turnNotice, PEER_MAX_ERROR_LENGTH)
   ) {
     return false;
   }
@@ -593,12 +575,9 @@ export const isPeerMessage = (value: unknown): value is PeerMessage => {
       return (
         isBoundedDisplayName(message.displayName) &&
         isBoundedIdentifier(message.guestId) &&
-        isBoundedOptionalColor(message.preferredColor) &&
+        isOptional(message.preferredColor, isColor) &&
         (message.protocolVersion === undefined ||
-          (typeof message.protocolVersion === "number" &&
-            Number.isInteger(message.protocolVersion) &&
-            message.protocolVersion >= 1 &&
-            message.protocolVersion <= 999))
+          isIntegerInRange(message.protocolVersion, 1, 999))
       );
     case "joined":
       return (
@@ -616,13 +595,12 @@ export const isPeerMessage = (value: unknown): value is PeerMessage => {
     case "gameUpdate":
       return (
         isGameState(message.gameState) &&
-        (message.timeoutName === undefined ||
-          isBoundedDisplayName(message.timeoutName))
+        isOptional(message.timeoutName, isBoundedDisplayName)
       );
     case "move":
       return (
         isBoundedCellIndex(message.index) &&
-        (message.from === undefined || isBoundedCellIndex(message.from))
+        isOptional(message.from, isBoundedCellIndex)
       );
     case "rematchRequested":
       return isPlayerSymbol(message.requesterSymbol);
@@ -640,7 +618,7 @@ export const isPeerMessage = (value: unknown): value is PeerMessage => {
     case "state_snapshot":
       return (
         isGameState(message.gameState) &&
-        (message.symbol === undefined || isPlayerSymbol(message.symbol))
+        isOptional(message.symbol, isPlayerSymbol)
       );
     case "pause":
       // Host→guest session signal, not game state. A guest cannot rewrite
