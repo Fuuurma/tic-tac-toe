@@ -690,6 +690,9 @@
     "eeac3d324089fd7c": 1,
     "fd17dff6298e22b5": 1
   },
+  "src/components/game/onlineGameSurface.renderWork.test.tsx": {
+    "15f6e8f490cf6db6": 1
+  },
   "src/components/game/onlineGameSurface.test.tsx": {
     "02f601cf1541c421": 1,
     "0392839d6b2a5c4e": 1,
@@ -749,7 +752,6 @@
     "fbddd9849b742c97": 1
   },
   "src/components/game/onlineGameSurface.tsx": {
-    "00305b80e23e313b": 1,
     "01ed98d2bae4e7d2": 1,
     "01f5b4f38751e0db": 1,
     "03f4dcde28a7fa5d": 1,
@@ -813,7 +815,6 @@
     "d8d6301fbd809ee5": 1,
     "d952a7f03a8ce6c3": 1,
     "db90eed4e474aa07": 1,
-    "dbc123ed71f627cb": 1,
     "dd1daca3fe23118b": 1,
     "e2c4acbce6e38913": 1,
     "e5727e78922aa512": 1,
@@ -2402,7 +2403,6 @@
   },
   "src/lib/peer.wire.hostile.test.ts": {
     "01a99136ced45505": 1,
-    "06076de2713ff678": 1,
     "069df14fe38411c6": 1,
     "081f3135fba48532": 1,
     "0a7f13d0c3bf938d": 1,
@@ -2439,7 +2439,6 @@
     "8e4927a86149e910": 1,
     "9712cf1c2e44aa30": 1,
     "a25a9a0d00ba4d57": 1,
-    "a9336e8d4ef6ed62": 1,
     "aa20674f17d1ff46": 1,
     "ab07ca985f521321": 1,
     "ab92cc6f670c93fe": 1,
@@ -2454,15 +2453,12 @@
     "c5280ec645a8812d": 1,
     "d33ddb1f23537408": 1,
     "d403f692119edb72": 1,
-    "d5f83037ddcf9aa1": 1,
-    "d7c8a90428f0d152": 1,
     "d80384beb6694cf6": 1,
     "dd3946abffce90c0": 1,
     "dd619493879eefe9": 1,
     "de27922b5b6dc24c": 1,
     "e38211326bceb32a": 1,
     "ea0280adbd516b7b": 1,
-    "eff8f98bcf6409c6": 1,
     "f29cc46f8f96faaa": 1,
     "f47af7170fa28b40": 1,
     "f4ed240017fdc85b": 1,
