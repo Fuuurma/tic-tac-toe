@@ -78,8 +78,8 @@ beforeEach(() => {
 
 afterEach(() => {
   mocks.playerCount = null;
-  setLocale("en");
   cleanup();
+  setLocale("en");
 });
 
 function terminalOnlineGame(): GameState {
