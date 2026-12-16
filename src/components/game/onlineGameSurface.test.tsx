@@ -50,6 +50,16 @@ vi.mock("@/hooks/usePlayerCount", () => ({
   usePlayerCount: () => ({ count: mocks.playerCount, refresh: () => {} }),
 }));
 
+vi.mock("@/components/lobby/playerSettingsSheet", () => ({
+  SettingsSheet: () => null,
+}));
+vi.mock("@/components/lobby/preferencesSheet", () => ({
+  PreferencesSheet: () => null,
+}));
+vi.mock("@/components/game/helpDrawer", () => ({
+  HelpDrawer: () => null,
+}));
+
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT =
   true;
 
@@ -621,10 +631,10 @@ describe("OnlineGameSurface play while you wait (created room)", () => {
     startWarmup();
 
     fireEvent.click(screen.getByRole("button", { name: "Copy link" }));
-    await vi.waitFor(() =>
-      expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/?room=FRIDAY-9`),
-    );
-    await screen.findByText("Copied");
+    await act(async () => {});
+
+    expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/?room=FRIDAY-9`);
+    screen.getByText("Copied");
   });
 
   it("prefers the phone's share sheet when there is one", () => {
@@ -652,12 +662,12 @@ describe("OnlineGameSurface play while you wait (created room)", () => {
       startWarmup();
 
       fireEvent.click(screen.getByRole("button", { name: "Share" }));
-      fireEvent.click(await screen.findByRole("button", { name: "Copy link" }));
+      await act(async () => {});
+      fireEvent.click(screen.getByRole("button", { name: "Copy link" }));
+      await act(async () => {});
 
-      await vi.waitFor(() =>
-        expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/?room=FRIDAY-9`),
-      );
-      await screen.findByText("Copied");
+      expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/?room=FRIDAY-9`);
+      screen.getByText("Copied");
 
       screen.getByText("Waiting for an opponent");
       screen.getByRole("button", { name: "Close room" });
@@ -677,10 +687,9 @@ describe("OnlineGameSurface play while you wait (created room)", () => {
     try {
       startWarmup();
       fireEvent.click(screen.getByRole("button", { name: "Share" }));
-
-      await vi.waitFor(() => expect(share).toHaveBeenCalledTimes(1));
       await act(async () => {});
 
+      expect(share).toHaveBeenCalledTimes(1);
       screen.getByRole("button", { name: "Share" });
       expect(screen.queryByRole("button", { name: "Copy link" })).toBeNull();
       expect(writeText).not.toHaveBeenCalled();
@@ -696,7 +705,8 @@ describe("OnlineGameSurface play while you wait (created room)", () => {
     });
     startWarmup();
     fireEvent.click(screen.getByRole("button", { name: "Copy link" }));
-    await screen.findByText("Couldn't copy the link.");
+    await act(async () => {});
+    screen.getByText("Couldn't copy the link.");
   });
 
   it("closes the room and the screen from the strip", () => {
