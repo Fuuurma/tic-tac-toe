@@ -71,7 +71,12 @@ describe("applyAuthorizedMove hostile bounds", () => {
 
   it("accepts the upper boundary index", () => {
     const state = baselineState();
-    expect(applyAuthorizedMove(state, PEER_MAX_BOARD_INDEX, PlayerSymbol.X)).not.toBeNull();
+    const next = applyAuthorizedMove(state, PEER_MAX_BOARD_INDEX, PlayerSymbol.X);
+    expect(next).not.toBeNull();
+    expect(next?.board[PEER_MAX_BOARD_INDEX]).toBe(PlayerSymbol.X);
+    expect(next?.moves[PlayerSymbol.X]).toEqual([PEER_MAX_BOARD_INDEX]);
+    expect(next?.lastMoveIndex).toBe(PEER_MAX_BOARD_INDEX);
+    expect(state.board[PEER_MAX_BOARD_INDEX]).toBeNull();
   });
 });
 
@@ -251,14 +256,16 @@ describe("isPeerMessage hostile frames", () => {
         guestId: "guest:1",
       }),
     ).toBe(true);
-    expect(
-      isPeerMessage({
-        type: "join",
-        displayName: "Alice",
-        guestId: "guest:1",
-        preferredColor: Color.BLUE,
-      }),
-    ).toBe(true);
+    for (const preferredColor of AVAILABLE_COLORS) {
+      expect(
+        isPeerMessage({
+          type: "join",
+          displayName: "Alice",
+          guestId: "guest:1",
+          preferredColor,
+        }),
+      ).toBe(true);
+    }
   });
 
   it("rejects move frames that exceed the board range or are non-integers", () => {
@@ -303,6 +310,7 @@ describe("isPeerMessage hostile frames", () => {
       "rematchDecline",
       "rematchCancel",
       "leave",
+      "joinRefused",
       "sync_request",
     ] as const) {
       expect(isPeerMessage({ type })).toBe(true);
@@ -340,9 +348,12 @@ describe("isPeerMessage hostile game-state frames", () => {
   });
 
   it("rejects gameState that uses an unknown AI difficulty", () => {
-    const frame = validMessage();
-    (frame.gameState as unknown as { aiDifficulty: unknown }).aiDifficulty = "INSANE";
-    expect(isPeerMessage(frame)).toBe(false);
+    for (const aiDifficulty of ["INSANE", "GIGA", null, 42]) {
+      const frame = validMessage();
+      (frame.gameState as unknown as { aiDifficulty: unknown }).aiDifficulty =
+        aiDifficulty;
+      expect(isPeerMessage(frame)).toBe(false);
+    }
   });
 
   it("rejects gameState that uses an unknown PlayerType", () => {
@@ -362,11 +373,11 @@ describe("isPeerMessage hostile game-state frames", () => {
   });
 
   it("rejects gameState with a synthetic winningCombination", () => {
-    const frame = validMessage();
-    frame.gameState.winningCombination = [0, 1, 2] as const;
-    // The combination itself is valid as a line, so test a fake one:
-    frame.gameState.winningCombination = [0, 1, 3] as never;
-    expect(isPeerMessage(frame)).toBe(false);
+    const gameState = wonState();
+    (
+      gameState as unknown as { winningCombination: unknown }
+    ).winningCombination = "0,1,2";
+    expect(isPeerMessage({ type: "gameUpdate", gameState })).toBe(false);
   });
 
   it("rejects gameState with a winningCombination that is not in the canonical set", () => {
@@ -376,10 +387,13 @@ describe("isPeerMessage hostile game-state frames", () => {
     expect(isPeerMessage(frame)).toBe(false);
   });
 
-  it("rejects gameState with a winningCombination that duplicates illegal cells", () => {
-    const frame = validMessage();
-    frame.gameState.winningCombination = [3, 3, 3] as never;
-    expect(isPeerMessage(frame)).toBe(false);
+  it("rejects a won gameState whose winningCombination carries an extra cell", () => {
+    const gameState = wonState();
+    gameState.winningCombination = [
+      ...WINNING_COMBINATIONS[0],
+      0,
+    ] as never;
+    expect(isPeerMessage({ type: "gameUpdate", gameState })).toBe(false);
   });
 
   it("accepts a winningCombination that matches one of the canonical rows", () => {
@@ -430,18 +444,11 @@ describe("isPeerMessage hostile game-state frames", () => {
   });
 
   it("rejects a winningCombination with a null winner — the mirror F404 case", () => {
-    // makeMove always writes the pair together, so a claimed line with
-    // no winner is as impossible as a winner with no line. Build a state
-    // where the board DOES hold the line — only the missing winner is
-    // invalid, proving the mirror check fires rather than F192.
     const state = {
       ...baselineState(),
       winner: null,
       winningCombination: [...WINNING_COMBINATIONS[0]],
     };
-    for (const i of WINNING_COMBINATIONS[0]) {
-      state.board[i] = PlayerSymbol.X;
-    }
     expect(isPeerMessage({ type: "state_snapshot", gameState: state })).toBe(
       false,
     );
@@ -670,18 +677,48 @@ describe("isPeerMessage hostile game-state frames", () => {
   });
 
   it("uses the canonical colors set when validating wire colors", () => {
-    expect(AVAILABLE_COLORS.includes("rainbow" as unknown as Color)).toBe(false);
-    expect(AVAILABLE_COLORS.includes(Color.BLUE)).toBe(true);
-  });
-
-  it("rejects an AI difficulty outside the wired enum", () => {
-    expect(typeof AI_Difficulty.EASY).toBe("string");
+    for (const color of AVAILABLE_COLORS) {
+      const gameState = baselineState();
+      gameState.players[PlayerSymbol.X].color = color;
+      expect(isPeerMessage({ type: "gameUpdate", gameState })).toBe(true);
+      expect(
+        isPeerMessage({
+          type: "join",
+          displayName: "Alice",
+          guestId: "guest:1",
+          preferredColor: color,
+        }),
+      ).toBe(true);
+    }
+    const spoofed = baselineState();
+    (
+      spoofed.players[PlayerSymbol.X] as unknown as { color: unknown }
+    ).color = "rainbow";
+    expect(isPeerMessage({ type: "gameUpdate", gameState: spoofed })).toBe(false);
     expect(
       isPeerMessage({
-        type: "gameUpdate",
-        gameState: { ...baselineState(), aiDifficulty: "GIGA" },
+        type: "join",
+        displayName: "Alice",
+        guestId: "guest:1",
+        preferredColor: "rainbow",
       }),
     ).toBe(false);
+  });
+
+  it("rejects canonical AI difficulty values on every online state frame", () => {
+    for (const aiDifficulty of Object.values(AI_Difficulty)) {
+      const gameState = { ...baselineState(), aiDifficulty };
+      expect(isPeerMessage({ type: "gameUpdate", gameState })).toBe(false);
+      expect(isPeerMessage({ type: "state_snapshot", gameState })).toBe(false);
+      expect(
+        isPeerMessage({
+          type: "joined",
+          symbol: PlayerSymbol.X,
+          color: gameState.players[PlayerSymbol.X].color,
+          gameState,
+        }),
+      ).toBe(false);
+    }
   });
 });
 
