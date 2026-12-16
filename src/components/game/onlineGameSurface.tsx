@@ -1,5 +1,6 @@
 import { SocialReactions } from "./socialReactions";
 import {
+  memo,
   useCallback,
   useEffect,
   useMemo,
@@ -29,6 +30,7 @@ import { PlayersPanel } from "./playersPanel";
 import { Button } from "@/components/ui/button";
 import {
   usePeerRoom,
+  type PeerRole,
   type PeerRoomState,
   type PeerStatus,
 } from "@/hooks/usePeerRoom";
@@ -58,11 +60,11 @@ import {
 } from "@/lib/hostSnapshot";
 import { statusMessageText } from "@/lib/room-protocol/messageI18n";
 import { selectionClick, selectionInteraction, selectionKey as selectionKeyFor, shiftTargets } from "@/lib/moveSelection";
-import {turnDurationOf , variantOf } from "@/game/logic";
+import { turnDurationOf, variantOf, type GameState } from "@/game/logic";
 import { Check as CheckIcon, Copy as CopyIcon, Link2 as LinkIcon } from "lucide";
 import { Loader2, Share2, Wifi } from "lucide-react";
 import { MorphIcon } from "morphicons/react";
-import { t, useStrings } from "@/i18n/language";
+import { t, useLocale, useStrings } from "@/i18n/language";
 
 type PeerRoom = ReturnType<typeof usePeerRoom>;
 
@@ -203,6 +205,9 @@ export function OnlineGameSurface({ config, onExit }: OnlineGameSurfaceProps) {
     queue: peer.state.queue,
     gameStatus: peer.state.gameState.gameStatus,
   });
+  const peerStatusText = statusMessageText(peer.state);
+  const reconnectDetail = isQuick ? undefined : t("online.roomOpen");
+  const resolvedTurnDurationMs = turnDurationOf(peer.state.gameState);
   // The player's choice to fill the wait with a game against the computer.
   // The game lives while the wait does, and goes the moment the real board
   // replaces it (phase turns null once the match connects).
@@ -220,12 +225,13 @@ export function OnlineGameSurface({ config, onExit }: OnlineGameSurfaceProps) {
   const [warmupDifficulty, setWarmupDifficulty] = useState<AI_DifficultyType>(
     () => loadPreferences().aiDifficulty ?? AI_Difficulty.NORMAL,
   );
-  const leaveAndExit = () => {
-    peer.leave();
+  const peerLeave = peer.leave;
+  const leaveAndExit = useCallback(() => {
+    peerLeave();
     clearOnlineSession();
     clearHostSnapshot();
     onExit();
-  };
+  }, [peerLeave, onExit]);
 
   const sessionStatus = peer.state.status;
   const sessionCanRetry = peer.state.canRetryReconnect;
@@ -278,17 +284,11 @@ export function OnlineGameSurface({ config, onExit }: OnlineGameSurfaceProps) {
     typeof window !== "undefined" ? window.location.origin : "",
     peer.state.roomId,
   );
-  const warmupInvite = (
-    <WarmupInvite
-      difficulty={warmupDifficulty}
-      color={config.color}
-      onDifficultyChange={(next) => {
-        setWarmupDifficulty(next);
-        savePreferences({ aiDifficulty: next });
-      }}
-      onStart={() => setWarmupOpen(true)}
-    />
-  );
+  const handleWarmupDifficulty = useCallback((next: AI_DifficultyType) => {
+    setWarmupDifficulty(next);
+    savePreferences({ aiDifficulty: next });
+  }, []);
+  const handleWarmupStart = useCallback(() => setWarmupOpen(true), []);
 
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [preferencesOpen, setPreferencesOpen] = useState(false);
@@ -323,72 +323,28 @@ export function OnlineGameSurface({ config, onExit }: OnlineGameSurfaceProps) {
       className="relative flex w-full max-w-md flex-col items-stretch gap-2 max-sm:h-full max-sm:max-w-none max-sm:justify-center sm:gap-3"
       style={{ "--player-color": COLOR_RGB[config.color] } as React.CSSProperties}
     >
-      <div className="flex flex-col gap-2 empty:hidden max-sm:order-4 max-sm:px-4">
-        {/* Status banners — always on top so the user sees them first.
-            A room code is an invitation token for a specific person, so it
-            belongs to "create a room" only. Quick match is paired by the
-            service; surfacing its internal room id would hand out a join key
-            for a match nobody asked to be in. */}
-        <RoomWaitBanner
-          peer={peer}
-          isCreate={isCreate}
-          warmupVisible={warmupVisible}
-          shareUrl={shareUrl}
-          warmupInvite={warmupInvite}
-          onCancel={leaveAndExit}
-        />
-        <QuickSearchBanner
-          isQuick={isQuick}
-          phase={phase}
-          warmupVisible={warmupVisible}
-          playerWaiting={playerWaiting}
-          warmupInvite={warmupInvite}
-          onCancel={leaveAndExit}
-        />
-        <QuickMatchedBanner
-          isQuick={isQuick}
-          phase={phase}
-          warmupVisible={warmupVisible}
-          onCancel={leaveAndExit}
-        />
-        <WarmupQueueStrip
-          peer={peer}
-          phase={phase}
-          isQuick={isQuick}
-          warmupVisible={warmupVisible}
-          playerWaiting={playerWaiting}
-          shareUrl={shareUrl}
-          onLeave={leaveAndExit}
-        />
-        <RoomCreatingBanner peer={peer} isQuick={isQuick} onCancel={leaveAndExit} />
-        <RoomConnectingBanner
-          peer={peer}
-          isQuick={isQuick}
-          phase={phase}
-          warmupVisible={warmupVisible}
-          onCancel={leaveAndExit}
-        />
-        <ReconnectingBanner
-          peer={peer}
-          deviceOnline={deviceOnline}
-          preGame={preGameRoom}
-          detail={isQuick ? undefined : t("online.roomOpen")}
-          warmupVisible={warmupVisible}
-          onExit={leaveAndExit}
-        />
-        <ConnectionErrorBanner
-          peer={peer}
-          warmupVisible={warmupVisible}
-          isQuick={isQuick}
-          onExit={leaveAndExit}
-        />
-        <DisconnectedBanner
-          peer={peer}
-          deviceOnline={deviceOnline}
-          warmupVisible={warmupVisible}
-          onExit={leaveAndExit}
-        />
-      </div>
+      <OnlineNotices
+        status={peer.state.status}
+        roomId={peer.state.roomId}
+        statusText={peerStatusText}
+        canRetryReconnect={peer.state.canRetryReconnect}
+        retryReconnect={retryReconnect}
+        startQuickMatch={startQuickMatch}
+        isQuick={isQuick}
+        isCreate={isCreate}
+        phase={phase}
+        warmupVisible={warmupVisible}
+        playerWaiting={playerWaiting}
+        shareUrl={shareUrl}
+        deviceOnline={deviceOnline}
+        preGame={preGameRoom}
+        reconnectDetail={reconnectDetail}
+        warmupDifficulty={warmupDifficulty}
+        playerColor={config.color}
+        onWarmupDifficultyChange={handleWarmupDifficulty}
+        onWarmupStart={handleWarmupStart}
+        onCancel={leaveAndExit}
+      />
 
       {warmupVisible && (
         <QueueWarmup
@@ -411,6 +367,7 @@ export function OnlineGameSurface({ config, onExit }: OnlineGameSurfaceProps) {
           peer={peer}
           onlineAction={config.onlineAction}
           stats={gameStats.stats}
+          statusText={peerStatusText}
           overlaysPaused={overlaysPaused}
           onOpenSettings={() => setPreferencesOpen(true)}
           onEditIdentity={openSettings}
@@ -419,7 +376,9 @@ export function OnlineGameSurface({ config, onExit }: OnlineGameSurfaceProps) {
         />
       )}
       <OnlineSheets
-        peer={peer}
+        role={peer.state.role}
+        turnDurationMs={resolvedTurnDurationMs}
+        updatePendingSettings={peer.updatePendingSettings}
         settingsOpen={settingsOpen}
         preferencesOpen={preferencesOpen}
         howToPlayOpen={howToPlayOpen}
@@ -632,10 +591,14 @@ function onlineSurfacePaused(peer: PeerRoom, overlaysPaused: boolean): boolean {
   return peer.paused || peer.hostPaused || overlaysPaused;
 }
 
+const NO_SELECTABLE_INDICES: readonly number[] = [];
+const MemoSocialReactions = memo(SocialReactions);
+
 function OnlineGameArea({
   peer,
   onlineAction,
   stats,
+  statusText,
   overlaysPaused,
   onOpenSettings,
   onEditIdentity,
@@ -645,6 +608,7 @@ function OnlineGameArea({
   peer: PeerRoom;
   onlineAction: TurnAction;
   stats: GameStats;
+  statusText: string;
   overlaysPaused: boolean;
   onOpenSettings: () => void;
   onEditIdentity: () => void;
@@ -668,31 +632,46 @@ function OnlineGameArea({
   const selectedFrom = relocatePhase && selection.key === key ? selection.from : null;
   const selectableIndices: readonly number[] = relocatePhase
     ? peer.state.gameState.moves[peer.state.gameState.currentPlayer]
-    : [];
+    : NO_SELECTABLE_INDICES;
   const targetIndices: readonly number[] | undefined =
     selectedFrom !== null ? shiftTargets(peer.state.gameState, selectedFrom) : undefined;
   const cancelSelection = useCallback(() => {
     setSelection((cur) => (cur.from === null ? cur : { ...cur, from: null }));
   }, [setSelection]);
-  const handleCellClick = (index: number) => {
-    if (!relocatePhase) {
-      peer.sendMove(index);
+  const cellClickRef = useRef<{
+    peer: PeerRoom;
+    gameState: GameState;
+    relocatePhase: boolean;
+    selectedFrom: number | null;
+  }>({ peer, gameState: peer.state.gameState, relocatePhase, selectedFrom });
+  useEffect(() => {
+    cellClickRef.current = {
+      peer,
+      gameState: peer.state.gameState,
+      relocatePhase,
+      selectedFrom,
+    };
+  });
+  const handleCellClick = useCallback((index: number) => {
+    const latest = cellClickRef.current;
+    if (!latest.relocatePhase) {
+      latest.peer.sendMove(index);
       return;
     }
-    const click = selectionClick(peer.state.gameState, index, selectedFrom);
+    const click = selectionClick(latest.gameState, index, latest.selectedFrom);
     if (click.kind === "pick") {
       setSelection((cur) => ({ ...cur, from: click.from }));
       return;
     }
     if (click.kind === "commit") {
-      peer.sendMove(click.to, click.from);
+      latest.peer.sendMove(click.to, click.from);
       return;
     }
     if (click.kind === "place") {
-      peer.sendMove(click.to);
+      latest.peer.sendMove(click.to);
     }
-  };
-  const message = onlineMessage(peer.state.status, statusMessageText(peer.state));
+  }, [setSelection]);
+  const message = onlineMessage(peer.state.status, statusText);
   const canRequestRematch = canRequestOnlineRematch(peer.state);
   const rematch = onlineRematchProps(peer, canRequestRematch);
   const preview = boardPreview(peer.state, localSymbol);
@@ -716,7 +695,7 @@ function OnlineGameArea({
 
   return (
     <>
-      <SocialReactions ready={peer.state.status === "connected"} reaction={peer.reaction} send={peer.sendReaction} />
+      <MemoSocialReactions ready={peer.state.status === "connected"} reaction={peer.reaction} send={peer.sendReaction} />
       <PlayersPanel
         gameState={peer.state.gameState}
         stats={stats}
@@ -761,26 +740,161 @@ function OnlineGameArea({
   );
 }
 
+const OnlineNotices = memo(function OnlineNotices({
+  status,
+  roomId,
+  statusText,
+  canRetryReconnect,
+  retryReconnect,
+  startQuickMatch,
+  isQuick,
+  isCreate,
+  phase,
+  warmupVisible,
+  playerWaiting,
+  shareUrl,
+  deviceOnline,
+  preGame,
+  reconnectDetail,
+  warmupDifficulty,
+  playerColor,
+  onWarmupDifficultyChange,
+  onWarmupStart,
+  onCancel,
+}: {
+  status: PeerStatus;
+  roomId: string;
+  statusText: string;
+  canRetryReconnect: boolean;
+  retryReconnect: () => void;
+  startQuickMatch: () => Promise<void>;
+  isQuick: boolean;
+  isCreate: boolean;
+  phase: WaitPhase | null;
+  warmupVisible: boolean;
+  playerWaiting: number | undefined;
+  shareUrl: string;
+  deviceOnline: boolean;
+  preGame: boolean;
+  reconnectDetail?: string;
+  warmupDifficulty: AI_DifficultyType;
+  playerColor: Color;
+  onWarmupDifficultyChange: (next: AI_DifficultyType) => void;
+  onWarmupStart: () => void;
+  onCancel: () => void;
+}) {
+  useLocale();
+  const warmupInvite = (
+    <WarmupInvite
+      difficulty={warmupDifficulty}
+      color={playerColor}
+      onDifficultyChange={onWarmupDifficultyChange}
+      onStart={onWarmupStart}
+    />
+  );
+  return (
+    <div className="flex flex-col gap-2 empty:hidden max-sm:order-4 max-sm:px-4">
+      {/* Status banners — always on top so the user sees them first.
+            A room code is an invitation token for a specific person, so it
+            belongs to "create a room" only. Quick match is paired by the
+            service; surfacing its internal room id would hand out a join key
+            for a match nobody asked to be in. */}
+      <RoomWaitBanner
+        status={status}
+        roomId={roomId}
+        isCreate={isCreate}
+        warmupVisible={warmupVisible}
+        shareUrl={shareUrl}
+        warmupInvite={warmupInvite}
+        onCancel={onCancel}
+      />
+      <QuickSearchBanner
+        isQuick={isQuick}
+        phase={phase}
+        warmupVisible={warmupVisible}
+        playerWaiting={playerWaiting}
+        warmupInvite={warmupInvite}
+        onCancel={onCancel}
+      />
+      <QuickMatchedBanner
+        isQuick={isQuick}
+        phase={phase}
+        warmupVisible={warmupVisible}
+        onCancel={onCancel}
+      />
+      <WarmupQueueStrip
+        statusText={statusText}
+        roomId={roomId}
+        phase={phase}
+        isQuick={isQuick}
+        warmupVisible={warmupVisible}
+        playerWaiting={playerWaiting}
+        shareUrl={shareUrl}
+        startQuickMatch={startQuickMatch}
+        onLeave={onCancel}
+      />
+      <RoomCreatingBanner status={status} isQuick={isQuick} onCancel={onCancel} />
+      <RoomConnectingBanner
+        status={status}
+        statusText={statusText}
+        isQuick={isQuick}
+        phase={phase}
+        warmupVisible={warmupVisible}
+        onCancel={onCancel}
+      />
+      <ReconnectingBanner
+        status={status}
+        statusText={statusText}
+        deviceOnline={deviceOnline}
+        preGame={preGame}
+        detail={reconnectDetail}
+        warmupVisible={warmupVisible}
+        retryReconnect={retryReconnect}
+        onExit={onCancel}
+      />
+      <ConnectionErrorBanner
+        status={status}
+        statusText={statusText}
+        warmupVisible={warmupVisible}
+        isQuick={isQuick}
+        startQuickMatch={startQuickMatch}
+        onExit={onCancel}
+      />
+      <DisconnectedBanner
+        status={status}
+        statusText={statusText}
+        deviceOnline={deviceOnline}
+        warmupVisible={warmupVisible}
+        canRetryReconnect={canRetryReconnect}
+        retryReconnect={retryReconnect}
+        onExit={onCancel}
+      />
+    </div>
+  );
+});
+
 function RoomWaitBanner({
-  peer,
+  status,
+  roomId,
   isCreate,
   warmupVisible,
   shareUrl,
   warmupInvite,
   onCancel,
 }: {
-  peer: PeerRoom;
+  status: PeerStatus;
+  roomId: string;
   isCreate: boolean;
   warmupVisible: boolean;
   shareUrl: string;
   warmupInvite: ReactNode;
   onCancel: () => void;
 }) {
-  if (peer.state.status !== "waiting" || !isCreate || warmupVisible) return null;
+  if (status !== "waiting" || !isCreate || warmupVisible) return null;
   return (
     <>
       <RoomIdShare
-        roomId={peer.state.roomId}
+        roomId={roomId}
         shareUrl={shareUrl}
         onCancel={onCancel}
       />
@@ -846,20 +960,24 @@ function QuickMatchedBanner({
 }
 
 function WarmupQueueStrip({
-  peer,
+  statusText,
+  roomId,
   phase,
   isQuick,
   warmupVisible,
   playerWaiting,
   shareUrl,
+  startQuickMatch,
   onLeave,
 }: {
-  peer: PeerRoom;
+  statusText: string;
+  roomId: string;
   phase: WaitPhase | null;
   isQuick: boolean;
   warmupVisible: boolean;
   playerWaiting: number | undefined;
   shareUrl: string;
+  startQuickMatch: () => Promise<void>;
   onLeave: () => void;
 }) {
   if (!warmupVisible || phase === null) return null;
@@ -867,7 +985,7 @@ function WarmupQueueStrip({
     <QueueStrip
       phase={phase}
       detail={isQuick ? quickStripDetail(playerWaiting) : undefined}
-      message={statusMessageText(peer.state) || t("online.connectFail")}
+      message={statusText || t("online.connectFail")}
       title={isQuick ? undefined : t("queue.roomWaiting")}
       leaveLabel={isQuick ? undefined : t("queue.closeRoom")}
       invite={
@@ -876,7 +994,7 @@ function WarmupQueueStrip({
           : {
               url: shareUrl,
               shareTitle: t("online.shareTitle"),
-              shareText: t("online.shareText", { code: peer.state.roomId }),
+              shareText: t("online.shareText", { code: roomId }),
             }
       }
       onLeave={onLeave}
@@ -884,7 +1002,7 @@ function WarmupQueueStrip({
       onSearchAgain={
         isQuick
           ? () => {
-              void peer.startQuickMatch();
+              void startQuickMatch();
             }
           : undefined
       }
@@ -893,15 +1011,15 @@ function WarmupQueueStrip({
 }
 
 function RoomCreatingBanner({
-  peer,
+  status,
   isQuick,
   onCancel,
 }: {
-  peer: PeerRoom;
+  status: PeerStatus;
   isQuick: boolean;
   onCancel: () => void;
 }) {
-  if (peer.state.status !== "creating" || isQuick) return null;
+  if (status !== "creating" || isQuick) return null;
   return (
     <OnlineConnectionState
       message={t("online.creating")}
@@ -911,20 +1029,22 @@ function RoomCreatingBanner({
 }
 
 function RoomConnectingBanner({
-  peer,
+  status,
+  statusText,
   isQuick,
   phase,
   warmupVisible,
   onCancel,
 }: {
-  peer: PeerRoom;
+  status: PeerStatus;
+  statusText: string;
   isQuick: boolean;
   phase: WaitPhase | null;
   warmupVisible: boolean;
   onCancel: () => void;
 }) {
   if (
-    peer.state.status !== "connecting" ||
+    status !== "connecting" ||
     warmupVisible ||
     (isQuick && phase !== null)
   ) {
@@ -937,28 +1057,32 @@ function RoomConnectingBanner({
       // string threw it away, so a join that fails for a knowable
       // reason spun on "Joining room…" indefinitely with no way to tell
       // a slow host from a dead room.
-      message={statusMessageText(peer.state) || t("online.joining")}
+      message={statusText || t("online.joining")}
       onCancel={onCancel}
     />
   );
 }
 
 function ReconnectingBanner({
-  peer,
+  status,
+  statusText,
   deviceOnline,
   preGame,
   detail,
   warmupVisible,
+  retryReconnect,
   onExit,
 }: {
-  peer: PeerRoom;
+  status: PeerStatus;
+  statusText: string;
   deviceOnline: boolean;
   preGame: boolean;
   detail?: string;
   warmupVisible: boolean;
+  retryReconnect: () => void;
   onExit: () => void;
 }) {
-  if (peer.state.status !== "reconnecting") return null;
+  if (status !== "reconnecting") return null;
   const showExit = preGame && !warmupVisible;
   return (
     <div
@@ -969,7 +1093,7 @@ function ReconnectingBanner({
       <span className="inline-flex items-center gap-1.5 text-xs font-medium">
         <Loader2 className="h-3.5 w-3.5 animate-spin" />
         {deviceOnline
-          ? statusMessageText(peer.state) || t("online.reconnecting")
+          ? statusText || t("online.reconnecting")
           : t("lobby.onlineOffline")}
       </span>
       {detail && (
@@ -981,7 +1105,7 @@ function ReconnectingBanner({
         <Button
           size="sm"
           variant="glass"
-          onClick={() => peer.retryReconnect()}
+          onClick={retryReconnect}
           disabled={!deviceOnline}
           aria-disabled={!deviceOnline}
           className="w-full sm:w-auto max-sm:h-12"
@@ -1004,24 +1128,28 @@ function ReconnectingBanner({
 }
 
 function ConnectionErrorBanner({
-  peer,
+  status,
+  statusText,
   warmupVisible,
   isQuick,
+  startQuickMatch,
   onExit,
 }: {
-  peer: PeerRoom;
+  status: PeerStatus;
+  statusText: string;
   warmupVisible: boolean;
   isQuick: boolean;
+  startQuickMatch: () => Promise<void>;
   onExit: () => void;
 }) {
-  if (peer.state.status !== "error" || warmupVisible) return null;
+  if (status !== "error" || warmupVisible) return null;
   return (
     <div
       role="alert"
       className="glass flex w-full flex-col items-center gap-2 border-destructive/30 bg-destructive/15 px-3 py-2"
     >
       <span className="text-xs text-destructive">
-        {statusMessageText(peer.state) || t("online.connectFail")}
+        {statusText || t("online.connectFail")}
       </span>
       <div className="flex w-full flex-col gap-1.5 sm:w-auto sm:flex-row sm:flex-wrap sm:justify-center">
         {isQuick && (
@@ -1029,7 +1157,7 @@ function ConnectionErrorBanner({
             size="sm"
             variant="glass"
             onClick={() => {
-              void peer.startQuickMatch();
+              void startQuickMatch();
             }}
             className="w-full sm:w-auto max-sm:h-12"
           >
@@ -1050,18 +1178,24 @@ function ConnectionErrorBanner({
 }
 
 function DisconnectedBanner({
-  peer,
+  status,
+  statusText,
   deviceOnline,
   warmupVisible,
+  canRetryReconnect,
+  retryReconnect,
   onExit,
 }: {
-  peer: PeerRoom;
+  status: PeerStatus;
+  statusText: string;
   deviceOnline: boolean;
   warmupVisible: boolean;
+  canRetryReconnect: boolean;
+  retryReconnect: () => void;
   onExit: () => void;
 }) {
-  if (peer.state.status !== "disconnected" || warmupVisible) return null;
-  const reason = statusMessageText(peer.state) || t("mm.disconnected");
+  if (status !== "disconnected" || warmupVisible) return null;
+  const reason = statusText || t("mm.disconnected");
   return (
     <div
       role="status"
@@ -1072,11 +1206,11 @@ function DisconnectedBanner({
         {reason}
       </span>
       <div className="flex w-full flex-col gap-1.5 sm:w-auto sm:flex-row sm:flex-wrap sm:justify-center">
-        {peer.state.canRetryReconnect && (
+        {canRetryReconnect && (
           <Button
             size="sm"
             variant="glass"
-            onClick={() => peer.retryReconnect()}
+            onClick={retryReconnect}
             disabled={!deviceOnline}
             aria-disabled={!deviceOnline}
             className="w-full sm:w-auto max-sm:h-12"
@@ -1097,8 +1231,10 @@ function DisconnectedBanner({
   );
 }
 
-function OnlineSheets({
-  peer,
+const OnlineSheets = memo(function OnlineSheets({
+  role,
+  turnDurationMs,
+  updatePendingSettings,
   settingsOpen,
   preferencesOpen,
   howToPlayOpen,
@@ -1108,7 +1244,9 @@ function OnlineSheets({
   setPreferencesOpen,
   setHowToPlayOpen,
 }: {
-  peer: PeerRoom;
+  role: PeerRole;
+  turnDurationMs: number | null;
+  updatePendingSettings: (next: PlayerSettings) => void;
   settingsOpen: boolean;
   preferencesOpen: boolean;
   howToPlayOpen: boolean;
@@ -1118,10 +1256,11 @@ function OnlineSheets({
   setPreferencesOpen: (open: boolean) => void;
   setHowToPlayOpen: (open: boolean) => void;
 }) {
+  useLocale();
   return (
     <>
       <SettingsSheet
-        isOpen={settingsOpen && peer.state.role === "host"}
+        isOpen={settingsOpen && role === "host"}
         gameMode={GameModes.ONLINE}
         tab="player"
         onTabChange={() => undefined}
@@ -1138,8 +1277,8 @@ function OnlineSheets({
         onClose={() => {
           // Persist the edits so the next rematch picks them up, and store
           // them locally so the next session keeps the same setup.
-          if (peer.state.role === "host") {
-            peer.updatePendingSettings({
+          if (role === "host") {
+            updatePendingSettings({
               displayName: pendingPlayerSettings.displayName,
               color: pendingPlayerSettings.color,
               playerShape: pendingPlayerSettings.playerShape,
@@ -1162,10 +1301,10 @@ function OnlineSheets({
           setHowToPlayOpen(true);
         }}
       />
-      <HelpDrawer inline isOpen={howToPlayOpen} onClose={() => setHowToPlayOpen(false)} turnDurationMs={turnDurationOf(peer.state.gameState)} />
+      <HelpDrawer inline isOpen={howToPlayOpen} onClose={() => setHowToPlayOpen(false)} turnDurationMs={turnDurationMs} />
     </>
   );
-}
+});
 
 function onlineMessage(status: PeerStatus, fallback: string): string {
   if (status === "creating") return t("online.findingMatch");
