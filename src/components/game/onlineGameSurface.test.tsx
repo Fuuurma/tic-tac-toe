@@ -68,8 +68,8 @@ beforeEach(() => {
 
 afterEach(() => {
   mocks.playerCount = null;
-  setLocale("en");
   cleanup();
+  setLocale("en");
 });
 
 function terminalOnlineGame(): GameState {
@@ -621,6 +621,7 @@ describe("OnlineGameSurface play while you wait (created room)", () => {
     startWarmup();
 
     fireEvent.click(screen.getByRole("button", { name: "Copy link" }));
+    await act(async () => {});
     await vi.waitFor(() =>
       expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/?room=FRIDAY-9`),
     );
@@ -653,6 +654,7 @@ describe("OnlineGameSurface play while you wait (created room)", () => {
 
       fireEvent.click(screen.getByRole("button", { name: "Share" }));
       fireEvent.click(await screen.findByRole("button", { name: "Copy link" }));
+      await act(async () => {});
 
       await vi.waitFor(() =>
         expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/?room=FRIDAY-9`),
