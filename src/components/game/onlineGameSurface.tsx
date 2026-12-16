@@ -220,12 +220,13 @@ export function OnlineGameSurface({ config, onExit }: OnlineGameSurfaceProps) {
   const [warmupDifficulty, setWarmupDifficulty] = useState<AI_DifficultyType>(
     () => loadPreferences().aiDifficulty ?? AI_Difficulty.NORMAL,
   );
-  const leaveAndExit = () => {
-    peer.leave();
+  const leaveRoom = peer.leave;
+  const leaveAndExit = useCallback(() => {
+    leaveRoom();
     clearOnlineSession();
     clearHostSnapshot();
     onExit();
-  };
+  }, [leaveRoom, onExit]);
 
   const sessionStatus = peer.state.status;
   const sessionCanRetry = peer.state.canRetryReconnect;
@@ -553,42 +554,6 @@ function canRequestOnlineRematch(state: PeerRoomState): boolean {
   );
 }
 
-// Either side may ask for another game; the receiver answers with Accept or
-// Decline. Both roles get the same controls.
-function onlineRematchProps(peer: PeerRoom, canRequestRematch: boolean) {
-  return {
-    onNewGame: canRequestRematch ? () => peer.requestRematch() : undefined,
-    onAcceptRematch: peer.state.rematchIncoming
-      ? () => peer.acceptRematch()
-      : undefined,
-    onDeclineRematch: peer.state.rematchIncoming
-      ? () => peer.declineRematch()
-      : undefined,
-    onCancelRematch: peer.state.rematchOutgoing
-      ? () => peer.cancelRematch()
-      : undefined,
-    onRequestRematch:
-      canRequestRematch && !peer.state.rematchOutgoing
-        ? () => peer.requestRematch()
-        : undefined,
-  };
-}
-
-function boardPreview(state: PeerRoomState, localSymbol: PlayerSymbol | null) {
-  const player =
-    localSymbol !== null && state.gameState.currentPlayer === localSymbol
-      ? state.gameState.currentPlayer
-      : undefined;
-  return {
-    player,
-    color:
-      localSymbol !== null
-        ? state.gameState.players[localSymbol]?.color
-        : undefined,
-    shape: player ? state.gameState.players[player].shape : undefined,
-  };
-}
-
 function isBoardInputDisabled(
   peer: PeerRoom,
   localSymbol: PlayerSymbol | null,
@@ -621,6 +586,8 @@ function boardDisabledReason(
 // Same rule as the share banner: the HUD's copyable chip is a join
 // credential, and a quick match was never something the opponent was
 // invited to.
+const EMPTY_INDICES: readonly number[] = [];
+
 function onlineRoomCode(
   onlineAction: TurnAction,
   roomId: string,
@@ -651,51 +618,103 @@ function OnlineGameArea({
   onPauseChange: (paused: boolean) => void;
   onExit: () => void;
 }) {
+  const gameState = peer.state.gameState;
   const localSymbol = localPlayerSymbol(peer.state);
   const paused = onlineSurfacePaused(peer, overlaysPaused);
   const [selection, setSelection] = useState<{ key: string; from: number | null }>({
     key: "",
     from: null,
   });
-  const key = selectionKeyFor(peer.state.gameState, paused);
+  const key = selectionKeyFor(gameState, paused);
   if (selection.key !== key) {
     setSelection({ key, from: null });
   }
-  const relocatePhase =
-    selectionInteraction(peer.state.gameState) &&
-    localSymbol !== null &&
-    peer.state.gameState.currentPlayer === localSymbol;
+  const relocatePhase = useMemo(
+    () =>
+      selectionInteraction(gameState) &&
+      localSymbol !== null &&
+      gameState.currentPlayer === localSymbol,
+    [gameState, localSymbol],
+  );
   const selectedFrom = relocatePhase && selection.key === key ? selection.from : null;
-  const selectableIndices: readonly number[] = relocatePhase
-    ? peer.state.gameState.moves[peer.state.gameState.currentPlayer]
-    : [];
-  const targetIndices: readonly number[] | undefined =
-    selectedFrom !== null ? shiftTargets(peer.state.gameState, selectedFrom) : undefined;
+  const selectableIndices: readonly number[] = useMemo(
+    () =>
+      relocatePhase
+        ? gameState.moves[gameState.currentPlayer]
+        : EMPTY_INDICES,
+    [relocatePhase, gameState],
+  );
+  const targetIndices: readonly number[] | undefined = useMemo(
+    () => (selectedFrom !== null ? shiftTargets(gameState, selectedFrom) : undefined),
+    [gameState, selectedFrom],
+  );
   const cancelSelection = useCallback(() => {
     setSelection((cur) => (cur.from === null ? cur : { ...cur, from: null }));
   }, [setSelection]);
-  const handleCellClick = (index: number) => {
-    if (!relocatePhase) {
-      peer.sendMove(index);
-      return;
-    }
-    const click = selectionClick(peer.state.gameState, index, selectedFrom);
-    if (click.kind === "pick") {
-      setSelection((cur) => ({ ...cur, from: click.from }));
-      return;
-    }
-    if (click.kind === "commit") {
-      peer.sendMove(click.to, click.from);
-      return;
-    }
-    if (click.kind === "place") {
-      peer.sendMove(click.to);
-    }
-  };
+  const sendMove = peer.sendMove;
+  const handleCellClick = useCallback(
+    (index: number) => {
+      if (!relocatePhase) {
+        sendMove(index);
+        return;
+      }
+      const click = selectionClick(gameState, index, selectedFrom);
+      if (click.kind === "pick") {
+        setSelection((cur) => ({ ...cur, from: click.from }));
+        return;
+      }
+      if (click.kind === "commit") {
+        sendMove(click.to, click.from);
+        return;
+      }
+      if (click.kind === "place") {
+        sendMove(click.to);
+      }
+    },
+    [relocatePhase, selectedFrom, gameState, sendMove, setSelection],
+  );
   const message = onlineMessage(peer.state.status, statusMessageText(peer.state));
   const canRequestRematch = canRequestOnlineRematch(peer.state);
-  const rematch = onlineRematchProps(peer, canRequestRematch);
-  const preview = boardPreview(peer.state, localSymbol);
+  const { requestRematch, acceptRematch, declineRematch, cancelRematch } = peer;
+  const rematchIncoming = peer.state.rematchIncoming;
+  const rematchOutgoing = peer.state.rematchOutgoing;
+  // Either side may ask for another game; the receiver answers with Accept or
+  // Decline. Both roles get the same controls.
+  const rematch = useMemo(
+    () => ({
+      onNewGame: canRequestRematch ? () => requestRematch() : undefined,
+      onAcceptRematch: rematchIncoming ? () => acceptRematch() : undefined,
+      onDeclineRematch: rematchIncoming ? () => declineRematch() : undefined,
+      onCancelRematch: rematchOutgoing ? () => cancelRematch() : undefined,
+      onRequestRematch:
+        canRequestRematch && !rematchOutgoing
+          ? () => requestRematch()
+          : undefined,
+    }),
+    [
+      canRequestRematch,
+      rematchIncoming,
+      rematchOutgoing,
+      requestRematch,
+      acceptRematch,
+      declineRematch,
+      cancelRematch,
+    ],
+  );
+  const preview = useMemo(() => {
+    const player =
+      localSymbol !== null && gameState.currentPlayer === localSymbol
+        ? gameState.currentPlayer
+        : undefined;
+    return {
+      player,
+      color:
+        localSymbol !== null
+          ? gameState.players[localSymbol]?.color
+          : undefined,
+      shape: player ? gameState.players[player].shape : undefined,
+    };
+  }, [gameState, localSymbol]);
   // Stable across a turn-clock tick, so Board's memo actually holds. Fresh
   // object literals here failed every comparison and re-rendered all nine
   // cells once a second for nothing.
