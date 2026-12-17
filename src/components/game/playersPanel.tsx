@@ -273,6 +273,12 @@ export function PlayersPanel({
         !isActive && "glass",
       )}
     >
+      {isActive && turnDurationOf(gameState) === null && (
+        <div
+          aria-hidden="true"
+          className="glass pointer-events-none !absolute inset-0 !rounded-2xl max-sm:hidden"
+        />
+      )}
       {isActive && turnDurationOf(gameState) !== null && (
         <TurnTimerOverlay
           panelSize={panelSize}

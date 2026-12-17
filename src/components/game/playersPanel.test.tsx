@@ -99,6 +99,21 @@ describe("PlayersPanel in-play HUD economy", () => {
     ).toBeTruthy();
   });
 
+  it("backs an active timerless game with the glass card the timer ring otherwise provides", () => {
+    const state = activeOnlineState();
+    state.turnDurationMs = null;
+    const { container } = renderPanel(state);
+
+    expect(container.firstElementChild?.className).not.toContain("glass");
+    expect(container.querySelector('div.glass[aria-hidden="true"]')).toBeTruthy();
+  });
+
+  it("drops the card glass only while the timer ring renders in its place", () => {
+    const { container } = renderPanel(activeOnlineState());
+
+    expect(container.firstElementChild?.className).not.toContain("glass");
+  });
+
   it("uses darker light-theme timer tones in both normal and urgent states", () => {
     const state = activeOnlineState();
     state.turnTimeRemaining = 9_000;
