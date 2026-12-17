@@ -39,7 +39,9 @@ const advance = (ms: number) =>
 function setUpPlayer({ name = "Maria", color = "Green", symbol = "Star" } = {}) {
   press("Get started");
   fireEvent.change(screen.getByLabelText("Your name"), { target: { value: name } });
+  press("Your color");
   fireEvent.click(screen.getByRole("radio", { name: color }));
+  press("Your symbol");
   fireEvent.click(screen.getByRole("radio", { name: symbol }));
   press("Continue");
 }
@@ -58,7 +60,7 @@ describe("welcome", () => {
   it("lets an experienced player skip everything and remembers that", () => {
     const { onExit } = start();
 
-    press(/skip/i);
+    press("I know how to play");
 
     expect(onExit).toHaveBeenCalledTimes(1);
     expect(storedOutcome()).toBe("skipped");
@@ -67,10 +69,12 @@ describe("welcome", () => {
     expect(loadPreferences()).toEqual({});
   });
 
-  it("previews the steps so the player knows what a minute buys them", () => {
+  it("keeps the welcome to the hook and one supporting rule", () => {
     start();
     expect(screen.getByRole("heading", { level: 1 }).textContent).toMatch(/oldest mark vanishes/i);
-    expect(screen.getByText(/practice round/i)).toBeTruthy();
+    expect(screen.getByText(/place a fourth mark/i)).toBeTruthy();
+    expect(screen.queryByRole("list")).toBeNull();
+    expect(screen.queryByText(/practice round/i)).toBeNull();
   });
 });
 
@@ -107,6 +111,31 @@ describe("profile step", () => {
     const input = screen.getByLabelText("Your name") as HTMLInputElement;
     fireEvent.change(input, { target: { value: "<b>Maria</b>" } });
     expect(input.value).toBe("bMaria/b");
+  });
+
+  it("keeps color and symbol choices inside compact disclosures until tapped", () => {
+    start();
+    press("Get started");
+
+    const colorTrigger = screen.getByRole("button", { name: "Your color" });
+    const symbolTrigger = screen.getByRole("button", { name: "Your symbol" });
+    const colorPanel = document.getElementById(colorTrigger.getAttribute("aria-controls")!);
+    const symbolPanel = document.getElementById(symbolTrigger.getAttribute("aria-controls")!);
+
+    expect(colorTrigger.getAttribute("aria-expanded")).toBe("false");
+    expect(symbolTrigger.getAttribute("aria-expanded")).toBe("false");
+    expect(colorPanel?.classList.contains("hidden")).toBe(true);
+    expect(symbolPanel?.classList.contains("hidden")).toBe(true);
+
+    fireEvent.click(colorTrigger);
+    expect(colorTrigger.getAttribute("aria-expanded")).toBe("true");
+    expect(colorPanel?.classList.contains("hidden")).toBe(false);
+
+    fireEvent.click(symbolTrigger);
+    expect(colorTrigger.getAttribute("aria-expanded")).toBe("false");
+    expect(symbolTrigger.getAttribute("aria-expanded")).toBe("true");
+    expect(colorPanel?.classList.contains("hidden")).toBe(true);
+    expect(symbolPanel?.classList.contains("hidden")).toBe(false);
   });
 
   it("rolls a new random name on request", () => {
@@ -158,6 +187,15 @@ describe("practice round", () => {
     expect(screen.getByRole("group", { name: "Tic Tac Toe game board" })).toBeTruthy();
     expect(screen.getByRole("status").textContent).toMatch(/place your first mark/i);
     expect(screen.getAllByRole("button", { name: /, empty/ })).toHaveLength(9);
+  });
+
+  it("lets the coach own the tap instruction without a pinned duplicate", () => {
+    start();
+    setUpPlayer();
+
+    expect(screen.getByRole("status").textContent).toMatch(/tap any square/i);
+    expect(screen.queryByText("Tap a square to place a mark.")).toBeNull();
+    expect(document.querySelector("footer")).toBeNull();
   });
 
   it("answers each move with the AI's, using the player's own symbol", () => {
@@ -215,6 +253,19 @@ describe("practice round", () => {
     press("Start playing");
     expect(onExit).toHaveBeenCalledTimes(1);
     expect(storedOutcome()).toBe("done");
+  });
+
+  it("keeps only the timer warning on the ready screen", () => {
+    vi.useFakeTimers();
+    start();
+    setUpPlayer();
+    playPracticeToTheWin();
+    press("Continue");
+
+    expect(screen.getByText(/10 seconds/i)).toBeTruthy();
+    expect(screen.queryByText(/keys 1 to 9/i)).toBeNull();
+    expect(screen.queryByText(/three ways to play/i)).toBeNull();
+    expect(screen.queryByText(/practice any time/i)).toBeNull();
   });
 
   it("can be skipped mid-round without losing the profile", () => {

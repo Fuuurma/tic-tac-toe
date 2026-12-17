@@ -29,11 +29,10 @@ export function GameModeSelector({
   disabledModes,
 }: GameModeSelectorProps) {
   const reasonId = useId();
-  // Which disabled tile the visitor tapped: its reason shows on demand,
-  // centered inside the tile itself. Tapping another mode clears it.
   // Subscribes so a language switch re-renders the tiles.
   useStrings();
   const [explained, setExplained] = useState<GameMode | null>(null);
+  const explainedReason = explained ? disabledModes?.[explained] : undefined;
   return (
     <div className="flex flex-col gap-1.5">
       <div
@@ -100,19 +99,19 @@ export function GameModeSelector({
                 />
                 <span className="text-xs font-semibold">{shortLabel}</span>
               </span>
-              {reason && explained === value && (
-                <span
-                  id={reasonId}
-                  role="status"
-                  className="px-1 text-center text-xs text-muted-foreground"
-                >
-                  {reason}
-                </span>
-              )}
             </button>
           );
         })}
       </div>
+      {explainedReason && (
+        <div
+          id={reasonId}
+          role="status"
+          className="px-2 pt-1 text-center text-xs leading-snug text-muted-foreground"
+        >
+          {explainedReason}
+        </div>
+      )}
     </div>
   );
 }

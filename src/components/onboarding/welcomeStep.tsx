@@ -7,12 +7,6 @@ import { useStrings } from "@/i18n/language";
 import { ctaStyle } from "@/lib/ctaStyle";
 import { StepShell } from "./stepShell";
 
-const WHAT_HAPPENS_NEXT_KEYS = [
-  "ob.welcome.item1",
-  "ob.welcome.item2",
-  "ob.welcome.item3",
-] as const;
-
 export function WelcomeStep({
   onStart,
   onSkip,
@@ -24,6 +18,12 @@ export function WelcomeStep({
   return (
     <StepShell
       hero
+      heroAction={
+        <>
+          {/* First-run visitors choose their language before reading a word. */}
+          <LanguageSwitcher size="sm" variant="flags" />
+        </>
+      }
       color={Color.BLUE}
       title={t("ob.welcome.title")}
       contentClassName="items-center justify-center gap-6 text-center"
@@ -51,8 +51,6 @@ export function WelcomeStep({
       }
     >
       <GameMark />
-      {/* First-run visitors choose their language before reading a word. */}
-      <LanguageSwitcher size="sm" />
       <div className="flex flex-col gap-2.5">
         <h1 className="text-balance text-3xl font-extrabold tracking-tight">
           {t("ob.welcome.headline")}
@@ -61,19 +59,6 @@ export function WelcomeStep({
           {t("ob.welcome.body")}
         </p>
       </div>
-      <ol className="glass-cell flex w-full flex-col gap-3 rounded-xl px-4 py-3.5 text-left">
-        {WHAT_HAPPENS_NEXT_KEYS.map((key, i) => (
-          <li key={key} className="flex items-center gap-3 text-sm font-semibold">
-            <span
-              aria-hidden="true"
-              className="grid size-7 shrink-0 place-items-center rounded-lg bg-foreground/10 text-xs font-bold text-muted-foreground"
-            >
-              {i + 1}
-            </span>
-            {t(key)}
-          </li>
-        ))}
-      </ol>
     </StepShell>
   );
 }

@@ -68,8 +68,8 @@ const formatTime = (ms: number | undefined): number => {
 };
 
 const getTimerColor = (seconds: number): string => {
-  if (seconds <= 3) return "text-red-500";
-  return "text-emerald-500";
+  if (seconds <= 3) return "text-red-700 dark:text-red-400";
+  return "text-emerald-700 dark:text-emerald-400";
 };
 
 const getGameModeLabel = (mode: string): string => {
@@ -105,13 +105,9 @@ const getTimerBorderPath = (width: number, height: number): string => {
   ].join(" ");
 };
 
-/** HUD actions: 44px icon squares on desktop; on phones, equal-width
- *  buttons in the bottom bar. While the game runs the icon alone carries
- *  the action (bigger, no words); the words return when the game ends.
- *  The label is visual only either way, the aria-label stays the name. */
 const HUD_ACTION =
   "size-11 p-0 text-muted-foreground max-sm:h-14 max-sm:w-auto max-sm:min-w-0 max-sm:flex-1 max-sm:flex-col max-sm:gap-1";
-const HUD_ACTION_LABEL = "text-sm font-medium leading-none sm:hidden";
+const HUD_ACTION_LABEL = "text-xs font-medium leading-none sm:hidden";
 
 export function PlayersPanel({
   gameState,
@@ -305,9 +301,9 @@ export function PlayersPanel({
           onEditIdentity={onEditIdentity}
           onNewGameClick={onNewGame ? handleNewGameClick : undefined}
           onExitClick={handleExitClick}
-          isGameOver={isGameOver}
           isOnline={isOnline}
           exitLabel={exitLabel}
+          isGameOver={isGameOver}
           winnerColor={winnerColor}
           newGameButtonRef={playAgainRef}
         />
@@ -751,11 +747,9 @@ function RecordChip({
 
 interface HudActionButtonProps {
   icon: LucideIcon;
-  /** The visible word shown once the game ends; aria-hidden via the icon. */
   label: string;
   ariaLabel: string;
   onClick: () => void;
-  isGameOver: boolean;
   className?: string;
   style?: React.CSSProperties;
   buttonRef?: Ref<HTMLButtonElement>;
@@ -766,7 +760,6 @@ function HudActionButton({
   label,
   ariaLabel,
   onClick,
-  isGameOver,
   className,
   style,
   buttonRef,
@@ -781,11 +774,8 @@ function HudActionButton({
       className={cn(HUD_ACTION, className)}
       style={style}
     >
-      <Icon
-        className={cn("size-4", isGameOver ? "max-sm:size-5" : "max-sm:size-7")}
-        aria-hidden="true"
-      />
-      {isGameOver && <span className={HUD_ACTION_LABEL}>{label}</span>}
+      <Icon className="size-4 max-sm:size-5" aria-hidden="true" />
+      <span className={HUD_ACTION_LABEL}>{label}</span>
     </Button>
   );
 }
@@ -825,7 +815,6 @@ function HudToolbar({
           label={t("settings.open")}
           ariaLabel={t("settings.open")}
           onClick={onOpenSettings}
-          isGameOver={isGameOver}
         />
       )}
       {onEditIdentity && (
@@ -834,16 +823,14 @@ function HudToolbar({
           label={t("game.edit")}
           ariaLabel={t("game.editSettings")}
           onClick={onEditIdentity}
-          isGameOver={isGameOver}
         />
       )}
       {onNewGameClick && (
         <HudActionButton
           icon={RotateCcw}
-          label={t("game.again")}
+          label={isGameOver ? t("game.again") : t("game.restart")}
           ariaLabel={isGameOver ? t("game.again") : t("game.restartTitle")}
           onClick={onNewGameClick}
-          isGameOver={isGameOver}
           buttonRef={newGameButtonRef}
           className={isGameOver ? "max-sm:font-semibold max-sm:text-foreground" : undefined}
           // Game over: the restart is the next thing a phone player wants,
@@ -862,7 +849,6 @@ function HudToolbar({
         label={isOnline ? t("game.leaveConfirm") : t("game.exitConfirm")}
         ariaLabel={exitLabel}
         onClick={onExitClick}
-        isGameOver={isGameOver}
         className="hover:text-red-500"
         style={{ "--glass-sweep-color": "239 68 68" } as React.CSSProperties}
       />

@@ -454,7 +454,7 @@ export function LobbyForm({ roomInvite, initialOnlineSetup, onStart, onReplayTut
               type="button"
               onClick={startChallenge}
               className={cn(
-                "glass-interactive flex w-full items-center gap-3 rounded-xl border border-black/10 px-4 py-2.5 text-left transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1 dark:border-white/10",
+                "glass-interactive flex w-full items-center gap-3 rounded-xl border border-black/10 px-4 py-2.5 text-left transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1 dark:border-white/10 max-sm:min-h-11",
               )}
             >
               <Crown className="size-5 shrink-0 text-amber-500" aria-hidden="true" />

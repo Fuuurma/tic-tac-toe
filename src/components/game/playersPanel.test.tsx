@@ -75,16 +75,19 @@ describe("PlayersPanel in-play HUD economy", () => {
         onExit={vi.fn()}
         onNewGame={vi.fn()}
         onOpenSettings={vi.fn()}
+        onEditIdentity={vi.fn()}
       />,
     );
   const bar = () => screen.getByRole("toolbar", { name: "Game actions" });
 
-  it("hides action words while playing; icons keep their accessible names", () => {
+  it("keeps short action words visible while playing, with accurate accessible names", () => {
     renderPanel(activeOnlineState());
 
-    expect(within(bar()).queryByText("Settings")).toBeNull();
-    expect(within(bar()).queryByText("New game")).toBeNull();
-    expect(within(bar()).queryByText("Leave")).toBeNull();
+    expect(within(bar()).getByText("Settings")).toBeTruthy();
+    expect(within(bar()).getByText("Edit")).toBeTruthy();
+    expect(within(bar()).getByText("Restart")).toBeTruthy();
+    expect(within(bar()).getByText("Leave")).toBeTruthy();
+    expect(within(bar()).queryByText("Play again")).toBeNull();
     expect(
       within(bar()).getByRole("button", { name: "Settings" }),
     ).toBeTruthy();
@@ -96,7 +99,24 @@ describe("PlayersPanel in-play HUD economy", () => {
     ).toBeTruthy();
   });
 
-  it("brings the words back when the game ends", () => {
+  it("uses darker light-theme timer tones in both normal and urgent states", () => {
+    const state = activeOnlineState();
+    state.turnTimeRemaining = 9_000;
+    renderPanel(state);
+
+    const normal = screen.getByRole("timer", { name: "Time remaining: 9 seconds" });
+    expect(normal.className).toContain("text-emerald-700");
+    expect(normal.className).toContain("dark:text-emerald-400");
+
+    cleanup();
+    state.turnTimeRemaining = 3_000;
+    renderPanel(state);
+    const urgent = screen.getByRole("timer", { name: "Time remaining: 3 seconds" });
+    expect(urgent.className).toContain("text-red-700");
+    expect(urgent.className).toContain("dark:text-red-400");
+  });
+
+  it("switches the restart label to Play again when the game ends", () => {
     renderPanel(terminalState());
 
     expect(within(bar()).getByText("Settings")).toBeTruthy();

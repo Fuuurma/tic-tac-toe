@@ -70,30 +70,6 @@ function topmostModalSheet(): OpenSheet | null {
   return null;
 }
 
-/**
- * The one overlay surface: settings, help, confirms.
- *
- * Phone (below `sm`): a form owns the screen. `size="full"` is a full-height
- * page that slides up from the bottom edge; `size="auto"` is a content-height
- * action sheet pinned to the bottom, for short decisions like a confirm. Both
- * keep their primary action in a footer inside thumb reach, and both dismiss
- * with a swipe down on the header bar.
- *
- * Desktop (`sm` and up): a centered dialog capped at 85dvh, as before.
- *
- * Built on native <dialog>. The modal path uses showModal(), so Esc, the
- * focus trap, the top layer and focus restore all come from the platform.
- * `inline` renders it non-modal inside the nearest positioned ancestor on
- * desktop (the online surface keeps its board visible beside the rules); on
- * a phone an inline sheet still covers the screen, because there is no
- * "beside" at 375px.
- *
- * `compactMobile` strips the phone header chrome for sheets whose body is
- * self-describing (tabs and content already say what it is): the title
- * goes sr-only (the dialog keeps its accessible name), the X hides, and
- * the row collapses, leaving the drag handle as the swipe affordance.
- * Dismissal stays via swipe, Esc, and backdrop tap. Desktop is untouched.
- */
 interface SheetProps {
   open: boolean;
   onClose: () => void;
@@ -471,9 +447,6 @@ function SheetHeader({
       className={cn(
         "flex shrink-0 select-none flex-col px-5 pb-3",
         full ? "pt-[max(0.5rem,var(--inset-top))] sm:pt-5" : "pt-2 sm:pt-5",
-        // With the title and X gone, the grabber is the whole handle: give
-        // it the 44px a thumb needs instead of the ~34px it measured.
-        compactMobile && "max-sm:min-h-11",
       )}
       style={{ touchAction: DRAG_HANDLE_TOUCH_ACTION }}
       {...(dragAnywhere ? {} : handleProps)}
@@ -485,7 +458,7 @@ function SheetHeader({
       <div
         className={cn(
           "flex min-h-11 items-center justify-between gap-3",
-          compactMobile && "max-sm:min-h-0",
+          compactMobile && "max-sm:min-h-0 max-sm:justify-end",
         )}
       >
         <h2
@@ -497,12 +470,7 @@ function SheetHeader({
         >
           {title}
         </h2>
-        <div
-          className={cn(
-            "flex shrink-0 items-center gap-2",
-            compactMobile && "max-sm:hidden",
-          )}
-        >
+        <div className="flex shrink-0 items-center gap-2">
           {!hideClose && (
             <button
               ref={closeRef}

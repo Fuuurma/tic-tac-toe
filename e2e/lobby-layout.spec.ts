@@ -17,6 +17,7 @@ test("phone lobby fits one screen: Master Challenge row and Start are both in th
   for (const [name, locator] of [["challenge", challenge], ["start", start]] as const) {
     const box = await locator.boundingBox();
     expect(box, `${name} has a layout box`).not.toBeNull();
+    expect(box!.height, `${name} keeps a 44px touch target`).toBeGreaterThanOrEqual(44);
     expect(box!.y, `${name} top edge is inside the viewport`).toBeGreaterThanOrEqual(0);
     expect(
       box!.y + box!.height,

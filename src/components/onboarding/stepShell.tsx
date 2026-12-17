@@ -10,6 +10,7 @@ interface StepShellProps {
   title: string;
   /** The step draws its own heading; no header row. */
   hero?: boolean;
+  heroAction?: ReactNode;
   progress?: { current: number; total: number };
   onSkip?: () => void;
   /** Move focus to the heading on arrival so the new step is announced. */
@@ -28,6 +29,7 @@ export function StepShell({
   color,
   title,
   hero = false,
+  heroAction,
   progress,
   onSkip,
   focusTitle = false,
@@ -95,18 +97,26 @@ export function StepShell({
             )}
           </header>
         )}
+        {hero && heroAction && (
+          <div className="flex shrink-0 justify-end px-4 pt-[max(0.75rem,var(--inset-top))] sm:px-6 sm:pt-4">
+            {heroAction}
+          </div>
+        )}
         <div
           className={cn(
             "flex min-h-0 flex-1 flex-col overflow-y-auto px-4 pb-4 sm:px-6",
-            hero && "pt-[max(1rem,var(--inset-top))] sm:pt-8",
+            hero && !heroAction && "pt-[max(1rem,var(--inset-top))] sm:pt-8",
+            hero && heroAction && "pt-2 sm:pt-3",
             contentClassName,
           )}
         >
           {children}
         </div>
-        <footer className="flex shrink-0 flex-col gap-2 px-4 pb-[max(1rem,var(--inset-bottom))] pt-2 sm:px-6 sm:pb-6 sm:pt-1">
-          {footer}
-        </footer>
+        {footer && (
+          <footer className="flex shrink-0 flex-col gap-2 px-4 pb-[max(1rem,var(--inset-bottom))] pt-2 sm:px-6 sm:pb-6 sm:pt-1">
+            {footer}
+          </footer>
+        )}
       </Card>
     </div>
   );

@@ -6,8 +6,7 @@ import {
   type PlayerProfile,
 } from "@/game/constants";
 import { Button } from "@/components/ui/button";
-import { ColorPicker } from "@/components/lobby/colorPicker";
-import { SymbolShapePicker } from "@/components/lobby/symbolShapePicker";
+import { AppearancePickers } from "@/components/lobby/appearancePickers";
 import { SymbolShapeRenderer } from "@/components/game/symbolShapeRenderer";
 import { filterDisplayNameInput, generateGuestDisplayName, sanitizeDisplayName } from "@/lib/identity";
 import { useStrings } from "@/i18n/language";
@@ -111,7 +110,7 @@ export function ProfileStep({
               aria-label={t("ob.profile.suggestName")}
               title={t("ob.profile.suggestName")}
               onClick={() => setName(generateGuestDisplayName())}
-              className="glass-interactive absolute right-1 top-1/2 flex size-10 -translate-y-1/2 items-center justify-center rounded-lg text-muted-foreground"
+              className="glass-interactive absolute right-1 top-1/2 flex size-11 -translate-y-1/2 items-center justify-center rounded-lg text-muted-foreground"
             >
               <Dices className="size-4.5" aria-hidden="true" />
             </button>
@@ -124,19 +123,14 @@ export function ProfileStep({
         </div>
       </div>
 
-      <section aria-labelledby={`${nameId}-color`} className="flex flex-col gap-2">
-        <h2 id={`${nameId}-color`} className="text-sm font-semibold text-muted-foreground">
-          {t("ob.profile.color")}
-        </h2>
-        <ColorPicker label={t("ob.profile.yourColor")} value={color} onChange={setColor} />
-      </section>
-
-      <section aria-labelledby={`${nameId}-symbol`} className="flex flex-col gap-2">
-        <h2 id={`${nameId}-symbol`} className="text-sm font-semibold text-muted-foreground">
-          {t("ob.profile.symbol")}
-        </h2>
-        <SymbolShapePicker label={t("ob.profile.yourSymbol")} value={shape} onChange={setShape} />
-      </section>
+      <AppearancePickers
+        colorLabel={t("ob.profile.yourColor")}
+        shapeLabel={t("ob.profile.yourSymbol")}
+        color={color}
+        shape={shape}
+        onColorChange={setColor}
+        onShapeChange={setShape}
+      />
     </StepShell>
   );
 }

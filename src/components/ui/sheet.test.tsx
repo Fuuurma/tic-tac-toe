@@ -119,6 +119,21 @@ describe("Sheet backdrop dismissal", () => {
   });
 });
 
+describe("Sheet compact mobile chrome", () => {
+  it("keeps the close control outside any phone-hidden wrapper", () => {
+    stubPointerWidth(true);
+
+    render(
+      <Sheet open onClose={() => {}} compactMobile title="Settings" closeLabel="Close settings">
+        <p>Preferences</p>
+      </Sheet>,
+    );
+
+    const close = screen.getByRole("button", { name: "Close settings" });
+    expect(close.parentElement?.className).not.toContain("max-sm:hidden");
+  });
+});
+
 describe("Sheet focus indicator (F809)", () => {
   it("gives the focused panel a visible keyboard focus ring", () => {
     stubPointerWidth(false);

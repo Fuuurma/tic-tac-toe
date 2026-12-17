@@ -30,10 +30,35 @@ async function playToTheWin(page: Page) {
 async function setUpPlayer(page: Page, name: string, color: string, symbol: string) {
   await page.getByRole("button", { name: "Get started" }).click();
   await page.getByLabel("Your name").fill(name);
+  await page.getByRole("button", { name: "Your color" }).click();
   await page.getByRole("radio", { name: color, exact: true }).click();
+  await page.getByRole("button", { name: "Your symbol" }).click();
   await page.getByRole("radio", { name: symbol, exact: true }).click();
   await page.getByRole("button", { name: "Continue" }).click();
 }
+
+test("language is a quiet flag toggle in the top corner", async ({ page }) => {
+  await page.goto("/");
+
+  const control = page.getByRole("group", { name: "Language" });
+  await expect(control).toBeVisible();
+  for (const name of ["English", "Español"]) {
+    const option = page.getByRole("button", { name, exact: true });
+    await expect(option).toHaveText(/^$/);
+    await expect(option.locator("svg")).toBeVisible();
+  }
+
+  const controlBox = await control.boundingBox();
+  const headingBox = await page
+    .getByRole("heading", { name: "Your oldest mark vanishes." })
+    .boundingBox();
+  expect(controlBox).not.toBeNull();
+  expect(headingBox).not.toBeNull();
+  const controlCenterX = controlBox!.x + controlBox!.width / 2;
+  const headingCenterX = headingBox!.x + headingBox!.width / 2;
+  expect(controlCenterX).toBeGreaterThan(headingCenterX + 80);
+  expect(controlBox!.y + controlBox!.height).toBeLessThanOrEqual(headingBox!.y);
+});
 
 test("a new visitor builds their player, learns the vanish by playing, and lands ready", async ({ page }) => {
   await page.goto("/");
@@ -69,9 +94,21 @@ test("a new visitor builds their player, learns the vanish by playing, and lands
   await expect(page.getByRole("button", { name: "Get started" })).toHaveCount(0);
 });
 
+test("profile actions keep touch targets at least 44px", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Get started" }).click();
+
+  const box = await page
+    .getByRole("button", { name: "Suggest another name" })
+    .boundingBox();
+  expect(box).not.toBeNull();
+  expect(box!.width).toBeGreaterThanOrEqual(44);
+  expect(box!.height).toBeGreaterThanOrEqual(44);
+});
+
 test("skipping is respected straight away and remembered", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: /skip, i know how to play/i }).click();
+  await page.getByRole("button", { name: "I know how to play", exact: true }).click();
   await expect(page.getByRole("radio", { name: "vs Computer", exact: true })).toBeVisible();
 
   await page.reload();

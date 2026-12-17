@@ -1,17 +1,10 @@
-import { Clock, Keyboard, Play, RotateCcw, Users } from "lucide-react";
+import { Clock, Play } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useStrings } from "@/i18n/language";
 import { PlayerSummaryCard } from "@/components/lobby/playerSettingsSheet";
 import type { Profile } from "./profileStep";
 import { ctaStyle } from "@/lib/ctaStyle";
 import { StepShell } from "./stepShell";
-
-const FACTS: { Icon: typeof Clock; titleKey: "ob.ready.fact1.title" | "ob.ready.fact2.title" | "ob.ready.fact3.title" | "ob.ready.fact4.title"; bodyKey: "ob.ready.fact1.body" | "ob.ready.fact2.body" | "ob.ready.fact3.body" | "ob.ready.fact4.body" }[] = [
-  { Icon: Clock, titleKey: "ob.ready.fact1.title", bodyKey: "ob.ready.fact1.body" },
-  { Icon: Keyboard, titleKey: "ob.ready.fact2.title", bodyKey: "ob.ready.fact2.body" },
-  { Icon: Users, titleKey: "ob.ready.fact3.title", bodyKey: "ob.ready.fact3.body" },
-  { Icon: RotateCcw, titleKey: "ob.ready.fact4.title", bodyKey: "ob.ready.fact4.body" },
-];
 
 export function ReadyStep({ profile, onStart }: { profile: Profile; onStart: () => void }) {
   const { t } = useStrings();
@@ -43,22 +36,13 @@ export function ReadyStep({ profile, onStart }: { profile: Profile; onStart: () 
           playerShape: profile.shape,
         }}
       />
-      <ul className="flex flex-col gap-4">
-        {FACTS.map(({ Icon, titleKey, bodyKey }) => (
-          <li key={titleKey} className="flex gap-3.5">
-            <span
-              aria-hidden="true"
-              className="glass-cell flex size-10 shrink-0 items-center justify-center rounded-xl text-muted-foreground"
-            >
-              <Icon className="size-5" />
-            </span>
-            <div className="min-w-0 flex-1">
-              <p className="text-base font-bold text-foreground">{t(titleKey)}</p>
-              <p className="mt-0.5 text-sm leading-relaxed text-muted-foreground">{t(bodyKey)}</p>
-            </div>
-          </li>
-        ))}
-      </ul>
+      <div className="flex items-start gap-2.5 px-1">
+        <Clock className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+        <p className="text-sm leading-relaxed text-muted-foreground">
+          <span className="font-semibold text-foreground">{t("ob.ready.fact1.title")}.</span>{" "}
+          {t("ob.ready.fact1.body")}
+        </p>
+      </div>
     </StepShell>
   );
 }

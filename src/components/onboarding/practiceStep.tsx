@@ -150,11 +150,7 @@ export function PracticeStep({
           >
             {replay ? t("ob.practice.backLobby") : t("ob.practice.continue")}
           </Button>
-        ) : (
-          <p className="py-3 text-center text-sm text-muted-foreground">
-            {t("ob.practice.tapHint")}
-          </p>
-        )
+        ) : null
       }
     >
       <div

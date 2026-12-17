@@ -73,7 +73,7 @@ describe("focus on game entry and exit", () => {
     render(<App />);
 
     fireEvent.click(
-      screen.getByRole("button", { name: /skip, i know how to play/i }),
+      screen.getByRole("button", { name: "I know how to play" }),
     );
 
     const startButton = await screen.findByRole("button", {

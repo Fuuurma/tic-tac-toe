@@ -135,7 +135,7 @@ describe("an invite that cannot be joined", () => {
 describe("leaving onboarding", () => {
   it("skipping lands in the lobby and is remembered across visits", () => {
     const first = render(<App />);
-    fireEvent.click(screen.getByRole("button", { name: /skip, i know how to play/i }));
+    fireEvent.click(screen.getByRole("button", { name: "I know how to play" }));
 
     expect(inLobby()).toBe(true);
     expect(window.localStorage.getItem(ONBOARDING_STORAGE_KEY)).toBe("skipped");
