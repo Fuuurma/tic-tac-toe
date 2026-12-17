@@ -250,6 +250,7 @@ function getBoardCellClassName({
 }: BoardCellProps): string {
   return cn(
     "relative flex aspect-square items-center justify-center rounded-xl transition-all duration-200",
+    "[&>*]:pointer-events-none",
     "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2",
     !isWinningCell && !isNextToRemove && !value && !(moveTarget && !isDisabled) && !(isHint && !isDisabled) && "glass-cell",
     !isDisabled && !value && "cursor-pointer motion-safe:active:scale-[0.97]",
