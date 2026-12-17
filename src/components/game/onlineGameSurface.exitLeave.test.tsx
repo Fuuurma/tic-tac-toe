@@ -292,9 +292,13 @@ function largeRenderGame(): GameState {
 }
 
 describe("OnlineGameSurface render work", () => {
-  it("does not re-render the board for unchanged room updates and renders exactly once for a move", () => {
+  const resetBoardMock = () => {
     boardMock.renders = 0;
     boardMock.lastProps = null;
+  };
+
+  it("does not re-render the board for unchanged room updates and renders exactly once for a move", () => {
+    resetBoardMock();
     const gameState = smallRenderGame();
     mocks.usePeerRoom.mockImplementation(() => renderWorkFrame(gameState));
     const onExit = vi.fn();
@@ -322,8 +326,7 @@ describe("OnlineGameSurface render work", () => {
   });
 
   it("does not re-render the board for unchanged updates on a large late-game board and renders exactly once for a move", () => {
-    boardMock.renders = 0;
-    boardMock.lastProps = null;
+    resetBoardMock();
     const gameState = largeRenderGame();
     mocks.usePeerRoom.mockImplementation(() => renderWorkFrame(gameState));
     const onExit = vi.fn();
@@ -351,8 +354,7 @@ describe("OnlineGameSurface render work", () => {
   });
 
   it("keeps slide selection derivations stable across unchanged updates on a late-game board", () => {
-    boardMock.renders = 0;
-    boardMock.lastProps = null;
+    resetBoardMock();
     const gameState = largeRenderGame();
     mocks.usePeerRoom.mockImplementation(() => renderWorkFrame(gameState));
     const onExit = vi.fn();
