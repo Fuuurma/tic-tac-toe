@@ -11,6 +11,7 @@ The game is for people who want a quick strategy round on their own, on a shared
 - **Play online.** A guest can start Quick Match, create and share a room, or join directly from an invite. While searching or hosting, they can play the computer without losing their place. A brief disconnect leaves time to reconnect. When a connection fails, the player can see what happened and take the next available action.
 - **Finish a round.** The board and interface show whose turn it is, which mark will disappear, and how the round ended. Players can see their saved record and start another round.
 - **Solve the daily puzzle.** Each day presents a Vanish position where X, to move, has a forced win in a few moves for the player to find.
+- **Open a shared challenge link.** A visitor who follows a `?puzzle=` link sees an offer to play the shared Vanish position against the Master AI on the side to move. A link that does not decode shows a calm note and the normal lobby instead.
 
 ## Design and release bar
 
