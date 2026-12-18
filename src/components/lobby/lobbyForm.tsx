@@ -10,6 +10,7 @@ import { TURN_DURATION_MS,
   PlayerSymbol,
   PlayerTypes,
   SymbolShape,
+  localIsoDate,
   oppositeColor,
   type AI_Difficulty as AI_DifficultyType,
   type GameMode,
@@ -51,9 +52,11 @@ import {
   TriangleAlert,
   Settings2,
   Crown,
+  CalendarDays,
   ChevronRight,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { dailyPuzzleMoves } from "@/game/dailyPuzzle";
 import { getOrCreateGuestIdentity, sanitizeDisplayName, saveDisplayName } from "@/lib/identity";
 import { loadPreferences, savePreferences } from "@/lib/preferences";
 import { HelpDrawer } from "@/components/game/helpDrawer";
@@ -378,6 +381,29 @@ export function LobbyForm({ roomInvite, initialOnlineSetup, onStart, onReplayTut
     });
   }, [payload, onStart]);
 
+  const startDailyPuzzle = useCallback(() => {
+    const err = validate(payload);
+    if (err) {
+      setError(err);
+      return;
+    }
+    setError(null);
+    saveDisplayName(payload.displayName);
+    const puzzle = dailyPuzzleMoves(localIsoDate());
+    onStart({
+      ...payload,
+      gameMode: GameModes.VS_COMPUTER,
+      variant: GameVariants.VANISH,
+      challenge: true,
+      ...(puzzle
+        ? { dailyPuzzle: true, turnDurationMs: null }
+        : {}),
+      aiDifficulty: AI_Difficulty.MASTER,
+      opponentType: PlayerTypes.COMPUTER,
+      onlineRoomId: "",
+    });
+  }, [payload, onStart]);
+
   const handleSubmit = useCallback(
     (event: React.FormEvent<HTMLFormElement>) => {
       event.preventDefault();
@@ -450,17 +476,30 @@ export function LobbyForm({ roomInvite, initialOnlineSetup, onStart, onReplayTut
           )}
 
           {gameMode === GameModes.VS_COMPUTER && (
-            <button
-              type="button"
-              onClick={startChallenge}
-              className={cn(
-                "glass-interactive flex w-full items-center gap-3 rounded-xl border border-black/10 px-4 py-2.5 text-left transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1 dark:border-white/10 max-sm:min-h-11",
-              )}
-            >
-              <Crown className="size-5 shrink-0 text-amber-500" aria-hidden="true" />
-              <span className="min-w-0 flex-1 text-sm font-semibold">{t("challenge.title")}</span>
-              <ChevronRight className="size-4 shrink-0 text-muted-foreground/70" aria-hidden="true" />
-            </button>
+            <>
+              <button
+                type="button"
+                onClick={startChallenge}
+                className={cn(
+                  "glass-interactive flex w-full items-center gap-3 rounded-xl border border-black/10 px-4 py-2.5 text-left transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1 dark:border-white/10 max-sm:min-h-11",
+                )}
+              >
+                <Crown className="size-5 shrink-0 text-amber-500" aria-hidden="true" />
+                <span className="min-w-0 flex-1 text-sm font-semibold">{t("challenge.title")}</span>
+                <ChevronRight className="size-4 shrink-0 text-muted-foreground/70" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                onClick={startDailyPuzzle}
+                className={cn(
+                  "glass-interactive flex w-full items-center gap-3 rounded-xl border border-black/10 px-4 py-2.5 text-left transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1 dark:border-white/10 max-sm:min-h-11",
+                )}
+              >
+                <CalendarDays className="size-5 shrink-0 text-amber-500" aria-hidden="true" />
+                <span className="min-w-0 flex-1 text-sm font-semibold">{t("daily.title")}</span>
+                <ChevronRight className="size-4 shrink-0 text-muted-foreground/70" aria-hidden="true" />
+              </button>
+            </>
           )}
 
           {gameMode === GameModes.ONLINE && (

@@ -226,6 +226,7 @@ export const es: Record<StringKey, string> = {
   "challenge.solved": "Resuelto en {count} jugadas (mejor: {best})",
   "challenge.solvedAssisted": "Resuelto con pistas",
   "challenge.held": "El Maestro resistió",
+  "daily.title": "Puzle diario",
   "game.slidePlace": "Desliza a una casilla resaltada",
   "game.rulesLabel": "Reglas: {variant}",
   "game.aiThinking": "La IA está pensando",

@@ -10,6 +10,7 @@ import {
   PlayerSymbol,
   PlayerTypes,
   SymbolShape,
+  localIsoDate,
   randomPlayerSymbol,
 } from "@/game/constants";
 import {
@@ -23,6 +24,7 @@ import {
   makeShift,
 } from "@/game/logic";
 import { getAIMove } from "@/game/ai";
+import { dailyPuzzleMoves } from "@/game/dailyPuzzle";
 import { selectionClick, selectionInteraction, selectionKey as selectionKeyFor, shiftTargets } from "@/lib/moveSelection";
 import {
   commitLocalMove,
@@ -42,6 +44,7 @@ export interface LocalGameInput {
   opponentType?: import("@/game/constants").PlayerType;
   variant?: import("@/game/constants").GameVariant;
   challenge?: boolean;
+  dailyPuzzle?: boolean;
   turnDurationMs?: number | null;
 }
 
@@ -59,6 +62,9 @@ function buildInitialState(input: LocalGameInput, humanSymbol: PlayerSymbol): Ga
     opponentType: input.opponentType,
     variant: input.variant,
     challenge: input.challenge,
+    initialMoves: input.dailyPuzzle
+      ? (dailyPuzzleMoves(localIsoDate()) ?? undefined)
+      : undefined,
     turnDurationMs: input.turnDurationMs,
   });
 }

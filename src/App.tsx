@@ -341,6 +341,7 @@ function LocalGameSurface({
       opponentType: opponentSettings.opponentType,
       variant: config.variant,
       challenge: config.challenge,
+      dailyPuzzle: config.dailyPuzzle,
       turnDurationMs: config.turnDurationMs,
     }),
     [
@@ -355,6 +356,7 @@ function LocalGameSurface({
       opponentSettings.opponentType,
       config.variant,
       config.challenge,
+      config.dailyPuzzle,
       config.turnDurationMs,
     ],
   );

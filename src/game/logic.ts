@@ -139,6 +139,7 @@ interface InitialGameStateInput {
   aiDifficulty?: AI_Difficulty;
   humanSymbol?: PlayerSymbol;
   opponentType?: PlayerType;
+  initialMoves?: Move[];
 }
 
 export const createInitialGameState = (
@@ -154,7 +155,7 @@ export const createInitialGameState = (
   const opponentIsX = opponentSymbol === PlayerSymbol.X;
   const humanShape = input.playerShape ?? PLAYER_CONFIG[humanSymbol].defaultShape;
   const opponentShape = input.opponentShape ?? PLAYER_CONFIG[opponentSymbol].defaultShape;
-  return {
+  const base: GameState = {
     ...state,
     gameStatus: GameStatus.ACTIVE,
     gameMode: input.gameMode,
@@ -186,6 +187,20 @@ export const createInitialGameState = (
         type: !opponentIsX ? opponentType : PlayerTypes.HUMAN,
       },
     },
+  };
+  if (!input.initialMoves || input.initialMoves.length === 0) return base;
+  let seeded = base;
+  for (const move of input.initialMoves) {
+    if (!isGameActive(seeded)) return base;
+    const next = applyMove(seeded, move, now);
+    if (!next) return base;
+    seeded = next;
+  }
+  if (!isGameActive(seeded)) return base;
+  return {
+    ...seeded,
+    turnTimeRemaining: base.turnTimeRemaining,
+    turnDeadlineAt: base.turnDeadlineAt,
   };
 };
 

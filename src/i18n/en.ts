@@ -225,6 +225,7 @@ export const en = {
   "challenge.solved": "Solved in {count} moves (best: {best})",
   "challenge.solvedAssisted": "Solved with hints",
   "challenge.held": "Master held",
+  "daily.title": "Daily puzzle",
   "game.slidePlace": "Slide to a highlighted cell",
   "game.rulesLabel": "Rules: {variant}",
   "game.aiThinking": "AI is thinking",

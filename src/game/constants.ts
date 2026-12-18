@@ -133,6 +133,7 @@ export interface GameSetup {
   gameMode: GameMode;
   variant: GameVariant;
   challenge?: boolean;
+  dailyPuzzle?: boolean;
   turnDurationMs?: number | null;
   aiDifficulty: AI_Difficulty;
   opponentName: string;
@@ -247,3 +248,9 @@ export const oppositeSymbol = (symbol: PlayerSymbol): PlayerSymbol =>
 
 export const randomPlayerSymbol = (): PlayerSymbol =>
   Math.random() < 0.5 ? PlayerSymbol.X : PlayerSymbol.O;
+
+export const localIsoDate = (date: Date = new Date()): string => {
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${date.getFullYear()}-${month}-${day}`;
+};
