@@ -10,6 +10,7 @@ The game is for people who want a quick strategy round on their own, on a shared
 - **Play on this device.** A player can choose a computer difficulty or hand the same device to another person. The installed app supports local play offline.
 - **Play online.** A guest can start Quick Match, create and share a room, or join directly from an invite. While searching or hosting, they can play the computer without losing their place. A brief disconnect leaves time to reconnect. When a connection fails, the player can see what happened and take the next available action.
 - **Finish a round.** The board and interface show whose turn it is, which mark will disappear, and how the round ended. Players can see their saved record and start another round.
+- **Solve the daily puzzle.** Each day presents a Vanish position where X, to move, has a forced win in a few moves for the player to find.
 
 ## Design and release bar
 
