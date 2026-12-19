@@ -1,5 +1,5 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Lightbulb, Loader2 } from "lucide-react";
+import { Lightbulb, Loader2, Share2 } from "lucide-react";
 import { ErrorBoundary } from "@/components/errorBoundary";
 import {
   AI_Difficulty,
@@ -11,6 +11,7 @@ import {
   PLAYER_CONFIG,
   PlayerSymbol,
   PlayerTypes,
+  localIsoDate,
   oppositeColor,
   type GameSetup,
 } from "@/game/constants";
@@ -32,6 +33,7 @@ import { BackgroundPattern } from "@/components/backgroundPattern";
 import { LocalBoard } from "@/components/game/localBoard";
 import { HelpDrawer } from "@/components/game/helpDrawer";
 import { PlayersPanel } from "@/components/game/playersPanel";
+import { Button } from "@/components/ui/button";
 import { PreferencesSheet } from "@/components/lobby/preferencesSheet";
 import {
   SettingsSheet,
@@ -45,6 +47,11 @@ import { commitLocalMove } from "@/hooks/localTurnTimer";
 import { requestSolutions } from "@/lib/solverClient";
 import { useChallenge } from "@/hooks/useChallenge";
 import { readChallengeBest, writeChallengeBest } from "@/lib/challengeBest";
+import {
+  dailyStreak,
+  hasSolvedDaily,
+  recordDailySolve,
+} from "@/lib/dailyPuzzleRecord";
 import { useGameStats } from "@/hooks/useGameStats";
 import { useRecordLocalResult } from "@/hooks/useRecordLocalResult";
 import { useDocumentHidden } from "@/hooks/useDocumentHidden";
@@ -442,18 +449,57 @@ function LocalGameSurface({
     if (prev === null || challengeXMoves < prev) writeChallengeBest(challengeXMoves);
   }, [challengeWon, challengeXMoves]);
 
+  const isDailyPuzzle = config.challenge === true && config.dailyPuzzle === true;
+  const dailyWon = challengeWon && config.dailyPuzzle === true;
+  useEffect(() => {
+    if (!dailyWon) return;
+    recordDailySolve(localIsoDate());
+  }, [dailyWon]);
+
+  const dailyToday = isDailyPuzzle ? localIsoDate() : null;
+  const dailyRecorded = dailyToday !== null && hasSolvedDaily(dailyToday);
+  const dailyStreakCount =
+    dailyToday === null
+      ? 0
+      : dailyStreak(dailyToday) + (dailyWon && !dailyRecorded ? 1 : 0);
+
   let challengeMessage: string | null = null;
   if (config.challenge === true && gameState.winner !== null) {
     if (gameState.winner !== humanSymbol) {
       challengeMessage = t("challenge.held");
     } else if (challenge?.assisted) {
-      challengeMessage = t("challenge.solvedAssisted");
+      challengeMessage = isDailyPuzzle
+        ? t("daily.solvedAssisted")
+        : t("challenge.solvedAssisted");
+    } else if (isDailyPuzzle) {
+      challengeMessage = t("daily.solved", { streak: dailyStreakCount });
     } else {
       const prev = readChallengeBest();
       const best = prev === null ? challengeXMoves : Math.min(prev, challengeXMoves);
       challengeMessage = t("challenge.solved", { count: challengeXMoves, best });
     }
   }
+
+  const canShareDaily =
+    typeof navigator !== "undefined" && typeof navigator.share === "function";
+  const showDailyShare =
+    isDailyPuzzle && gameState.winner !== null && canShareDaily;
+  const onShareDaily = async () => {
+    if (dailyToday === null) return;
+    try {
+      await navigator.share({
+        title: t("daily.shareTitle"),
+        text: t("daily.shareText", {
+          date: dailyToday,
+          streak: dailyStreakCount,
+        }),
+        url: `${window.location.origin}${window.location.pathname}`,
+      });
+    } catch {
+      return;
+    }
+  };
+
   const [panelPaused, setPanelPaused] = useState(false);
   const hidden = useDocumentHidden();
 
@@ -498,6 +544,20 @@ function LocalGameSurface({
           }}
           paused={paused}
         />
+        {showDailyShare && (
+          <div className="flex justify-center max-sm:order-4 max-sm:px-4 sm:mt-3">
+            <Button
+              type="button"
+              variant="glass"
+              size="sm"
+              onClick={onShareDaily}
+              className="w-full max-w-md max-sm:h-12 max-sm:text-sm sm:w-auto"
+            >
+              <Share2 className="size-3.5" aria-hidden="true" />
+              {t("online.share")}
+            </Button>
+          </div>
+        )}
       </div>
       <div className="flex min-h-0 flex-1 flex-col justify-center max-sm:order-5 landscape-short:min-w-0 landscape-short:flex-1">
         {challenge && (
