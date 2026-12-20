@@ -52,6 +52,7 @@ import {
   hasSolvedDaily,
   recordDailySolve,
 } from "@/lib/dailyPuzzleRecord";
+import { dailyPuzzleShareUrl } from "@/lib/dailyPuzzleLink";
 import { useGameStats } from "@/hooks/useGameStats";
 import { useRecordLocalResult } from "@/hooks/useRecordLocalResult";
 import { useDocumentHidden } from "@/hooks/useDocumentHidden";
@@ -493,7 +494,11 @@ function LocalGameSurface({
           date: dailyToday,
           streak: dailyStreakCount,
         }),
-        url: `${window.location.origin}${window.location.pathname}`,
+        url: dailyPuzzleShareUrl(
+          dailyToday,
+          window.location.origin,
+          window.location.pathname,
+        ),
       });
     } catch {
       return;

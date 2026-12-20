@@ -3,8 +3,22 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { IDENTITY_STORAGE_KEYS } from "@/lib/identity";
-import { GameVariants, localIsoDate } from "@/game/constants";
-import { legalMoves, type GameState } from "@/game/logic";
+import {
+  AI_Difficulty,
+  Color,
+  GameModes,
+  GameVariants,
+  PlayerSymbol,
+  PlayerTypes,
+  localIsoDate,
+} from "@/game/constants";
+import {
+  createInitialGameState,
+  isGameActive,
+  legalMoves,
+  type GameState,
+} from "@/game/logic";
+import { decodePuzzle } from "@/game/puzzleCode";
 import { solve } from "@/game/solver";
 import { dailyStreak, hasSolvedDaily, recordDailySolve } from "@/lib/dailyPuzzleRecord";
 
@@ -143,9 +157,35 @@ describe("daily puzzle solve record", () => {
     expect(payload.title).toBe("Tic Tac Toe — daily puzzle");
     expect(payload.text).toContain(todayIso());
     expect(payload.text).toContain("2");
-    expect(payload.url).toBe(
-      `${window.location.origin}${window.location.pathname}`,
+    const shareUrl = new URL(payload.url);
+    expect(shareUrl.origin).toBe(window.location.origin);
+    expect(shareUrl.pathname).toBe(window.location.pathname);
+    const code = shareUrl.searchParams.get("puzzle");
+    expect(code).not.toBeNull();
+    const decoded = decodePuzzle(code as string);
+    expect(decoded).not.toBeNull();
+    expect(decoded !== null && isGameActive(decoded)).toBe(true);
+    expect(decoded?.currentPlayer).toBe(PlayerSymbol.X);
+    expect(decoded?.variant).toBe(GameVariants.VANISH);
+    const expected = createInitialGameState(
+      {
+        gameMode: GameModes.VS_COMPUTER,
+        variant: GameVariants.VANISH,
+        challenge: true,
+        playerXName: "Human",
+        playerOName: "Master",
+        playerColor: Color.BLUE,
+        opponentColor: Color.RED,
+        humanSymbol: PlayerSymbol.X,
+        opponentType: PlayerTypes.COMPUTER,
+        aiDifficulty: AI_Difficulty.MASTER,
+        turnDurationMs: null,
+        initialMoves: DAILY_SEED.map((move) => ({ ...move })),
+      },
+      0,
     );
+    expect(decoded?.board).toEqual(expected.board);
+    expect(decoded?.moves).toEqual(expected.moves);
   });
 
   it("does not record an assisted daily win", () => {
