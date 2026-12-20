@@ -85,10 +85,18 @@ const freshVanishGame = (): GameState =>
 const copyMoves = (moves: readonly Move[]): Move[] =>
   moves.map((move) => ({ from: move.from, to: move.to }));
 
+export interface PuzzleRange {
+  minMovesLeft: number;
+  maxMovesLeft: number;
+}
+
+const DAILY_RANGE: PuzzleRange = { minMovesLeft: MIN_MOVES_LEFT, maxMovesLeft: MAX_MOVES_LEFT };
+
 const isPuzzlePosition = (
   state: GameState,
   historyLength: number,
   minHistoryLength: number,
+  range: PuzzleRange,
 ): boolean => {
   if (state.currentPlayer !== PlayerSymbol.X) return false;
   if (historyLength < minHistoryLength) return false;
@@ -97,8 +105,8 @@ const isPuzzlePosition = (
   return (
     status !== null &&
     status.forced &&
-    status.movesLeft >= MIN_MOVES_LEFT &&
-    status.movesLeft <= MAX_MOVES_LEFT
+    status.movesLeft >= range.minMovesLeft &&
+    status.movesLeft <= range.maxMovesLeft
   );
 };
 
@@ -108,12 +116,16 @@ interface PlayoutOptions {
   maxPlies: number;
 }
 
-const playoutPuzzle = (rng: Rng, options: PlayoutOptions): Move[] | null => {
+const playoutPuzzle = (
+  rng: Rng,
+  options: PlayoutOptions,
+  range: PuzzleRange,
+): Move[] | null => {
   let state = freshVanishGame();
   const history: Move[] = [];
   const candidates: Move[][] = [];
   for (let ply = 0; ply <= options.maxPlies; ply += 1) {
-    if (isPuzzlePosition(state, history.length, options.minHistoryLength)) {
+    if (isPuzzlePosition(state, history.length, options.minHistoryLength, range)) {
       candidates.push(copyMoves(history));
     }
     if (ply === options.maxPlies || !isGameActive(state)) break;
@@ -155,22 +167,28 @@ const verifiedFallback = (): Move[] | null => {
     if (!next) return null;
     state = next;
   }
-  return isPuzzlePosition(state, FALLBACK_MOVES.length, 0)
+  return isPuzzlePosition(state, FALLBACK_MOVES.length, 0, DAILY_RANGE)
     ? copyMoves(FALLBACK_MOVES)
     : null;
 };
 
-export const dailyPuzzleMoves = (isoDate: string): Move[] | null => {
-  if (!isValidIsoDate(isoDate)) return null;
+export const seededPuzzleMoves = (
+  seed: number,
+  range: PuzzleRange = DAILY_RANGE,
+): Move[] | null => {
   solve(GameVariants.VANISH);
-  const dateSeed = fnv1aHash(isoDate);
   let attempt = 0;
   for (const phase of SEARCH_PHASES) {
     for (let i = 0; i < phase.attempts; i += 1) {
-      const puzzle = playoutPuzzle(rngForAttempt(dateSeed, attempt), phase);
+      const puzzle = playoutPuzzle(rngForAttempt(seed >>> 0, attempt), phase, range);
       attempt += 1;
       if (puzzle) return copyMoves(puzzle);
     }
   }
-  return verifiedFallback();
+  return null;
+};
+
+export const dailyPuzzleMoves = (isoDate: string): Move[] | null => {
+  if (!isValidIsoDate(isoDate)) return null;
+  return seededPuzzleMoves(fnv1aHash(isoDate)) ?? verifiedFallback();
 };
