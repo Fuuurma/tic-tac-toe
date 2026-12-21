@@ -247,6 +247,8 @@ export const en = {
   "daily.solvedAssisted": "Solved with hints",
   "daily.shareTitle": "Tic Tac Toe — daily puzzle",
   "daily.shareText": "Solved the {date} daily puzzle — streak: {streak}. Think you can do it?",
+  "daily.shareCta": "Share today's puzzle",
+  "daily.shareInviteText": "Can you solve the {date} daily puzzle? It's a forced win.",
   "game.slidePlace": "Slide to a highlighted cell",
   "game.rulesLabel": "Rules: {variant}",
   "game.aiThinking": "AI is thinking",

@@ -248,6 +248,8 @@ export const es: Record<StringKey, string> = {
   "daily.solvedAssisted": "Resuelto con pistas",
   "daily.shareTitle": "Tic Tac Toe — puzle diario",
   "daily.shareText": "Resolví el puzle diario del {date} — racha: {streak}. ¿Puedes resolverlo?",
+  "daily.shareCta": "Compartir el puzle de hoy",
+  "daily.shareInviteText": "¿Puedes resolver el puzle diario del {date}? Es una victoria forzada.",
   "game.slidePlace": "Desliza a una casilla resaltada",
   "game.rulesLabel": "Reglas: {variant}",
   "game.aiThinking": "La IA está pensando",

@@ -55,10 +55,13 @@ import {
   Crown,
   CalendarDays,
   ChevronRight,
+  Share2,
   Zap,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { dailyPuzzleMoves } from "@/game/dailyPuzzle";
+import { dailyPuzzleCode, dailyPuzzleShareUrl } from "@/lib/dailyPuzzleLink";
+import { dailyStreak, hasSolvedDaily } from "@/lib/dailyPuzzleRecord";
 import { getOrCreateGuestIdentity, sanitizeDisplayName, saveDisplayName } from "@/lib/identity";
 import { loadPreferences, savePreferences } from "@/lib/preferences";
 import { HelpDrawer } from "@/components/game/helpDrawer";
@@ -407,6 +410,55 @@ export function LobbyForm({ roomInvite, initialOnlineSetup, onStart, onReplayTut
     });
   }, [payload, onStart]);
 
+  const todayIso = localIsoDate();
+  const dailySolved = hasSolvedDaily(todayIso);
+  const dailySolvedStreak = dailyStreak(todayIso);
+  const [dailyShareCopied, setDailyShareCopied] = useState(false);
+  const [dailyShareFailed, setDailyShareFailed] = useState(false);
+
+  const shareDailyPuzzle = useCallback(async () => {
+    const isoDate = localIsoDate();
+    if (dailyPuzzleCode(isoDate) === null) return;
+    const url = dailyPuzzleShareUrl(isoDate, window.location.origin, window.location.pathname);
+    if (!new URL(url).searchParams.get("puzzle")) return;
+
+    setDailyShareCopied(false);
+    setDailyShareFailed(false);
+
+    if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
+      try {
+        await navigator.share({
+          title: t("daily.shareTitle"),
+          text: t("daily.shareInviteText", { date: isoDate }),
+          url,
+        });
+      } catch (error) {
+        if (
+          typeof error === "object" &&
+          error !== null &&
+          "name" in error &&
+          error.name === "AbortError"
+        ) {
+          return;
+        }
+        setDailyShareFailed(true);
+      }
+      return;
+    }
+
+    if (typeof navigator === "undefined" || !navigator.clipboard?.writeText) {
+      setDailyShareFailed(true);
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(url);
+      setDailyShareCopied(true);
+      window.setTimeout(() => setDailyShareCopied(false), 2000);
+    } catch {
+      setDailyShareFailed(true);
+    }
+  }, []);
+
   const handleSubmit = useCallback(
     (event: React.FormEvent<HTMLFormElement>) => {
       event.preventDefault();
@@ -491,17 +543,47 @@ export function LobbyForm({ roomInvite, initialOnlineSetup, onStart, onReplayTut
                 <span className="min-w-0 flex-1 text-sm font-semibold">{t("challenge.title")}</span>
                 <ChevronRight className="size-4 shrink-0 text-muted-foreground/70" aria-hidden="true" />
               </button>
-              <button
-                type="button"
-                onClick={startDailyPuzzle}
-                className={cn(
-                  "glass-interactive flex w-full items-center gap-3 rounded-xl border border-black/10 px-4 py-2.5 text-left transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1 dark:border-white/10 max-sm:min-h-11",
+              <div className="flex flex-col gap-1.5">
+                <div className="flex items-stretch gap-2">
+                  <button
+                    type="button"
+                    onClick={startDailyPuzzle}
+                    className={cn(
+                      "glass-interactive flex min-w-0 flex-1 items-center gap-3 rounded-xl border border-black/10 px-4 py-2.5 text-left transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1 dark:border-white/10 max-sm:min-h-11",
+                    )}
+                  >
+                    <CalendarDays className="size-5 shrink-0 text-amber-500" aria-hidden="true" />
+                    <span className="min-w-0 flex-1 text-sm font-semibold">{t("daily.title")}</span>
+                    <ChevronRight className="size-4 shrink-0 text-muted-foreground/70" aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void shareDailyPuzzle()}
+                    aria-label={t("daily.shareCta")}
+                    title={t("daily.shareCta")}
+                    className={cn(
+                      "glass-interactive flex shrink-0 items-center justify-center rounded-xl border border-black/10 px-3 text-muted-foreground transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1 dark:border-white/10 max-sm:min-h-11",
+                    )}
+                  >
+                    <Share2 className="size-4" aria-hidden="true" />
+                  </button>
+                </div>
+                {dailySolved && (
+                  <p className="px-1 text-sm text-muted-foreground sm:text-xs">
+                    {t("daily.solved", { streak: dailySolvedStreak })}
+                  </p>
                 )}
-              >
-                <CalendarDays className="size-5 shrink-0 text-amber-500" aria-hidden="true" />
-                <span className="min-w-0 flex-1 text-sm font-semibold">{t("daily.title")}</span>
-                <ChevronRight className="size-4 shrink-0 text-muted-foreground/70" aria-hidden="true" />
-              </button>
+                {dailyShareCopied && (
+                  <p role="status" className="px-1 text-sm text-muted-foreground sm:text-xs">
+                    {t("queue.copiedShort")}
+                  </p>
+                )}
+                {dailyShareFailed && !dailyShareCopied && (
+                  <p role="status" className="px-1 text-sm text-destructive sm:text-xs">
+                    {t("queue.copyFailed")}
+                  </p>
+                )}
+              </div>
               <button
                 type="button"
                 onClick={() => setRushOpen(true)}
