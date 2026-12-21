@@ -26,6 +26,7 @@ import { OnboardingFlow } from "@/components/onboarding/onboardingFlow";
 import { BackgroundPattern } from "@/components/backgroundPattern";
 import { LocalBoard } from "@/components/game/localBoard";
 import { CoachPanel } from "@/components/game/coachPanel";
+import { SolverReviewStrip } from "@/components/solverReview";
 import { HelpDrawer } from "@/components/game/helpDrawer";
 import { PlayersPanel } from "@/components/game/playersPanel";
 import { Button } from "@/components/ui/button";
@@ -79,10 +80,25 @@ import { getOrCreateGuestIdentity, saveDisplayName } from "@/lib/identity";
 import { shouldShowOnboarding } from "@/lib/onboarding";
 import { loadPreferences, savePreferences } from "@/lib/preferences";
 import { t, useStrings } from "@/i18n/language";
+import { cn } from "@/lib/utils";
 
 const OnlineGameSurface = lazy(() =>
   import("./components/game/onlineGameSurface").then((m) => ({ default: m.OnlineGameSurface })),
 );
+
+const REVIEW_BOARD_COLUMN = "max-sm:group-has-[[data-solver-review]]/game:min-h-fit";
+
+const REVIEW_BOARD_FIT = [
+  "max-sm:group-has-[[data-solver-review]]/game:flex",
+  "max-sm:group-has-[[data-solver-review]]/game:min-h-48",
+  "max-sm:group-has-[[data-solver-review]]/game:flex-1",
+  "max-sm:group-has-[[data-solver-review]]/game:flex-col",
+  "max-sm:group-has-[[data-solver-review]]/game:justify-center",
+  "max-sm:group-has-[[data-solver-review]]/game:[container-type:size]",
+  "max-sm:group-has-[[data-solver-review]]/game:[--board-max:min(100%,100cqh)]",
+  "sm:group-has-[[data-solver-review]]/game:[--board-max:min(100%,calc(100dvh-20.5rem))]",
+  "landscape-short:group-has-[[data-solver-review]]/game:[--board-max:min(100%,calc(100dvh-4rem))]",
+].join(" ");
 
 type View = "onboarding" | "lobby" | "game";
 
@@ -576,7 +592,7 @@ function LocalGameSurface({
     // the player scrolls to find the bottom row against a 10s clock. Once
     // the viewport is wider than it is tall the column lays out side by
     // side instead, which is the wide axis finally being used.
-    <div className="relative flex h-full w-full max-w-md flex-col items-stretch gap-2 sm:h-auto sm:gap-3 landscape-short:max-w-3xl landscape-short:flex-row landscape-short:items-start">
+    <div className="group/game relative flex h-full w-full max-w-md flex-col items-stretch gap-2 sm:h-auto sm:gap-3 landscape-short:max-w-3xl landscape-short:flex-row landscape-short:items-start">
       <div className="max-sm:contents landscape-short:min-w-0 landscape-short:flex-1">
         <PlayersPanel
           gameState={gameState}
@@ -621,8 +637,9 @@ function LocalGameSurface({
             </Button>
           </div>
         )}
+        <SolverReviewStrip gameState={gameState} resumed={Boolean(resumeLocal)} />
       </div>
-      <div className="flex min-h-0 flex-1 flex-col justify-center max-sm:order-5 landscape-short:min-w-0 landscape-short:flex-1">
+      <div className={cn("flex min-h-0 flex-1 flex-col justify-center max-sm:order-5 landscape-short:min-w-0 landscape-short:flex-1", REVIEW_BOARD_COLUMN)}>
         {config.gameMode === GameModes.VS_COMPUTER &&
           config.variant === GameVariants.VANISH &&
           config.challenge !== true && (
@@ -643,17 +660,19 @@ function LocalGameSurface({
             onHint={challenge.requestHint}
           />
         )}
-        <LocalBoard
-          gameState={gameState}
-          paused={paused}
-          onCellClick={handleCellClick}
-          selectableIndices={selectableIndices}
-          selectedIndex={selectedIndex}
-          targetIndices={targetIndices}
-          targetsAreSlides={variantOf(gameState) === GameVariants.SLIDE}
-          hintIndex={challenge?.hintIndex ?? null}
-          onCancelSelection={cancelSelection}
-        />
+        <div className={REVIEW_BOARD_FIT}>
+          <LocalBoard
+            gameState={gameState}
+            paused={paused}
+            onCellClick={handleCellClick}
+            selectableIndices={selectableIndices}
+            selectedIndex={selectedIndex}
+            targetIndices={targetIndices}
+            targetsAreSlides={variantOf(gameState) === GameVariants.SLIDE}
+            hintIndex={challenge?.hintIndex ?? null}
+            onCancelSelection={cancelSelection}
+          />
+        </div>
       </div>
       <HelpDrawer
         inline
