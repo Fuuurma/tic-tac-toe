@@ -6,6 +6,7 @@ import { reviewGame, type ReviewGrade } from "@/game/review";
 import { t, useStrings } from "@/i18n/language";
 import type { StringKey } from "@/i18n/en";
 import { getBrowserSessionStorage } from "@/lib/storage";
+import { ChallengeShareButton } from "./challengeShareButton";
 
 const SOLVER_REVIEW_STORAGE_KEY = "tic-tac-toe:solver-review-log";
 
@@ -152,6 +153,19 @@ export function SolverReviewStrip({
     playAgain?.focus({ preventScroll: true });
   };
 
+  const turningPoint = useMemo(() => {
+    if (!review?.supported || !review.biggestSwing || start === null) return null;
+    let current = start;
+    for (let ply = 0; ply < review.biggestSwing.ply; ply += 1) {
+      const cell = cells[ply];
+      if (cell === undefined) return null;
+      const next = makeMove(current, cell, 0);
+      if (!next) return null;
+      current = next;
+    }
+    return current;
+  }, [review, start, cells]);
+
   if (!review?.supported || dismissed) return null;
 
   const decisive = review.biggestSwing;
@@ -184,6 +198,7 @@ export function SolverReviewStrip({
               ),
             )}
           </ul>
+          <ChallengeShareButton state={turningPoint} />
         </div>
         <button
           type="button"
