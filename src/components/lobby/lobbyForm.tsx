@@ -43,6 +43,7 @@ import {
 } from "./playerSettingsSheet";
 import { GameOptionsSheet, GameOptionsSummary } from "./gameOptionsSheet";
 import { PuzzleRushSheet } from "./puzzleRush";
+import { DailyArchive } from "./dailyArchive";
 import { PreferencesSheet } from "./preferencesSheet";
 import {
   Play,
@@ -584,6 +585,7 @@ export function LobbyForm({ roomInvite, initialOnlineSetup, onStart, onReplayTut
                   </p>
                 )}
               </div>
+              <DailyArchive />
               <button
                 type="button"
                 onClick={() => setRushOpen(true)}
