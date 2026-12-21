@@ -6,6 +6,7 @@ import {
   AI_Difficulty,
   GameModes,
   GameStatus,
+  GameVariants,
   PlayerSymbol,
   type PlayerSymbol as PlayerSymbolType,
 } from "@/game/constants";
@@ -59,6 +60,7 @@ describe("useRecordLocalResult", () => {
     expect(record.recordWin).toHaveBeenCalledWith({
       gameMode: GameModes.VS_COMPUTER,
       aiDifficulty: AI_Difficulty.HARD,
+      variant: GameVariants.VANISH,
     });
     expect(record.recordLoss).not.toHaveBeenCalled();
   });
@@ -91,7 +93,11 @@ describe("useRecordLocalResult", () => {
     const friend = (): GameState => ({ ...active(), gameMode: GameModes.VS_FRIEND, aiDifficulty: undefined });
     const { record, rerender } = setup(friend());
     rerender({ ...friend(), gameStatus: GameStatus.COMPLETED, winner: PlayerSymbol.X, moveCount: 5 });
-    expect(record.recordWin).toHaveBeenCalledWith({ gameMode: GameModes.VS_FRIEND, aiDifficulty: undefined });
+    expect(record.recordWin).toHaveBeenCalledWith({
+      gameMode: GameModes.VS_FRIEND,
+      aiDifficulty: undefined,
+      variant: GameVariants.VANISH,
+    });
   });
 
   it("attributes by the symbol the human actually holds after a reset", () => {

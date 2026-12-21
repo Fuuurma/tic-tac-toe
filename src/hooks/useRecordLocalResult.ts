@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import { GameModes, GameStatus, type PlayerSymbol } from "@/game/constants";
-import type { GameState } from "@/game/logic";
+import { variantOf, type GameState } from "@/game/logic";
 import type { useGameStats } from "./useGameStats";
 
 type Recorder = Pick<ReturnType<typeof useGameStats>, "recordWin" | "recordLoss">;
@@ -24,6 +24,7 @@ export function useRecordLocalResult(
 ) {
   const recordedGameId = useRef(-1);
   const { gameMode, gameStatus, moveCount, winner, aiDifficulty, challenge } = gameState;
+  const variant = variantOf(gameState);
 
   useEffect(() => {
     if (gameStatus === GameStatus.ACTIVE && moveCount === 0) {
@@ -37,8 +38,9 @@ export function useRecordLocalResult(
       gameMode,
       aiDifficulty: gameMode === GameModes.VS_COMPUTER ? aiDifficulty : undefined,
       challenge: gameMode === GameModes.VS_COMPUTER ? challenge : undefined,
+      variant,
     };
     if (winner === humanSymbol) recordWin(context);
     else recordLoss(context);
-  }, [gameMode, gameStatus, moveCount, winner, aiDifficulty, challenge, humanSymbol, recordWin, recordLoss]);
+  }, [gameMode, gameStatus, moveCount, winner, aiDifficulty, challenge, variant, humanSymbol, recordWin, recordLoss]);
 }

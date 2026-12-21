@@ -455,6 +455,7 @@ function useRecordOnlineResult(
   // terminal state cannot recount.
   const [seed] = useState(() => readOnlineSessionResultRecorded(roomId));
   const resultRecordedRef = useRef(seed);
+  const variant = variantOf(peer.state.gameState);
   useEffect(() => {
     const terminal =
       peer.state.gameState.winner !== null ||
@@ -475,9 +476,9 @@ function useRecordOnlineResult(
     }
     resultRecordedRef.current = true;
     if (peer.state.gameState.winner === localSymbol) {
-      recordWin({ gameMode: GameModes.ONLINE });
+      recordWin({ gameMode: GameModes.ONLINE, variant });
     } else {
-      recordLoss({ gameMode: GameModes.ONLINE });
+      recordLoss({ gameMode: GameModes.ONLINE, variant });
     }
     writeSession(true);
   }, [
@@ -485,6 +486,7 @@ function useRecordOnlineResult(
     peer.state.gameState.gameStatus,
     peer.state.status,
     localSymbol,
+    variant,
     recordWin,
     recordLoss,
     writeSession,

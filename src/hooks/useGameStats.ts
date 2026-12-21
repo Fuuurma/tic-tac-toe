@@ -2,7 +2,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   AI_Difficulty,
   GameModes,
+  GameVariants,
   type GameMode,
+  type GameVariant,
 } from "@/game/constants";
 import { getDifficultyLabel, getModeLabel, t } from "@/i18n/language";
 import { getOrCreateGuestIdentity } from "@/lib/identity";
@@ -26,6 +28,7 @@ interface StatsContext {
   gameMode: GameMode;
   aiDifficulty?: AI_Difficulty;
   challenge?: boolean;
+  variant?: GameVariant;
 }
 
 export interface GameStats {
@@ -35,11 +38,13 @@ export interface GameStats {
   currentWinStreak: number;
   bestWinStreak: number;
   breakdown: StatsBreakdown;
+  variantBreakdown?: StatsBreakdown;
 }
 
 interface PendingOutcome {
   key: string;
   won: boolean;
+  variant?: GameVariant;
 }
 
 interface StatsRecorder {
@@ -95,11 +100,32 @@ const readBreakdown = (raw: unknown): StatsBreakdown => {
   return breakdown;
 };
 
+const isGameVariant = (key: string): key is GameVariant =>
+  (Object.values(GameVariants) as string[]).includes(key);
+
+const readVariantBreakdown = (raw: unknown): StatsBreakdown | undefined => {
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
+    return undefined;
+  }
+  const breakdown: StatsBreakdown = {};
+  for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
+    if (!isGameVariant(key)) continue;
+    if (typeof value !== "object" || value === null) continue;
+    const bucket = value as Partial<StatsBucket>;
+    if (!isFiniteNonNegative(bucket.wins) || !isFiniteNonNegative(bucket.losses)) {
+      continue;
+    }
+    breakdown[key] = { wins: bucket.wins, losses: bucket.losses };
+  }
+  return breakdown;
+};
+
 const readStoredStats = (guestId: string): GameStats => {
   const raw = window.localStorage.getItem(storageKey(guestId));
   if (!raw) return DEFAULT_STATS;
   try {
     const parsed = JSON.parse(raw) as Partial<GameStats>;
+    const variantBreakdown = readVariantBreakdown(parsed.variantBreakdown);
     return {
       totalGames: isFiniteNonNegative(parsed.totalGames) ? parsed.totalGames : DEFAULT_STATS.totalGames,
       wins: isFiniteNonNegative(parsed.wins) ? parsed.wins : DEFAULT_STATS.wins,
@@ -108,6 +134,7 @@ const readStoredStats = (guestId: string): GameStats => {
       bestWinStreak: isFiniteNonNegative(parsed.bestWinStreak) ? parsed.bestWinStreak : DEFAULT_STATS.bestWinStreak,
       // Records written before the breakdown existed have no such field.
       breakdown: readBreakdown(parsed.breakdown),
+      ...(variantBreakdown === undefined ? {} : { variantBreakdown }),
     };
   } catch {
     return DEFAULT_STATS;
@@ -139,7 +166,8 @@ const isEmptyStats = (stats: GameStats): boolean =>
   stats.losses === 0 &&
   stats.currentWinStreak === 0 &&
   stats.bestWinStreak === 0 &&
-  Object.keys(stats.breakdown).length === 0;
+  Object.keys(stats.breakdown).length === 0 &&
+  Object.keys(stats.variantBreakdown ?? {}).length === 0;
 
 export const resetStats = (): boolean => {
   if (typeof window === "undefined") return false;
@@ -163,29 +191,39 @@ export const applyGame = (
   stats: GameStats,
   key: string,
   won: boolean,
+  variant?: GameVariant,
 ): GameStats => {
   const bucket = stats.breakdown[key] ?? DEFAULT_BUCKET;
+  const tally = (current: StatsBucket): StatsBucket => ({
+    wins: current.wins + (won ? 1 : 0),
+    losses: current.losses + (won ? 0 : 1),
+  });
   const breakdown = {
     ...stats.breakdown,
-    [key]: {
-      wins: bucket.wins + (won ? 1 : 0),
-      losses: bucket.losses + (won ? 0 : 1),
-    },
+    [key]: tally(bucket),
+  };
+  const variantBreakdown = variant
+    ? {
+        ...stats.variantBreakdown,
+        [variant]: tally(stats.variantBreakdown?.[variant] ?? DEFAULT_BUCKET),
+      }
+    : stats.variantBreakdown;
+  const next: GameStats = {
+    ...stats,
+    breakdown,
+    ...(variantBreakdown === undefined ? {} : { variantBreakdown }),
+    totalGames: stats.totalGames + 1,
   };
   if (won) {
     return {
-      ...stats,
-      breakdown,
-      totalGames: stats.totalGames + 1,
+      ...next,
       wins: stats.wins + 1,
       currentWinStreak: stats.currentWinStreak + 1,
       bestWinStreak: Math.max(stats.bestWinStreak, stats.currentWinStreak + 1),
     };
   }
   return {
-    ...stats,
-    breakdown,
-    totalGames: stats.totalGames + 1,
+    ...next,
     losses: stats.losses + 1,
     currentWinStreak: 0,
   };
@@ -196,7 +234,7 @@ const applyPending = (
   pending: PendingOutcome[],
 ): GameStats =>
   pending.reduce(
-    (stats, outcome) => applyGame(stats, outcome.key, outcome.won),
+    (stats, outcome) => applyGame(stats, outcome.key, outcome.won, outcome.variant),
     durable,
   );
 
@@ -227,12 +265,12 @@ export function useGameStats() {
       try {
         base = readStoredStats(guestId);
       } catch {
-        recorder.pending.push({ key, won });
+        recorder.pending.push({ key, won, variant: context.variant });
         setStats(applyPending(recorder.durable, recorder.pending));
         return;
       }
       recorder.durable = base;
-      recorder.pending.push({ key, won });
+      recorder.pending.push({ key, won, variant: context.variant });
       const merged = applyPending(base, recorder.pending);
       if (writeStats(guestId, merged)) {
         recorder.durable = merged;

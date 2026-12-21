@@ -7,7 +7,11 @@ import {
   useState,
 } from "react";
 import { BarChart3 } from "lucide-react";
-import type { GameMode } from "@/game/constants";
+import {
+  GameVariants,
+  type GameMode,
+  type GameVariant,
+} from "@/game/constants";
 import {
   breakdownRows,
   type GameStats,
@@ -54,6 +58,15 @@ const canHover = () =>
   typeof window.matchMedia !== "function" ||
   window.matchMedia("(hover: hover) and (pointer: fine)").matches;
 
+const variantLabel = (variant: GameVariant): string =>
+  variant === GameVariants.MOVE
+    ? t("variant.move")
+    : variant === GameVariants.SLIDE
+      ? t("variant.slide")
+      : t("variant.vanish");
+
+const EMPTY_BUCKET: StatsBucket = { wins: 0, losses: 0 };
+
 export function RecordBreakdown({
   stats,
   gameMode,
@@ -65,6 +78,8 @@ export function RecordBreakdown({
   const wrapperRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const rows = breakdownRows(stats, gameMode);
+  const hasVariantRecord =
+    Object.keys(stats.variantBreakdown ?? {}).length > 0;
   const open = (hovered || pinned) && rows.length > 0;
 
   // Anchor-relative offset, in px. Null until measured: the panel stays
@@ -220,6 +235,32 @@ export function RecordBreakdown({
               </div>
             ))}
           </dl>
+          {hasVariantRecord && (
+            <section className="mt-2 border-t border-black/10 pt-1.5 dark:border-white/10">
+              <h3 className="mb-1 text-xs font-semibold text-muted-foreground">
+                {t("variant.group")}
+              </h3>
+              <dl className="flex flex-col gap-1.5">
+                {Object.values(GameVariants).map((variant) => (
+                  <div
+                    key={variant}
+                    className="flex items-baseline justify-between gap-4 text-xs"
+                  >
+                    <dt className="text-muted-foreground">
+                      {variantLabel(variant)}
+                    </dt>
+                    <dd>
+                      <BucketTally
+                        bucket={
+                          stats.variantBreakdown?.[variant] ?? EMPTY_BUCKET
+                        }
+                      />
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
+          )}
         </div>
       )}
     </div>
