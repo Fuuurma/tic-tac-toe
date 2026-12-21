@@ -25,6 +25,7 @@ import { ChallengeLinkOffer } from "@/components/lobby/challengeLinkOffer";
 import { OnboardingFlow } from "@/components/onboarding/onboardingFlow";
 import { BackgroundPattern } from "@/components/backgroundPattern";
 import { LocalBoard } from "@/components/game/localBoard";
+import { CoachPanel } from "@/components/game/coachPanel";
 import { HelpDrawer } from "@/components/game/helpDrawer";
 import { PlayersPanel } from "@/components/game/playersPanel";
 import { Button } from "@/components/ui/button";
@@ -388,6 +389,7 @@ function LocalGameSurface({
   const [preferencesOpen, setPreferencesOpen] = useState(false);
   const [settingsTab, setSettingsTab] = useState<SettingsTab>("player");
   const [howToPlayOpen, setHowToPlayOpen] = useState(false);
+  const [coachEnabled, setCoachEnabled] = useState(true);
 
   // Settings edits made mid-game persist like lobby edits do, so the next
   // match reopens with the same setup.
@@ -621,6 +623,16 @@ function LocalGameSurface({
         )}
       </div>
       <div className="flex min-h-0 flex-1 flex-col justify-center max-sm:order-5 landscape-short:min-w-0 landscape-short:flex-1">
+        {config.gameMode === GameModes.VS_COMPUTER &&
+          config.variant === GameVariants.VANISH &&
+          config.challenge !== true && (
+            <CoachPanel
+              gameState={gameState}
+              humanSymbol={humanSymbol}
+              enabled={coachEnabled}
+              onToggle={() => setCoachEnabled((on) => !on)}
+            />
+          )}
         {challenge && (
           <ChallengeStrip
             started={gameState.moves[PlayerSymbol.X].length > 0}
