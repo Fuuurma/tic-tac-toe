@@ -26,6 +26,12 @@ import {
   type GameState,
 } from "@/game/logic";
 import { getAIMove } from "@/game/ai";
+import { dailyPuzzleMoves } from "@/game/dailyPuzzle";
+import {
+  SolverReviewStrip,
+  advanceMoveRecord,
+  initialMoveRecord,
+} from "@/components/solverReview";
 import { LobbyForm, type LobbyFormPayload } from "@/components/lobby/lobbyForm";
 import { ChallengeLinkOffer } from "@/components/lobby/challengeLinkOffer";
 import { OnboardingFlow } from "@/components/onboarding/onboardingFlow";
@@ -467,6 +473,17 @@ function LocalGameSurface({
   const { stats } = gameStats;
   useRecordLocalResult(gameState, humanSymbol, gameStats);
   const challenge = useChallenge(gameState, config.challenge === true);
+  const dailySeed = useMemo(
+    () => (config.dailyPuzzle ? dailyPuzzleMoves(localIsoDate()) : null),
+    [config.dailyPuzzle],
+  );
+  const [moveRecord, setMoveRecord] = useState(() =>
+    initialMoveRecord(gameState, dailySeed),
+  );
+  const nextMoveRecord = advanceMoveRecord(moveRecord, gameState, dailySeed);
+  if (nextMoveRecord !== moveRecord) {
+    setMoveRecord(nextMoveRecord);
+  }
 
   useEffect(() => {
     if (gameState.gameStatus === GameStatus.ACTIVE && gameState.moveCount > 0) {
@@ -607,6 +624,11 @@ function LocalGameSurface({
             </Button>
           </div>
         )}
+        <SolverReviewStrip
+          gameState={gameState}
+          initialState={nextMoveRecord.complete ? nextMoveRecord.initial : null}
+          moves={nextMoveRecord.moves}
+        />
       </div>
       <div className="flex min-h-0 flex-1 flex-col justify-center max-sm:order-5 landscape-short:min-w-0 landscape-short:flex-1">
         {challenge && (
