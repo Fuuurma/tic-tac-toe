@@ -75,6 +75,12 @@ import {
   loadHostSnapshot,
   type HostSnapshot,
 } from "@/lib/hostSnapshot";
+import {
+  clearLocalGameSnapshot,
+  loadLocalGameSnapshot,
+  saveLocalGameSnapshot,
+  type LocalGameSnapshot,
+} from "@/lib/localGameSnapshot";
 import { getOrCreateGuestIdentity, saveDisplayName } from "@/lib/identity";
 import { shouldShowOnboarding } from "@/lib/onboarding";
 import { loadPreferences, savePreferences } from "@/lib/preferences";
@@ -171,11 +177,15 @@ export default function App() {
       ? snapshot
       : null;
   });
+  const [resumedLocal, setResumedLocal] = useState<LocalGameSnapshot | null>(() => {
+    if (roomInvite.present || challengeArrived || resumedSession || resumedHost) return null;
+    return loadLocalGameSnapshot();
+  });
   // Decided once, before anything below can create an identity. Someone
   // arriving on an invite link came to join a room, not to be walked through
   // the game; they can replay the tutorial from the lobby's help.
   const [view, setView] = useState<View>(() =>
-    resumedSession || resumedHost
+    resumedSession || resumedHost || resumedLocal
       ? "game"
       : !roomInvite.present && !challengeArrived && shouldShowOnboarding()
         ? "onboarding"
@@ -187,7 +197,9 @@ export default function App() {
       ? resumedGameSetup(resumedSession)
       : resumedHost
         ? resumedHostGameSetup(resumedHost)
-        : null,
+        : resumedLocal
+          ? resumedLocal.setup
+          : null,
   );
   const [lastOnlineSetup, setLastOnlineSetup] = useState<GameSetup | null>(null);
   const [puzzleGame, setPuzzleGame] = useState<GameState | null>(null);
@@ -214,6 +226,7 @@ export default function App() {
     // the eleven-field copy that used to live here is what let the two
     // declarations drift apart.
     setFocusLobbyStart(false);
+    setResumedLocal(null);
     setLastOnlineSetup(
       payload.gameMode === GameModes.ONLINE
         ? payload.onlineAction === "quick"
@@ -230,6 +243,7 @@ export default function App() {
 
   const handlePlayChallenge = useCallback((state: GameState) => {
     setFocusLobbyStart(false);
+    setResumedLocal(null);
     setPuzzleGame(puzzleGameState(state, puzzleIdentity()));
     setView("game");
   }, []);
@@ -237,6 +251,8 @@ export default function App() {
   const handleExit = () => {
     clearOnlineSession();
     clearHostSnapshot();
+    clearLocalGameSnapshot();
+    setResumedLocal(null);
     setFocusLobbyStart(true);
     setView("lobby");
     setConfig(null);
@@ -294,6 +310,7 @@ export default function App() {
               <GameView
                 key={`${config.gameMode}:${config.displayName}:${config.opponentName}:${config.onlineRoomId}`}
                 config={config}
+                resumeLocal={resumedLocal}
                 onExit={handleExit}
               />
             </Suspense>
@@ -304,13 +321,22 @@ export default function App() {
   );
 }
 
-function GameView({ config, onExit }: { config: GameSetup; onExit: () => void }) {
+function GameView({
+  config,
+  resumeLocal,
+  onExit,
+}: {
+  config: GameSetup;
+  resumeLocal?: LocalGameSnapshot | null;
+  onExit: () => void;
+}) {
   const isOnline = config.gameMode === GameModes.ONLINE;
 
   if (!isOnline) {
     return (
       <LocalGameSurface
         config={config}
+        resumeLocal={resumeLocal}
         onExit={onExit}
       />
     );
@@ -335,9 +361,11 @@ function GameView({ config, onExit }: { config: GameSetup; onExit: () => void })
 
 function LocalGameSurface({
   config,
+  resumeLocal,
   onExit,
 }: {
   config: GameSetup;
+  resumeLocal?: LocalGameSnapshot | null;
   onExit: () => void;
 }) {
   const [playerSettings, setPlayerSettings] = useState<PlayerSettings>({
@@ -413,6 +441,7 @@ function LocalGameSurface({
       challenge: config.challenge,
       dailyPuzzle: config.dailyPuzzle,
       turnDurationMs: config.turnDurationMs,
+      resume: resumeLocal,
     }),
     [
       config.gameMode,
@@ -428,6 +457,7 @@ function LocalGameSurface({
       config.challenge,
       config.dailyPuzzle,
       config.turnDurationMs,
+      resumeLocal,
     ],
   );
   // The local game's status line renders from `gameState.turnNotice` (see
@@ -437,6 +467,20 @@ function LocalGameSurface({
   const { stats } = gameStats;
   useRecordLocalResult(gameState, humanSymbol, gameStats);
   const challenge = useChallenge(gameState, config.challenge === true);
+
+  useEffect(() => {
+    if (gameState.gameStatus === GameStatus.ACTIVE && gameState.moveCount > 0) {
+      saveLocalGameSnapshot({
+        version: 1,
+        savedAtIso: localIsoDate(),
+        setup: config,
+        humanSymbol,
+        gameState,
+      });
+    } else {
+      clearLocalGameSnapshot();
+    }
+  }, [config, gameState, humanSymbol]);
 
   const challengeWon =
     config.challenge === true &&

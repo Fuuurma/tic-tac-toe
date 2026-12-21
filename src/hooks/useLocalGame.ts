@@ -26,6 +26,7 @@ import {
 import { getAIMove } from "@/game/ai";
 import { dailyPuzzleMoves } from "@/game/dailyPuzzle";
 import { selectionClick, selectionInteraction, selectionKey as selectionKeyFor, shiftTargets } from "@/lib/moveSelection";
+import { restoreLocalGameClock, type LocalGameSnapshot } from "@/lib/localGameSnapshot";
 import {
   commitLocalMove,
   startLocalTurnTimer,
@@ -46,6 +47,7 @@ export interface LocalGameInput {
   challenge?: boolean;
   dailyPuzzle?: boolean;
   turnDurationMs?: number | null;
+  resume?: LocalGameSnapshot | null;
 }
 
 function buildInitialState(input: LocalGameInput, humanSymbol: PlayerSymbol): GameState {
@@ -70,11 +72,18 @@ function buildInitialState(input: LocalGameInput, humanSymbol: PlayerSymbol): Ga
 }
 
 export function useLocalGame(input: LocalGameInput) {
+  const resumed = input.resume ?? null;
   const [humanSymbol, setHumanSymbol] = useState<PlayerSymbol>(() =>
-    input.challenge ? PlayerSymbol.X : randomPlayerSymbol(),
+    resumed
+      ? resumed.humanSymbol
+      : input.challenge
+        ? PlayerSymbol.X
+        : randomPlayerSymbol(),
   );
   const [gameState, setGameState] = useState<GameState>(() =>
-    buildInitialState(input, humanSymbol),
+    resumed
+      ? restoreLocalGameClock(resumed.gameState)
+      : buildInitialState(input, humanSymbol),
   );
   const [roundId, setRoundId] = useState(0);
   const [paused, setPausedState] = useState(false);
