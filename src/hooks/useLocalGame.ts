@@ -48,6 +48,7 @@ export interface LocalGameInput {
   dailyPuzzle?: boolean;
   turnDurationMs?: number | null;
   resume?: LocalGameSnapshot | null;
+  seeded?: GameState | null;
 }
 
 function buildInitialState(input: LocalGameInput, humanSymbol: PlayerSymbol): GameState {
@@ -73,17 +74,20 @@ function buildInitialState(input: LocalGameInput, humanSymbol: PlayerSymbol): Ga
 
 export function useLocalGame(input: LocalGameInput) {
   const resumed = input.resume ?? null;
+  const seeded = input.seeded ?? null;
   const [humanSymbol, setHumanSymbol] = useState<PlayerSymbol>(() =>
     resumed
       ? resumed.humanSymbol
-      : input.challenge
-        ? PlayerSymbol.X
-        : randomPlayerSymbol(),
+      : seeded
+        ? seeded.currentPlayer
+        : input.challenge
+          ? PlayerSymbol.X
+          : randomPlayerSymbol(),
   );
   const [gameState, setGameState] = useState<GameState>(() =>
     resumed
       ? restoreLocalGameClock(resumed.gameState)
-      : buildInitialState(input, humanSymbol),
+      : seeded ?? buildInitialState(input, humanSymbol),
   );
   const [roundId, setRoundId] = useState(0);
   const [paused, setPausedState] = useState(false);
@@ -182,10 +186,14 @@ export function useLocalGame(input: LocalGameInput) {
     // the game state together. Without this, humanSymbol would stay stale
     // after a reset and recordWin/recordLoss would attribute the result to
     // the wrong player.
-    const newSymbol = input.challenge ? PlayerSymbol.X : randomPlayerSymbol();
+    const newSymbol = input.seeded
+      ? input.seeded.currentPlayer
+      : input.challenge
+        ? PlayerSymbol.X
+        : randomPlayerSymbol();
     setHumanSymbol(newSymbol);
     setRoundId((id) => id + 1);
-    setGameState(buildInitialState(input, newSymbol));
+    setGameState(input.seeded ?? buildInitialState(input, newSymbol));
     // The fresh game is ACTIVE again, so gameIsActive stays true and the
     // active-game effect never re-runs to restart the interval stopped
     // above — without this the reset game's turns never expire.

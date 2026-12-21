@@ -130,6 +130,12 @@ export const es: Record<StringKey, string> = {
   "lobby.defaultAI": "IA",
   "lobby.defaultPlayer2": "Jugador 2",
 
+  "puzzleOffer.title": "Puzle compartido",
+  "puzzleOffer.body": "Una posición de Vanish que alguien ha compartido contigo: te toca mover.",
+  "puzzleOffer.play": "Jugar este puzle",
+  "puzzleOffer.invalidTitle": "Este enlace de puzle no es válido",
+  "puzzleOffer.invalidBody": "Puede estar incompleto o desactualizado. El lobby de abajo funciona con normalidad.",
+
   "settings.playersTitle": "Jugadores",
   "settings.title": "Ajustes",
   "settings.tabs": "Pestañas de ajustes",

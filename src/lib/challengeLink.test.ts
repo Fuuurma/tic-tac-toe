@@ -148,7 +148,7 @@ describe("puzzleGameState", () => {
     expect(seeded.players[PlayerSymbol.X].type).toBe(PlayerTypes.COMPUTER);
   });
 
-  it("keeps the decoded position and clock untouched", () => {
+  it("keeps the decoded position and pins the shared-puzzle clock", () => {
     const state = decodePuzzle(X_TO_MOVE_CODE)!;
     const seeded = puzzleGameState(state, identity);
     expect(seeded.board).toEqual(state.board);
@@ -161,5 +161,21 @@ describe("puzzleGameState", () => {
     expect(seeded.aiDifficulty).toBe(AI_Difficulty.MASTER);
     expect(seeded.turnDurationMs).toBeNull();
     expect(seeded.challenge).toBe(state.challenge);
+  });
+
+  it("drops challenge mode and any clock so a shared puzzle records nothing", () => {
+    const state = {
+      ...decodePuzzle(X_TO_MOVE_CODE)!,
+      challenge: true,
+      turnDurationMs: 10_000,
+      turnTimeRemaining: 9_000,
+      turnDeadlineAt: 123,
+    };
+    const seeded = puzzleGameState(state, identity);
+    expect(seeded.challenge).toBeUndefined();
+    expect(seeded.turnDurationMs).toBeNull();
+    expect(seeded.turnTimeRemaining).toBeUndefined();
+    expect(seeded.turnDeadlineAt).toBeUndefined();
+    expect(seeded.aiDifficulty).toBe(AI_Difficulty.MASTER);
   });
 });

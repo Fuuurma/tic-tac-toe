@@ -15,6 +15,7 @@ import {
   PlayerTypes,
 } from "@/game/constants";
 import { IDENTITY_STORAGE_KEYS } from "@/lib/identity";
+import { setLocale } from "@/i18n/language";
 
 vi.mock("@/components/backgroundPattern", () => ({ BackgroundPattern: () => null }));
 
@@ -88,7 +89,10 @@ const readyLink = (state: GameState): ChallengeLink => ({
 const { default: App } = await import("../../App");
 
 describe("ChallengeLinkOffer", () => {
-  afterEach(cleanup);
+  afterEach(() => {
+    cleanup();
+    setLocale("en");
+  });
 
   it("renders nothing when no puzzle param is present", () => {
     const { container } = render(
@@ -122,6 +126,29 @@ describe("ChallengeLinkOffer", () => {
     );
     expect(onPlay).toHaveBeenCalledTimes(1);
     expect(onPlay).toHaveBeenCalledWith(X_TO_MOVE_STATE);
+  });
+
+  it("follows the active locale for the offer and the invalid-code recovery", () => {
+    setLocale("es");
+    const { unmount } = render(
+      <ChallengeLinkOffer
+        link={readyLink(X_TO_MOVE_STATE)}
+        onPlay={vi.fn()}
+      />,
+    );
+    expect(screen.getByText("Puzle compartido")).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: "Jugar este puzle" }),
+    ).toBeTruthy();
+    unmount();
+
+    render(
+      <ChallengeLinkOffer link={{ kind: "invalid" }} onPlay={vi.fn()} />,
+    );
+    expect(
+      screen.getByText("Este enlace de puzle no es válido"),
+    ).toBeTruthy();
+    expect(screen.getByText(/funciona con normalidad/)).toBeTruthy();
   });
 });
 
