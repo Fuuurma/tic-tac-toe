@@ -1,10 +1,8 @@
-import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from "react";
 import { Lightbulb, Loader2, Share2 } from "lucide-react";
 import { ErrorBoundary } from "@/components/errorBoundary";
 import {
   AI_Difficulty,
-  AI_MOVE_DELAY_JITTER_MS,
-  AI_MOVE_DELAY_MS,
   GameModes,
   GameVariants,
   GameStatus,
@@ -17,15 +15,11 @@ import {
 } from "@/game/constants";
 
 import {
-  applyMove,
-  isGameActive,
-  isValidMove,
-  makeMove,
+  freshGameState,
   turnDurationOf,
   variantOf,
   type GameState,
 } from "@/game/logic";
-import { getAIMove } from "@/game/ai";
 import { LobbyForm, type LobbyFormPayload } from "@/components/lobby/lobbyForm";
 import { ChallengeLinkOffer } from "@/components/lobby/challengeLinkOffer";
 import { OnboardingFlow } from "@/components/onboarding/onboardingFlow";
@@ -43,7 +37,6 @@ import {
 } from "@/components/lobby/playerSettingsSheet";
 import { setUpdatePromptGameActive } from "@/components/updatePromptStore";
 import { useLocalGame } from "@/hooks/useLocalGame";
-import { commitLocalMove } from "@/hooks/localTurnTimer";
 import { requestSolutions } from "@/lib/solverClient";
 import { useChallenge } from "@/hooks/useChallenge";
 import { readChallengeBest, writeChallengeBest } from "@/lib/challengeBest";
@@ -91,6 +84,8 @@ const OnlineGameSurface = lazy(() =>
 );
 
 type View = "onboarding" | "lobby" | "game";
+
+const NO_RECORD_STATE = freshGameState();
 
 function resumedGameSetup(session: OnlineSession): GameSetup {
   return {
@@ -202,7 +197,6 @@ export default function App() {
           : null,
   );
   const [lastOnlineSetup, setLastOnlineSetup] = useState<GameSetup | null>(null);
-  const [puzzleGame, setPuzzleGame] = useState<GameState | null>(null);
   const [focusLobbyStart, setFocusLobbyStart] = useState(false);
 
   useEffect(() => {
@@ -244,7 +238,23 @@ export default function App() {
   const handlePlayChallenge = useCallback((state: GameState) => {
     setFocusLobbyStart(false);
     setResumedLocal(null);
-    setPuzzleGame(puzzleGameState(state, puzzleIdentity()));
+    const identity = puzzleIdentity();
+    setConfig({
+      displayName: identity.displayName,
+      color: identity.color,
+      opponentColor: identity.opponentColor,
+      playerShape: identity.playerShape,
+      opponentShape: identity.opponentShape,
+      gameMode: GameModes.VS_COMPUTER,
+      variant: variantOf(state),
+      aiDifficulty: AI_Difficulty.MASTER,
+      opponentName: identity.opponentName,
+      opponentType: PlayerTypes.COMPUTER,
+      onlineRoomId: "",
+      onlineAction: "create",
+      turnDurationMs: null,
+      seeded: puzzleGameState(state, identity),
+    });
     setView("game");
   }, []);
 
@@ -256,7 +266,6 @@ export default function App() {
     setFocusLobbyStart(true);
     setView("lobby");
     setConfig(null);
-    setPuzzleGame(null);
   };
 
   return (
@@ -298,11 +307,6 @@ export default function App() {
               />
             </div>
           </div>
-        )}
-        {view === "game" && puzzleGame && (
-          <ErrorBoundary>
-            <PuzzleGameSurface state={puzzleGame} onExit={handleExit} />
-          </ErrorBoundary>
         )}
         {view === "game" && config && (
           <ErrorBoundary>
@@ -426,6 +430,7 @@ function LocalGameSurface({
     [opponentSettings.opponentColor, playerSettings],
   );
 
+  const sharedPuzzle = config.seeded !== undefined;
   const input = useMemo(
     () => ({
       gameMode: config.gameMode as typeof GameModes.VS_COMPUTER | typeof GameModes.VS_FRIEND,
@@ -442,6 +447,7 @@ function LocalGameSurface({
       dailyPuzzle: config.dailyPuzzle,
       turnDurationMs: config.turnDurationMs,
       resume: resumeLocal,
+      seeded: config.seeded,
     }),
     [
       config.gameMode,
@@ -457,6 +463,7 @@ function LocalGameSurface({
       config.challenge,
       config.dailyPuzzle,
       config.turnDurationMs,
+      config.seeded,
       resumeLocal,
     ],
   );
@@ -465,10 +472,15 @@ function LocalGameSurface({
   const { gameState, humanSymbol, handleCellClick, handleReset, exit, setPaused, paused, selectableIndices, selectedIndex, cancelSelection, targetIndices } = useLocalGame(input);
   const gameStats = useGameStats();
   const { stats } = gameStats;
-  useRecordLocalResult(gameState, humanSymbol, gameStats);
+  useRecordLocalResult(
+    sharedPuzzle ? NO_RECORD_STATE : gameState,
+    humanSymbol,
+    gameStats,
+  );
   const challenge = useChallenge(gameState, config.challenge === true);
 
   useEffect(() => {
+    if (sharedPuzzle) return;
     if (gameState.gameStatus === GameStatus.ACTIVE && gameState.moveCount > 0) {
       saveLocalGameSnapshot({
         version: 1,
@@ -480,7 +492,7 @@ function LocalGameSurface({
     } else {
       clearLocalGameSnapshot();
     }
-  }, [config, gameState, humanSymbol]);
+  }, [sharedPuzzle, config, gameState, humanSymbol]);
 
   const challengeWon =
     config.challenge === true &&
@@ -761,133 +773,3 @@ function GameSurfaceFallback() {
   );
 }
 
-function usePuzzleGame(initialState: GameState) {
-  const [gameState, setGameState] = useState(initialState);
-  const [paused, setPausedState] = useState(false);
-  const pausedRef = useRef(false);
-  const aiTimeoutRef = useRef<number | null>(null);
-  const gameStateRef = useRef(gameState);
-
-  useEffect(() => {
-    gameStateRef.current = gameState;
-  }, [gameState]);
-
-  const setPaused = useCallback((target: boolean) => {
-    if (pausedRef.current === target) return;
-    pausedRef.current = target;
-    setPausedState(target);
-  }, []);
-
-  const handleCellClick = useCallback((index: number) => {
-    if (pausedRef.current) return;
-    setGameState((prev) => {
-      if (prev.players[prev.currentPlayer].type === PlayerTypes.COMPUTER) return prev;
-      if (!isValidMove(prev, index, prev.currentPlayer)) return prev;
-      return makeMove(prev, index) ?? prev;
-    });
-  }, []);
-
-  const handleReset = useCallback(() => {
-    if (aiTimeoutRef.current !== null) {
-      window.clearTimeout(aiTimeoutRef.current);
-      aiTimeoutRef.current = null;
-    }
-    setGameState(initialState);
-  }, [initialState]);
-
-  const currentPlayerType = gameState.players[gameState.currentPlayer].type;
-
-  useEffect(() => {
-    if (
-      !paused &&
-      gameState.gameStatus === GameStatus.ACTIVE &&
-      currentPlayerType === PlayerTypes.COMPUTER
-    ) {
-      if (aiTimeoutRef.current !== null) {
-        window.clearTimeout(aiTimeoutRef.current);
-      }
-      const scheduledSymbol = gameState.currentPlayer;
-      aiTimeoutRef.current = window.setTimeout(() => {
-        const prev = gameStateRef.current;
-        if (!isGameActive(prev)) return;
-        if (prev.currentPlayer !== scheduledSymbol) return;
-        if (prev.players[prev.currentPlayer].type !== PlayerTypes.COMPUTER) return;
-        const move = getAIMove(
-          prev,
-          prev.aiDifficulty ?? AI_Difficulty.MASTER,
-          scheduledSymbol,
-        );
-        if (move === null) return;
-        const next = applyMove(prev, move);
-        if (!next) return;
-        commitLocalMove({ setGameState }, prev, next, (cur) => {
-          if (!isGameActive(cur)) return cur;
-          if (cur.currentPlayer !== scheduledSymbol) return cur;
-          if (cur.players[cur.currentPlayer].type !== PlayerTypes.COMPUTER) return cur;
-          return applyMove(cur, move) ?? cur;
-        });
-      }, AI_MOVE_DELAY_MS + Math.random() * AI_MOVE_DELAY_JITTER_MS);
-    }
-    return () => {
-      if (aiTimeoutRef.current !== null) {
-        window.clearTimeout(aiTimeoutRef.current);
-        aiTimeoutRef.current = null;
-      }
-    };
-  }, [
-    gameState.currentPlayer,
-    gameState.gameStatus,
-    gameState.winner,
-    gameState.moveCount,
-    currentPlayerType,
-    paused,
-  ]);
-
-  useEffect(
-    () => () => {
-      if (aiTimeoutRef.current !== null) {
-        window.clearTimeout(aiTimeoutRef.current);
-      }
-    },
-    [],
-  );
-
-  return { gameState, handleCellClick, handleReset, setPaused, paused };
-}
-
-function PuzzleGameSurface({
-  state,
-  onExit,
-}: {
-  state: GameState;
-  onExit: () => void;
-}) {
-  const { gameState, handleCellClick, handleReset, setPaused, paused } =
-    usePuzzleGame(state);
-  const [panelPaused, setPanelPaused] = useState(false);
-  const hidden = useDocumentHidden();
-
-  useEffect(() => {
-    setPaused(panelPaused || hidden);
-  }, [panelPaused, hidden, setPaused]);
-
-  return (
-    <div className="relative flex h-full w-full max-w-md flex-col items-stretch gap-2 sm:h-auto sm:gap-3 landscape-short:max-w-3xl landscape-short:flex-row landscape-short:items-start">
-      <div className="max-sm:contents landscape-short:min-w-0 landscape-short:flex-1">
-        <PlayersPanel
-          gameState={gameState}
-          message={gameState.turnNotice ?? ""}
-          gameMode={GameModes.VS_COMPUTER}
-          aiDifficulty={gameState.aiDifficulty}
-          onNewGame={handleReset}
-          onExit={onExit}
-          onPauseChange={setPanelPaused}
-          paused={paused}
-        />
-      </div>
-      <div className="flex min-h-0 flex-1 flex-col justify-center max-sm:order-5 landscape-short:min-w-0 landscape-short:flex-1">
-        <LocalBoard gameState={gameState} paused={paused} onCellClick={handleCellClick} />
-      </div>
-    </div>
-  );
-}

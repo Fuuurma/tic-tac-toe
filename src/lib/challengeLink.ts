@@ -1,6 +1,7 @@
 import { decodePuzzle } from "@/game/puzzleCode";
 import type { GameState } from "@/game/logic";
 import {
+  AI_Difficulty,
   PlayerTypes,
   oppositeSymbol,
   type Color,
@@ -40,6 +41,11 @@ export const puzzleGameState = (
   const computer = oppositeSymbol(human);
   return {
     ...state,
+    challenge: undefined,
+    turnDurationMs: null,
+    turnTimeRemaining: undefined,
+    turnDeadlineAt: undefined,
+    aiDifficulty: AI_Difficulty.MASTER,
     players: {
       ...state.players,
       [human]: {

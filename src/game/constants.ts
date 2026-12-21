@@ -1,3 +1,4 @@
+import type { GameState } from "./logic";
 import { PALETTE, hexToRgb } from "./palette";
 
 export const PlayerSymbol = {
@@ -141,6 +142,7 @@ export interface GameSetup {
   onlineRoomId: string;
   onlineAction: TurnAction;
   resumeRole?: PeerSide;
+  seeded?: GameState;
 }
 
 /**

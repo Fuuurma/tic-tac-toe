@@ -3,6 +3,7 @@ import type { GameState } from "@/game/logic";
 import type { ChallengeLink } from "@/lib/challengeLink";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { t, useStrings } from "@/i18n/language";
 
 interface ChallengeLinkOfferProps {
   link: ChallengeLink;
@@ -10,6 +11,7 @@ interface ChallengeLinkOfferProps {
 }
 
 export function ChallengeLinkOffer({ link, onPlay }: ChallengeLinkOfferProps) {
+  useStrings();
   if (link.kind === "absent") return null;
 
   if (link.kind === "invalid") {
@@ -25,9 +27,9 @@ export function ChallengeLinkOffer({ link, onPlay }: ChallengeLinkOfferProps) {
             aria-hidden="true"
           />
           <div className="min-w-0">
-            <p className="text-sm font-semibold">This puzzle link isn't valid</p>
+            <p className="text-sm font-semibold">{t("puzzleOffer.invalidTitle")}</p>
             <p className="mt-0.5 text-xs text-muted-foreground">
-              It may be incomplete or out of date. The lobby below works as usual.
+              {t("puzzleOffer.invalidBody")}
             </p>
           </div>
         </div>
@@ -46,15 +48,14 @@ export function ChallengeLinkOffer({ link, onPlay }: ChallengeLinkOfferProps) {
           aria-hidden="true"
         />
         <div className="min-w-0 flex-1">
-          <p className="text-sm font-semibold">Shared puzzle</p>
+          <p className="text-sm font-semibold">{t("puzzleOffer.title")}</p>
           <p className="mt-0.5 text-xs text-muted-foreground">
-            A Vanish position someone shared with you — you're on the side to
-            move.
+            {t("puzzleOffer.body")}
           </p>
         </div>
       </div>
       <Button className="mt-3 w-full" onClick={() => onPlay(link.state)}>
-        Play this puzzle
+        {t("puzzleOffer.play")}
       </Button>
     </Card>
   );

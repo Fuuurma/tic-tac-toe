@@ -18,10 +18,13 @@ import {
   Color,
   GameModes,
   GameStatus,
+  GameVariants,
   PlayerSymbol,
   PlayerTypes,
+  SymbolShape,
   TURN_DURATION_MS,
 } from "@/game/constants";
+import { applyMove, createInitialGameState } from "@/game/logic";
 import { getAIMove } from "@/game/ai";
 import { useLocalGame, type LocalGameInput } from "./useLocalGame";
 
@@ -275,6 +278,130 @@ describe("useLocalGame computer-opening turn", () => {
     ).toHaveLength(1);
     expect(result.current.gameState.currentPlayer).toBe(PlayerSymbol.O);
     expect(result.current.gameState.turnNotice).toBeUndefined();
+  });
+});
+
+describe("useLocalGame seeded puzzle", () => {
+  const seededInput = (): LocalGameInput => {
+    let state = createInitialGameState(
+      {
+        gameMode: GameModes.VS_COMPUTER,
+        variant: GameVariants.VANISH,
+        playerXName: "Ada",
+        playerOName: "CPU",
+        playerColor: Color.BLUE,
+        opponentColor: Color.RED,
+        humanSymbol: PlayerSymbol.X,
+        opponentType: PlayerTypes.COMPUTER,
+        aiDifficulty: AI_Difficulty.MASTER,
+        turnDurationMs: null,
+      },
+      0,
+    );
+    state = applyMove(state, { from: null, to: 0 })!;
+    state = applyMove(state, { from: null, to: 4 })!;
+    return makeComputerInput({
+      seeded: state,
+      aiDifficulty: AI_Difficulty.EASY,
+      turnDurationMs: 1,
+    });
+  };
+
+  it("starts from the seeded position with the human on the side to move", () => {
+    const { result } = renderHook(() => useLocalGame(seededInput()));
+    expect(result.current.humanSymbol).toBe(PlayerSymbol.X);
+    expect(result.current.gameState.board[0]).toBe(PlayerSymbol.X);
+    expect(result.current.gameState.board[4]).toBe(PlayerSymbol.O);
+    expect(result.current.gameState.moveCount).toBe(2);
+    expect(result.current.gameState.currentPlayer).toBe(PlayerSymbol.X);
+    expect(result.current.gameState.aiDifficulty).toBe(AI_Difficulty.MASTER);
+    expect(result.current.gameState.turnDurationMs).toBeNull();
+  });
+
+  it("stays untimed even when the input carries a clock", () => {
+    const { result } = renderHook(() => useLocalGame(seededInput()));
+    stepSeconds(TURN_DURATION_MS / 1000 + 5);
+    expect(result.current.gameState.moveCount).toBe(2);
+    expect(result.current.gameState.board[0]).toBe(PlayerSymbol.X);
+    expect(result.current.gameState.turnNotice).toBeUndefined();
+  });
+
+  it("lets the seeded Master answer the human's move", () => {
+    const { result } = renderHook(() => useLocalGame(seededInput()));
+    act(() => {
+      result.current.handleCellClick(8);
+    });
+    expect(result.current.gameState.board[8]).toBe(PlayerSymbol.X);
+    expect(result.current.gameState.currentPlayer).toBe(PlayerSymbol.O);
+
+    act(() => {
+      vi.advanceTimersByTime(AI_MOVE_DELAY_MS + AI_MOVE_DELAY_JITTER_MS);
+    });
+    expect(result.current.gameState.moveCount).toBe(4);
+    expect(result.current.gameState.currentPlayer).toBe(PlayerSymbol.X);
+  });
+
+  it("resets back to the seeded position and side to move", () => {
+    const { result } = renderHook(() => useLocalGame(seededInput()));
+    act(() => {
+      result.current.handleCellClick(8);
+    });
+    act(() => {
+      result.current.handleReset();
+    });
+    expect(result.current.gameState.moveCount).toBe(2);
+    expect(result.current.gameState.board[0]).toBe(PlayerSymbol.X);
+    expect(result.current.gameState.board[4]).toBe(PlayerSymbol.O);
+    expect(result.current.gameState.board[8]).toBeNull();
+    expect(result.current.gameState.currentPlayer).toBe(PlayerSymbol.X);
+    expect(result.current.humanSymbol).toBe(PlayerSymbol.X);
+  });
+
+  it("applies current settings when resetting a seeded puzzle", () => {
+    const base = seededInput();
+    const { result, rerender } = renderHook(
+      (props: LocalGameInput) => useLocalGame(props),
+      { initialProps: base },
+    );
+    // Rerender with updated settings, keeping the same seeded object
+    rerender({
+      ...base,
+      playerName: "Bea",
+      opponentName: "R2",
+      playerColor: Color.GREEN,
+      opponentColor: Color.PURPLE,
+      playerShape: SymbolShape.STAR,
+      opponentShape: SymbolShape.HEART,
+    } as LocalGameInput);
+    // Check state after rerender
+    expect(result.current.gameState.moveCount).toBe(2);
+    expect(result.current.gameState.board[0]).toBe(PlayerSymbol.X);
+    expect(result.current.gameState.board[4]).toBe(PlayerSymbol.O);
+    // Perform one human move then reset
+    act(() => {
+      result.current.handleCellClick(8);
+    });
+    expect(result.current.gameState.moveCount).toBe(3);
+    act(() => {
+      result.current.handleReset();
+    });
+    // Assert puzzle position resets
+    expect(result.current.gameState.moveCount).toBe(2);
+    expect(result.current.gameState.board[0]).toBe(PlayerSymbol.X);
+    expect(result.current.gameState.board[4]).toBe(PlayerSymbol.O);
+    expect(result.current.gameState.board[8]).toBeNull();
+    expect(result.current.gameState.currentPlayer).toBe(PlayerSymbol.X);
+    expect(result.current.humanSymbol).toBe(PlayerSymbol.X);
+    // Assert identities follow the updated settings
+    expect(result.current.gameState.players[PlayerSymbol.X].username).toBe("Bea");
+    expect(result.current.gameState.players[PlayerSymbol.X].color).toBe(Color.GREEN);
+    expect(result.current.gameState.players[PlayerSymbol.X].shape).toBe(SymbolShape.STAR);
+    expect(result.current.gameState.players[PlayerSymbol.O].username).toBe("R2");
+    expect(result.current.gameState.players[PlayerSymbol.O].color).toBe(Color.PURPLE);
+    expect(result.current.gameState.players[PlayerSymbol.O].shape).toBe(SymbolShape.HEART);
+    // Assert puzzle invariants remain pinned
+    expect(result.current.gameState.aiDifficulty).toBe(AI_Difficulty.MASTER);
+    expect(result.current.gameState.turnDurationMs).toBeNull();
   });
 });
 

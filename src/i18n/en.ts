@@ -129,6 +129,12 @@ export const en = {
   "lobby.defaultAI": "AI",
   "lobby.defaultPlayer2": "Player 2",
 
+  "puzzleOffer.title": "Shared puzzle",
+  "puzzleOffer.body": "A Vanish position someone shared with you — you're on the side to move.",
+  "puzzleOffer.play": "Play this puzzle",
+  "puzzleOffer.invalidTitle": "This puzzle link isn't valid",
+  "puzzleOffer.invalidBody": "It may be incomplete or out of date. The lobby below works as usual.",
+
   "settings.playersTitle": "Players",
   "settings.title": "Settings",
   "settings.tabs": "Settings tabs",
