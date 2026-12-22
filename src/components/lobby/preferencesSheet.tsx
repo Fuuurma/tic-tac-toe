@@ -3,6 +3,7 @@ import { ChevronRight, Download, Settings2 } from "lucide-react";
 import { Sheet } from "@/components/ui/sheet";
 import { Confirm } from "@/components/game/confirm";
 import { LanguageSwitcher } from "./languageSwitcher";
+import { SoundToggle } from "./soundToggle";
 import { ThemeSegmented } from "./themeToggle";
 import { t, useStrings } from "@/i18n/language";
 import { resetStats } from "@/hooks/useGameStats";
@@ -74,6 +75,9 @@ export function PreferencesSheet({
             </Row>
             <Row label={t("settings.language")}>
               <LanguageSwitcher className={SEGMENTED_WIDTH} />
+            </Row>
+            <Row label={t("settings.sound")}>
+              <SoundToggle className={SEGMENTED_WIDTH} />
             </Row>
             <Group label={t("settings.learn")}>
               <LinkRow label={t("settings.howToPlay")} onClick={onHowToPlay} />

@@ -1,5 +1,7 @@
 import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { COLOR_RGB, Color, PlayerSymbol, SymbolShape } from "@/game/constants";
+import { deriveBoardCues, playBoardCues } from "@/lib/gameSound";
+import { loadPreferences } from "@/lib/preferences";
 import { BoardCell } from "./boardCell";
 import { t, useStrings } from "@/i18n/language";
 
@@ -90,6 +92,20 @@ export const Board = memo(function Board({
   useEffect(() => {
     onCellClickRef.current = onCellClick;
   }, [onCellClick]);
+
+  const previousSnapshot = useRef<{
+    board: (PlayerSymbol | null)[];
+    winningCombination: readonly [number, number, number] | null;
+  } | null>(null);
+  useEffect(() => {
+    const next = { board, winningCombination };
+    const previous = previousSnapshot.current;
+    previousSnapshot.current = next;
+    if (previous === null) return;
+    if (loadPreferences().sound === false) return;
+    const cues = deriveBoardCues(previous, next);
+    if (cues.length > 0) playBoardCues(cues);
+  }, [board, winningCombination]);
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {

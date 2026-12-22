@@ -42,6 +42,7 @@ interface GamePreferences {
   aiDifficulty?: AI_DifficultyType;
   variant?: GameVariant;
   turnDurationMs?: number | null;
+  sound?: boolean;
 }
 
 const PREFERENCES_STORAGE_KEY = "tic-tac-toe:preferences";
@@ -99,6 +100,7 @@ export function loadPreferences(
   ) {
     out.turnDurationMs = prefs.turnDurationMs;
   }
+  if (typeof prefs.sound === "boolean") out.sound = prefs.sound;
   return out;
 }
 

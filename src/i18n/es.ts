@@ -167,6 +167,7 @@ export const es: Record<StringKey, string> = {
   "settings.installIos.step3": "Toca Añadir en la esquina superior.",
   "settings.appearance": "Apariencia",
   "settings.language": "Idioma",
+  "settings.sound": "Sonido",
   "settings.learn": "Aprender",
   "settings.howToPlay": "Cómo jugar",
   "settings.record": "Tu récord",
@@ -180,6 +181,8 @@ export const es: Record<StringKey, string> = {
   "theme.dark": "Oscuro",
   "theme.toDark": "Cambiar a tema oscuro",
   "theme.toLight": "Cambiar a tema claro",
+  "sound.on": "Sí",
+  "sound.off": "No",
 
   "sheet.close": "Cerrar",
 

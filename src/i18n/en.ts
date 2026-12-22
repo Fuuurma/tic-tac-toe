@@ -166,6 +166,7 @@ export const en = {
   "settings.installIos.step3": "Tap Add in the top corner.",
   "settings.appearance": "Appearance",
   "settings.language": "Language",
+  "settings.sound": "Sound",
   "settings.learn": "Learn",
   "settings.howToPlay": "How to play",
   "settings.record": "Your record",
@@ -179,6 +180,8 @@ export const en = {
   "theme.dark": "Dark",
   "theme.toDark": "Switch to dark theme",
   "theme.toLight": "Switch to light theme",
+  "sound.on": "On",
+  "sound.off": "Off",
 
   "sheet.close": "Close",
 
