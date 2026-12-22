@@ -29,6 +29,7 @@ import {
   SYNC_REPLY_COOLDOWN_MS,
 } from "@/lib/room-protocol/hostProtocol";
 import { handleGuestMessage } from "@/lib/room-protocol/guestProtocol";
+import { EMPTY_SERIES } from "@/lib/room-protocol/series";
 import { clearedMessage, keyedMessage } from "@/lib/room-protocol/messageI18n";
 
 /**
@@ -74,6 +75,7 @@ const initialState: PeerRoomState = {
   rematchOutgoing: false,
   leftBySelf: false,
   canRetryReconnect: false,
+  series: EMPTY_SERIES,
   gameState: freshGameState(),
 };
 
@@ -711,6 +713,7 @@ export function leavePeerRoom(deps: LeaveRoomDeps): void {
     rematchOutgoing: false,
     leftBySelf: true,
     canRetryReconnect: false,
+    series: EMPTY_SERIES,
   }));
 }
 
@@ -1003,14 +1006,18 @@ export function usePeerRoom(options: PeerRoomOptions) {
   );
 
   const startAsHost = useCallback(
-    (providedRoomId?: string, wsUrl?: string, slotToken?: string, resume?: HostSnapshot) =>
-      startAsHostImpl(lifecycleDeps(), providedRoomId, wsUrl, slotToken, resume),
+    (providedRoomId?: string, wsUrl?: string, slotToken?: string, resume?: HostSnapshot) => {
+      setState((prev) => ({ ...prev, series: EMPTY_SERIES }));
+      startAsHostImpl(lifecycleDeps(), providedRoomId, wsUrl, slotToken, resume);
+    },
     [lifecycleDeps],
   );
 
   const joinAsGuest = useCallback(
-    (roomId: string, wsUrl?: string, slotToken?: string) =>
-      joinAsGuestImpl(lifecycleDeps(), roomId, wsUrl, slotToken),
+    (roomId: string, wsUrl?: string, slotToken?: string) => {
+      setState((prev) => ({ ...prev, series: EMPTY_SERIES }));
+      joinAsGuestImpl(lifecycleDeps(), roomId, wsUrl, slotToken);
+    },
     [lifecycleDeps],
   );
 

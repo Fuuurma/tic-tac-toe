@@ -16,6 +16,7 @@ import type { RoomClient } from "@/lib/roomClient";
 import type { PeerRoomState } from "./state";
 import type { PlayerSettings } from "@/game/constants";
 import { clearedMessage, keyedMessage } from "./messageI18n";
+import { recordSeriesRound } from "./series";
 
 /**
  * Host-side game protocol, extracted from usePeerRoom (god-hook
@@ -171,6 +172,7 @@ function resetForRematch(deps: HostProtocolDeps, closePrompt: boolean) {
     resyncGuest(deps);
     return;
   }
+  const previousWinner = state.winner;
   const hostPlayer = state.players[oldHostSymbol];
   const guestPlayer = state.players[oppositeSymbol(oldHostSymbol)];
   hostSymbolRef.current = newHostSymbol;
@@ -210,6 +212,11 @@ function resetForRematch(deps: HostProtocolDeps, closePrompt: boolean) {
   reconnectResetsRef.current.moveCount = -1;
   setState((prev) => ({
     ...prev,
+    series: recordSeriesRound(prev.series, {
+      hostSymbol: oldHostSymbol,
+      guestSymbol: oppositeSymbol(oldHostSymbol),
+      winner: previousWinner,
+    }),
     hostSymbol: newHostSymbol,
     guestSymbol: newGuestSymbol,
     gameState: reset,

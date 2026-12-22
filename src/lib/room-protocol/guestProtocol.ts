@@ -1,11 +1,12 @@
 import { rebuildDeadline } from "@/game/turnClock";
-import { GameStatus, PlayerSymbol } from "@/game/constants";
+import { GameStatus, PlayerSymbol, oppositeSymbol } from "@/game/constants";
 import { turnDurationOf, isGameActive } from "@/game/logic";
 import type { GameState } from "@/game/logic";
 import { type PeerMessage } from "@/lib/peer.wire";
 import { applyForfeitIfActive } from "@/lib/peer.apply";
 import { clearedMessage, keyedMessage } from "./messageI18n";
 import type { PeerRoomMessage, PeerRoomState } from "./state";
+import { recordSeriesRound } from "./series";
 
 /** Guest-facing notice while the host's clock is frozen (5b76d7b). */
 // Localised at each use site (never stored): the pause notice must read
@@ -112,6 +113,13 @@ export function handleGuestMessage(deps: GuestProtocolDeps, message: PeerMessage
       // An update whose moveCount still equals the pre-move snapshot means
       // the host rejected our optimistic move — say so, rather than letting
       // the mark silently vanish.
+      const previousGameStatus = stateRef.current.gameStatus;
+      const previousWinner = stateRef.current.winner;
+      const previousGuestSymbol = guestSymbolRef.current;
+      const isRematchGameStart =
+        message.type === "gameStart" &&
+        previousGameStatus === GameStatus.COMPLETED &&
+        previousGuestSymbol !== null;
       const pending = pendingGuestStateRef.current;
       const moveRejected =
         pending !== null && pending.moveCount === message.gameState.moveCount;
@@ -141,6 +149,15 @@ export function handleGuestMessage(deps: GuestProtocolDeps, message: PeerMessage
         const localSymbol = assignedSymbol ?? prev.guestSymbol;
         return {
           ...prev,
+          ...(isRematchGameStart
+            ? {
+                series: recordSeriesRound(prev.series, {
+                  hostSymbol: oppositeSymbol(previousGuestSymbol),
+                  guestSymbol: previousGuestSymbol,
+                  winner: previousWinner,
+                }),
+              }
+            : {}),
           status: "connected",
           gameState,
           guestSymbol: localSymbol,
