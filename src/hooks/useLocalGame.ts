@@ -11,6 +11,7 @@ import {
   PlayerTypes,
   SymbolShape,
   localIsoDate,
+  oppositeSymbol,
   randomPlayerSymbol,
 } from "@/game/constants";
 import {
@@ -26,6 +27,7 @@ import {
 import { getAIMove } from "@/game/ai";
 import { dailyPuzzleMoves } from "@/game/dailyPuzzle";
 import { selectionClick, selectionInteraction, selectionKey as selectionKeyFor, shiftTargets } from "@/lib/moveSelection";
+import { puzzleGameState } from "@/lib/challengeLink";
 import { restoreLocalGameClock, type LocalGameSnapshot } from "@/lib/localGameSnapshot";
 import {
   commitLocalMove,
@@ -193,7 +195,21 @@ export function useLocalGame(input: LocalGameInput) {
         : randomPlayerSymbol();
     setHumanSymbol(newSymbol);
     setRoundId((id) => id + 1);
-    setGameState(input.seeded ?? buildInitialState(input, newSymbol));
+    setGameState(
+      input.seeded
+        ? puzzleGameState(input.seeded, {
+            displayName: input.playerName,
+            color: input.playerColor,
+            playerShape:
+              input.playerShape ?? input.seeded.players[input.seeded.currentPlayer].shape,
+            opponentName: input.opponentName,
+            opponentColor: input.opponentColor,
+            opponentShape:
+              input.opponentShape ??
+              input.seeded.players[oppositeSymbol(input.seeded.currentPlayer)].shape,
+          })
+        : buildInitialState(input, newSymbol),
+    );
     // The fresh game is ACTIVE again, so gameIsActive stays true and the
     // active-game effect never re-runs to restart the interval stopped
     // above — without this the reset game's turns never expire.

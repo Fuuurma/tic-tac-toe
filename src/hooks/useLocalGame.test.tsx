@@ -21,6 +21,7 @@ import {
   GameVariants,
   PlayerSymbol,
   PlayerTypes,
+  SymbolShape,
   TURN_DURATION_MS,
 } from "@/game/constants";
 import { applyMove, createInitialGameState } from "@/game/logic";
@@ -354,6 +355,48 @@ describe("useLocalGame seeded puzzle", () => {
     expect(result.current.gameState.board[8]).toBeNull();
     expect(result.current.gameState.currentPlayer).toBe(PlayerSymbol.X);
     expect(result.current.humanSymbol).toBe(PlayerSymbol.X);
+  });
+
+  it("applies current settings when resetting a seeded puzzle", () => {
+    const base = seededInput();
+    const { result, rerender } = renderHook(
+      (props: LocalGameInput) => useLocalGame(props),
+      { initialProps: base },
+    );
+
+    rerender({
+      ...base,
+      playerName: "Bea",
+      opponentName: "R2",
+      playerColor: Color.GREEN,
+      opponentColor: Color.PURPLE,
+      playerShape: SymbolShape.STAR,
+      opponentShape: SymbolShape.HEART,
+    });
+
+    act(() => {
+      result.current.handleCellClick(8);
+    });
+    act(() => {
+      result.current.handleReset();
+    });
+
+    expect(result.current.gameState.moveCount).toBe(2);
+    expect(result.current.gameState.board[0]).toBe(PlayerSymbol.X);
+    expect(result.current.gameState.board[4]).toBe(PlayerSymbol.O);
+    expect(result.current.gameState.board[8]).toBeNull();
+    expect(result.current.gameState.currentPlayer).toBe(PlayerSymbol.X);
+    expect(result.current.humanSymbol).toBe(PlayerSymbol.X);
+
+    expect(result.current.gameState.players[PlayerSymbol.X].username).toBe("Bea");
+    expect(result.current.gameState.players[PlayerSymbol.X].color).toBe(Color.GREEN);
+    expect(result.current.gameState.players[PlayerSymbol.X].shape).toBe(SymbolShape.STAR);
+    expect(result.current.gameState.players[PlayerSymbol.O].username).toBe("R2");
+    expect(result.current.gameState.players[PlayerSymbol.O].color).toBe(Color.PURPLE);
+    expect(result.current.gameState.players[PlayerSymbol.O].shape).toBe(SymbolShape.HEART);
+
+    expect(result.current.gameState.aiDifficulty).toBe(AI_Difficulty.MASTER);
+    expect(result.current.gameState.turnDurationMs).toBeNull();
   });
 });
 
