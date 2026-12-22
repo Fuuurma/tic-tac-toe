@@ -1,13 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { X } from "lucide-react";
-import { GAME_RULES, GameModes, GameStatus, GameVariants, PlayerSymbol } from "@/game/constants";
+import { GAME_RULES, GameModes, GameStatus, GameVariants, PlayerSymbol, PlayerTypes } from "@/game/constants";
 import { makeMove, variantOf, type GameState } from "@/game/logic";
 import { reviewGame, type ReviewGrade } from "@/game/review";
+import { missedWin } from "@/game/retryWin";
 import { t, useStrings } from "@/i18n/language";
 import type { StringKey } from "@/i18n/en";
 import { getBrowserSessionStorage } from "@/lib/storage";
 import { ChallengeShareButton } from "./challengeShareButton";
 import { GradeReview } from "./game/gradeReview";
+import { RetryWin } from "./game/retryWin";
 
 const SOLVER_REVIEW_STORAGE_KEY = "tic-tac-toe:solver-review-log";
 
@@ -111,12 +113,19 @@ const GRADE_LABEL_KEYS: Record<ReviewGrade, StringKey> = {
 
 const GRADE_ORDER: readonly ReviewGrade[] = ["best", "good", "mistake", "blunder", "unknown"];
 
+export interface RetryContext {
+  eligible: boolean;
+  humanSymbol: PlayerSymbol | null;
+}
+
 export function SolverReviewStrip({
   gameState,
   resumed = false,
+  retryContext,
 }: {
   gameState: GameState;
   resumed?: boolean;
+  retryContext?: RetryContext;
 }) {
   useStrings();
   const [storedLog, setLog] = useState<GameLog>(() =>
@@ -153,6 +162,24 @@ export function SolverReviewStrip({
     );
     playAgain?.focus({ preventScroll: true });
   };
+
+  const retry = useMemo(() => {
+    if (!review?.supported || start === null) return null;
+    const xIsHuman = gameState.players[PlayerSymbol.X].type === PlayerTypes.HUMAN;
+    const oIsHuman = gameState.players[PlayerSymbol.O].type === PlayerTypes.HUMAN;
+    const eligible =
+      retryContext?.eligible ?? (gameState.challenge !== true && (xIsHuman || oIsHuman));
+    if (!eligible) return null;
+    const humanSymbol =
+      retryContext !== undefined
+        ? retryContext.humanSymbol
+        : xIsHuman && oIsHuman
+          ? null
+          : xIsHuman
+            ? PlayerSymbol.X
+            : PlayerSymbol.O;
+    return missedWin(start, review, humanSymbol);
+  }, [review, start, gameState, retryContext]);
 
   const turningPoint = useMemo(() => {
     if (!review?.supported || !review.biggestSwing || start === null) return null;
@@ -199,6 +226,12 @@ export function SolverReviewStrip({
               ),
             )}
           </ul>
+          {retry !== null && (
+            <RetryWin
+              key={`${retry.ply}:${retry.position.board.join(",")}:${retry.position.moves.X.join("-")}/${retry.position.moves.O.join("-")}`}
+              retry={retry}
+            />
+          )}
           <ChallengeShareButton state={turningPoint} />
         </div>
         <button

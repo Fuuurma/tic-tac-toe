@@ -579,6 +579,15 @@ function LocalGameSurface({
     }
   };
 
+  const retryContext = useMemo(
+    () => ({
+      eligible:
+        config.challenge !== true && config.dailyPuzzle !== true && config.seeded === undefined,
+      humanSymbol:
+        config.gameMode === GameModes.VS_FRIEND ? null : humanSymbol,
+    }),
+    [config.challenge, config.dailyPuzzle, config.seeded, config.gameMode, humanSymbol],
+  );
   const [panelPaused, setPanelPaused] = useState(false);
   const hidden = useDocumentHidden();
 
@@ -637,7 +646,11 @@ function LocalGameSurface({
             </Button>
           </div>
         )}
-        <SolverReviewStrip gameState={gameState} resumed={Boolean(resumeLocal)} />
+        <SolverReviewStrip
+          gameState={gameState}
+          resumed={Boolean(resumeLocal)}
+          retryContext={retryContext}
+        />
       </div>
       <div className={cn("flex min-h-0 flex-1 flex-col justify-center max-sm:order-5 landscape-short:min-w-0 landscape-short:flex-1", REVIEW_BOARD_COLUMN)}>
         {config.gameMode === GameModes.VS_COMPUTER &&
