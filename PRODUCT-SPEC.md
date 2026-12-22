@@ -15,6 +15,7 @@ The game is for people who want a quick strategy round on their own, on a shared
 - **Step through a round in the Replay Theater.** Any saved Vanish, Move, or Slide game can be replayed ply by ply on the real board, stepping forward and back through every mark, vanish, relocation, or slide.
 - **Share a replay.** A finished game can be shared as a readable algebraic transcript, or as a `?replay=` link that opens the same round for whoever follows it.
 - **Solve the daily puzzle.** Each day presents a Vanish position where X, to move, has a forced win in a few moves for the player to find.
+- **Play the weekly championship.** Each week the lobby offers three Vanish positions to solve back to back, scoring each by how few moves the solve takes and saving the best completed set score on the device for that week.
 - **Open a shared challenge link.** A visitor who follows a `?puzzle=` link sees an offer to play the shared Vanish position against the Master AI on the side to move. A link that does not decode shows a calm note and the normal lobby instead.
 
 ## Design and release bar
