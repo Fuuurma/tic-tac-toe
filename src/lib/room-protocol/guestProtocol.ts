@@ -1,10 +1,11 @@
 import { rebuildDeadline } from "@/game/turnClock";
-import { GameStatus, PlayerSymbol } from "@/game/constants";
+import { GameStatus, PlayerSymbol, oppositeSymbol } from "@/game/constants";
 import { turnDurationOf, isGameActive } from "@/game/logic";
 import type { GameState } from "@/game/logic";
 import { type PeerMessage } from "@/lib/peer.wire";
 import { applyForfeitIfActive } from "@/lib/peer.apply";
 import { clearedMessage, keyedMessage } from "./messageI18n";
+import { recordSeriesRound } from "./series";
 import type { PeerRoomMessage, PeerRoomState } from "./state";
 
 /** Guest-facing notice while the host's clock is frozen (5b76d7b). */
@@ -72,6 +73,11 @@ export function handleGuestMessage(deps: GuestProtocolDeps, message: PeerMessage
   } = deps;
   {
     if (message.type === "joined" || message.type === "gameStart" || message.type === "gameUpdate" || message.type === "state_snapshot") {
+      const previousGuestSymbol = guestSymbolRef.current;
+      const previousWinner = stateRef.current.winner;
+      const isRematchStart =
+        message.type === "gameStart" &&
+        stateRef.current.gameStatus === GameStatus.COMPLETED;
       // F618: a snapshot is only applied when this guest asked for one
       // (reconnect resync). An unsolicited snapshot must not overwrite a
       // live board. A solicited one is consumed here, so a duplicate or
@@ -144,6 +150,16 @@ export function handleGuestMessage(deps: GuestProtocolDeps, message: PeerMessage
           status: "connected",
           gameState,
           guestSymbol: localSymbol,
+          series: isRematchStart
+            ? recordSeriesRound(prev.series, {
+                hostSymbol:
+                  previousGuestSymbol === null
+                    ? null
+                    : oppositeSymbol(previousGuestSymbol),
+                guestSymbol: previousGuestSymbol,
+                winner: previousWinner,
+              })
+            : prev.series,
           ...(timeoutName !== undefined
             ? keyedMessage("peer.timeout", { name: timeoutName })
             : moveRejected

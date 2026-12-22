@@ -424,6 +424,7 @@ export const en = {
   "online.queueMany": "{count} other players are looking.",
   "online.shareTitle": "Tic Tac Toe Disappear room",
   "online.shareText": "Join my Tic Tac Toe Disappear room with code {code}",
+  "online.series": "Series: {you}–{them}",
 
   "queue.playWhileWaiting": "Play the computer while you wait",
   "queue.keepSpot": "Your place in line is kept while you play.",

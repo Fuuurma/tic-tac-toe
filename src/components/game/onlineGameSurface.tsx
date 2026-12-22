@@ -1,4 +1,5 @@
 import { SocialReactions } from "./socialReactions";
+import { SeriesScore } from "./seriesScore";
 import {
   useCallback,
   useEffect,
@@ -758,6 +759,7 @@ function OnlineGameArea({
       />
 
       <div className="flex min-h-0 flex-1 flex-col justify-center max-sm:order-5">
+        <SeriesScore series={peer.state.series} role={peer.state.role} />
         <Board
           board={peer.state.gameState.board}
           colors={boardColors}

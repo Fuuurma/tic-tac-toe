@@ -30,6 +30,7 @@ import {
 } from "@/lib/room-protocol/hostProtocol";
 import { handleGuestMessage } from "@/lib/room-protocol/guestProtocol";
 import { clearedMessage, keyedMessage } from "@/lib/room-protocol/messageI18n";
+import { EMPTY_SERIES } from "@/lib/room-protocol/series";
 
 /**
  * Online play hook for tic-tac-toe.
@@ -74,6 +75,7 @@ const initialState: PeerRoomState = {
   rematchOutgoing: false,
   leftBySelf: false,
   canRetryReconnect: false,
+  series: EMPTY_SERIES,
   gameState: freshGameState(),
 };
 
@@ -1003,14 +1005,18 @@ export function usePeerRoom(options: PeerRoomOptions) {
   );
 
   const startAsHost = useCallback(
-    (providedRoomId?: string, wsUrl?: string, slotToken?: string, resume?: HostSnapshot) =>
-      startAsHostImpl(lifecycleDeps(), providedRoomId, wsUrl, slotToken, resume),
+    (providedRoomId?: string, wsUrl?: string, slotToken?: string, resume?: HostSnapshot) => {
+      setState((prev) => ({ ...prev, series: EMPTY_SERIES }));
+      return startAsHostImpl(lifecycleDeps(), providedRoomId, wsUrl, slotToken, resume);
+    },
     [lifecycleDeps],
   );
 
   const joinAsGuest = useCallback(
-    (roomId: string, wsUrl?: string, slotToken?: string) =>
-      joinAsGuestImpl(lifecycleDeps(), roomId, wsUrl, slotToken),
+    (roomId: string, wsUrl?: string, slotToken?: string) => {
+      setState((prev) => ({ ...prev, series: EMPTY_SERIES }));
+      return joinAsGuestImpl(lifecycleDeps(), roomId, wsUrl, slotToken);
+    },
     [lifecycleDeps],
   );
 
