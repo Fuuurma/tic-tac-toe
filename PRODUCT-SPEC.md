@@ -10,6 +10,9 @@ The game is for people who want a quick strategy round on their own, on a shared
 - **Play on this device.** A player can choose a computer difficulty or hand the same device to another person. The installed app supports local play offline.
 - **Play online.** A guest can start Quick Match, create and share a room, or join directly from an invite. While searching or hosting, they can play the computer without losing their place. A brief disconnect leaves time to reconnect. When a connection fails, the player can see what happened and take the next available action.
 - **Finish a round.** The board and interface show whose turn it is, which mark will disappear, and how the round ended. Players can see their saved record and start another round. An in-progress round on this device survives a page reload.
+- **Browse the Match Archive.** Finished games are saved on this device, so a guest keeps them without an account. The Match Archive lists recent finished rounds with the players, the result, and when each was played.
+- **Step through a round in the Replay Theater.** Any saved Vanish, Move, or Slide game can be replayed ply by ply on the real board, stepping forward and back through every mark, vanish, relocation, or slide.
+- **Share a replay.** A finished game can be shared as a readable algebraic transcript, or as a `?replay=` link that opens the same round for whoever follows it.
 - **Solve the daily puzzle.** Each day presents a Vanish position where X, to move, has a forced win in a few moves for the player to find.
 - **Open a shared challenge link.** A visitor who follows a `?puzzle=` link sees an offer to play the shared Vanish position against the Master AI on the side to move. A link that does not decode shows a calm note and the normal lobby instead.
 
