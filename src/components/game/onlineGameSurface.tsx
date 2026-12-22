@@ -25,6 +25,7 @@ import {
 } from "@/game/constants";
 import { COPY_FLASH_MS, GameStatus } from "@/game/constants";
 import { Board } from "./board";
+import { SeriesScore } from "./seriesScore";
 import { PlayersPanel } from "./playersPanel";
 import { Button } from "@/components/ui/button";
 import {
@@ -758,6 +759,7 @@ function OnlineGameArea({
       />
 
       <div className="flex min-h-0 flex-1 flex-col justify-center max-sm:order-5">
+        <SeriesScore series={peer.state.series} role={peer.state.role} />
         <Board
           board={peer.state.gameState.board}
           colors={boardColors}

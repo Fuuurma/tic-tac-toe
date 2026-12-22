@@ -2,6 +2,7 @@ import type { GameState } from "@/game/logic";
 import type { PeerSide, PlayerSymbol } from "@/game/constants";
 import type { StringKey } from "@/i18n/en";
 import type { StringVars } from "@/i18n/dictionary";
+import type { SeriesTally } from "./series";
 
 /**
  * The room protocol's state vocabulary.
@@ -79,6 +80,7 @@ export interface PeerRoomState extends PeerRoomMessage {
    * copy and translated, so it cannot carry behaviour.
    */
   leftBySelf: boolean;
+  series?: SeriesTally;
   gameState: GameState;
 }
 
