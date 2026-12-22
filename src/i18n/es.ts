@@ -314,6 +314,7 @@ export const es: Record<StringKey, string> = {
   "review.grade.mistake": "Error",
   "review.grade.blunder": "Error grave",
   "review.grade.unknown": "Sin evaluar",
+  "drills.saved": "Victorias falladas guardadas: {count}",
   "retryWin.action": "Intenta esa jugada otra vez",
   "retryWin.heading": "Turno de {player} · jugada {move}",
   "retryWin.prompt": "Elige una jugada que mantenga la victoria.",

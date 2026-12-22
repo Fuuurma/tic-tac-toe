@@ -313,6 +313,7 @@ export const en = {
   "review.grade.mistake": "Mistake",
   "review.grade.blunder": "Blunder",
   "review.grade.unknown": "Ungraded",
+  "drills.saved": "Missed wins saved to drills: {count}",
   "retryWin.action": "Try that move again",
   "retryWin.heading": "{player} to move · move {move}",
   "retryWin.prompt": "Pick a move that keeps the win.",

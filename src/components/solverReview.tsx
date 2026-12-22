@@ -6,6 +6,7 @@ import { reviewGame, type ReviewGrade } from "@/game/review";
 import { missedWin } from "@/game/retryWin";
 import { t, useStrings } from "@/i18n/language";
 import type { StringKey } from "@/i18n/en";
+import { addMistakeDrills, extractMissedWinCodes } from "@/lib/mistakeDrills";
 import { getBrowserSessionStorage } from "@/lib/storage";
 import { ChallengeShareButton } from "./challengeShareButton";
 import { GradeReview } from "./game/gradeReview";
@@ -181,6 +182,31 @@ export function SolverReviewStrip({
     return missedWin(start, review, humanSymbol);
   }, [review, start, gameState, retryContext]);
 
+  const drillCodes = useMemo(() => {
+    if (!finished || start === null || cells.length === 0) return [];
+    if (gameState.gameMode !== GameModes.VS_COMPUTER) return [];
+    const xIsHuman = gameState.players[PlayerSymbol.X].type === PlayerTypes.HUMAN;
+    const oIsHuman = gameState.players[PlayerSymbol.O].type === PlayerTypes.HUMAN;
+    const humanSymbol =
+      retryContext?.humanSymbol ??
+      (xIsHuman === oIsHuman ? null : xIsHuman ? PlayerSymbol.X : PlayerSymbol.O);
+    if (humanSymbol === null) return [];
+    return extractMissedWinCodes(
+      start,
+      cells.map((to) => ({ from: null, to })),
+      humanSymbol,
+    );
+  }, [finished, start, cells, gameState, retryContext]);
+
+  const savedDrills = useRef<string | null>(null);
+  useEffect(() => {
+    if (drillCodes.length === 0) return;
+    const signature = drillCodes.join("|");
+    if (savedDrills.current === signature) return;
+    savedDrills.current = signature;
+    addMistakeDrills(drillCodes);
+  }, [drillCodes]);
+
   const turningPoint = useMemo(() => {
     if (!review?.supported || !review.biggestSwing || start === null) return null;
     let current = start;
@@ -226,6 +252,11 @@ export function SolverReviewStrip({
               ),
             )}
           </ul>
+          {drillCodes.length > 0 && (
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              {t("drills.saved", { count: drillCodes.length })}
+            </p>
+          )}
           {retry !== null && (
             <RetryWin
               key={`${retry.ply}:${retry.position.board.join(",")}:${retry.position.moves.X.join("-")}/${retry.position.moves.O.join("-")}`}
