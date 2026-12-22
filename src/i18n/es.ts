@@ -435,6 +435,7 @@ export const es: Record<StringKey, string> = {
   "online.queueMany": "Hay {count} rivales más buscando.",
   "online.shareTitle": "Sala de Tic Tac Toe Disappear",
   "online.shareText": "Únete a mi sala de Tic Tac Toe Disappear con el código {code}",
+  "online.series": "Serie: {you}–{them}",
 
   "queue.playWhileWaiting": "Juega contra el ordenador mientras esperas",
   "queue.keepSpot": "Tu sitio en la cola se mantiene mientras juegas.",
