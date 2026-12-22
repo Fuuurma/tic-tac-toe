@@ -7,6 +7,7 @@ import { t, useStrings } from "@/i18n/language";
 import type { StringKey } from "@/i18n/en";
 import { getBrowserSessionStorage } from "@/lib/storage";
 import { ChallengeShareButton } from "./challengeShareButton";
+import { GradeReview } from "./game/gradeReview";
 
 const SOLVER_REVIEW_STORAGE_KEY = "tic-tac-toe:solver-review-log";
 
@@ -209,6 +210,7 @@ export function SolverReviewStrip({
           <X className="size-4" aria-hidden="true" />
         </button>
       </section>
+      <GradeReview review={review} />
     </div>
   );
 }
