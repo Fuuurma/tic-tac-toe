@@ -107,9 +107,9 @@ describe("missedWin", () => {
     expect(missedWin(startState(), empty, null)).toBeNull();
   });
 
-  it("returns null for unsupported variants and unavailable evaluations", () => {
+  it("returns null for non-Vanish variants and unavailable evaluations", () => {
     const moveReview = reviewGame(startState(GameVariants.MOVE), cells([1, 4, 3]));
-    expect(moveReview.supported).toBe(false);
+    expect(moveReview.supported).toBe(true);
     expect(missedWin(startState(GameVariants.MOVE), moveReview, null)).toBeNull();
     const ungraded = { ...startState(), maxMoves: 4 };
     const unknownReview = reviewGame(ungraded, cells([1, 4, 3]));

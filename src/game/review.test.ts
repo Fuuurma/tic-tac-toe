@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { Color, GameModes, GameVariants, PlayerSymbol } from "./constants";
+import { Color, GameModes, GameVariants, PlayerSymbol, type GameVariant } from "./constants";
 import { createInitialGameState, type GameState, type Move } from "./logic";
 import { reviewGame } from "./review";
 import { solve } from "./solver";
 
 solve(GameVariants.VANISH);
+solve(GameVariants.MOVE);
+solve(GameVariants.SLIDE);
 
 const startState = (
   variant: (typeof GameVariants)[keyof typeof GameVariants] = GameVariants.VANISH,
@@ -19,6 +21,73 @@ const startState = (
   });
 
 const cells = (list: number[]): Move[] => list.map((to) => ({ from: null, to }));
+
+const expectWinningLine = (variant: GameVariant): void => {
+  const review = reviewGame(startState(variant), cells([0, 3, 1, 4, 2]));
+  expect(review.supported).toBe(true);
+  expect(review.variant).toBe(variant);
+  expect(review.plies.map((ply) => ply.grade)).toEqual([
+    "good",
+    "mistake",
+    "good",
+    "good",
+    "best",
+  ]);
+  expect(review.plies.map((ply) => ply.mover)).toEqual([
+    PlayerSymbol.X,
+    PlayerSymbol.O,
+    PlayerSymbol.X,
+    PlayerSymbol.O,
+    PlayerSymbol.X,
+  ]);
+  expect(review.plies[1]).toMatchObject({
+    outcomeBefore: "undecided",
+    outcomeAfter: "loss",
+    swing: 1,
+  });
+  expect(review.plies[4]).toMatchObject({
+    outcomeBefore: "win",
+    outcomeAfter: "win",
+    pliesAfter: 0,
+    swing: 0,
+  });
+  expect(review.counts).toEqual({
+    best: 1,
+    good: 3,
+    mistake: 1,
+    blunder: 0,
+    unknown: 0,
+  });
+  expect(review.biggestSwing?.ply).toBe(1);
+  expect(review.biggestSwing?.grade).toBe("mistake");
+};
+
+const shiftPly = (variant: GameVariant, shift: Move) => {
+  const review = reviewGame(startState(variant), [...cells([0, 3, 1, 4, 5, 6]), shift]);
+  expect(review.supported).toBe(true);
+  expect(review.plies).toHaveLength(7);
+  expect(review.plies[6]).toMatchObject({
+    ply: 6,
+    mover: PlayerSymbol.X,
+    move: shift,
+  });
+  return review.plies[6];
+};
+
+const expectUnsupportedUnknown = (variant: GameVariant): void => {
+  const review = reviewGame({ ...startState(variant), maxMoves: 4 }, cells([1]));
+  expect(review.supported).toBe(true);
+  expect(review.variant).toBe(variant);
+  expect(review.plies).toHaveLength(1);
+  expect(review.plies[0]).toMatchObject({
+    grade: "unknown",
+    outcomeBefore: null,
+    outcomeAfter: null,
+    swing: 0,
+  });
+  expect(review.counts.unknown).toBe(1);
+  expect(review.biggestSwing).toBeNull();
+};
 
 describe("reviewGame", () => {
   it("grades a forced-win line all-good with the terminal winning ply best", () => {
@@ -127,21 +196,51 @@ describe("reviewGame", () => {
     expect(review.biggestSwing).toBeNull();
   });
 
-  it("returns no grades for MOVE and SLIDE variants", () => {
-    for (const variant of [GameVariants.MOVE, GameVariants.SLIDE]) {
-      const review = reviewGame(startState(variant), cells([1, 4]));
-      expect(review.supported).toBe(false);
-      expect(review.variant).toBe(variant);
-      expect(review.plies).toEqual([]);
-      expect(review.counts).toEqual({
-        best: 0,
-        good: 0,
-        mistake: 0,
-        blunder: 0,
-        unknown: 0,
-      });
-      expect(review.biggestSwing).toBeNull();
-    }
+  it("grades a MOVE line through to the terminal winning ply", () => {
+    expectWinningLine(GameVariants.MOVE);
+  });
+
+  it("grades a SLIDE line through to the terminal winning ply", () => {
+    expectWinningLine(GameVariants.SLIDE);
+  });
+
+  it("reviews a MOVE shift ply once both ledgers are full", () => {
+    expect(shiftPly(GameVariants.MOVE, { from: 0, to: 2 })).toMatchObject({
+      grade: "blunder",
+      outcomeAfter: "loss",
+      swing: 2,
+    });
+  });
+
+  it("reviews a SLIDE shift ply once both ledgers are full", () => {
+    expect(shiftPly(GameVariants.SLIDE, { from: 5, to: 2 })).toMatchObject({
+      grade: "best",
+      outcomeAfter: "win",
+      swing: 0,
+    });
+  });
+
+  it("reviews a SLIDE placement that evicts the oldest mark at the cap", () => {
+    const review = reviewGame(startState(GameVariants.SLIDE), cells([0, 3, 1, 4, 5, 6, 7]));
+    expect(review.supported).toBe(true);
+    expect(review.plies).toHaveLength(7);
+    expect(review.plies[6]).toMatchObject({
+      ply: 6,
+      mover: PlayerSymbol.X,
+      move: { from: null, to: 7 },
+      grade: "blunder",
+      outcomeBefore: "win",
+      outcomeAfter: "loss",
+      swing: 2,
+    });
+  });
+
+  it("grades an unsupported MOVE position unknown instead of hiding the review", () => {
+    expectUnsupportedUnknown(GameVariants.MOVE);
+  });
+
+  it("grades an unsupported SLIDE position unknown instead of hiding the review", () => {
+    expectUnsupportedUnknown(GameVariants.SLIDE);
   });
 
   it("does not mutate the caller state or moves", () => {

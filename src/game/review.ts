@@ -1,4 +1,4 @@
-import { GameVariants, PlayerSymbol, type GameVariant } from "./constants";
+import { PlayerSymbol, type GameVariant } from "./constants";
 import {
   makeMove,
   makeShift,
@@ -80,11 +80,8 @@ export const reviewGame = (
 ): GameReview => {
   const variant = variantOf(initial);
   const counts = emptyCounts();
-  if (variant !== GameVariants.VANISH) {
-    return { supported: false, variant, plies: [], counts, biggestSwing: null };
-  }
-  if (!readySolution(GameVariants.VANISH)) {
-    solve(GameVariants.VANISH);
+  if (!readySolution(variant)) {
+    solve(variant);
   }
   const plies: PlyReview[] = [];
   let current = initial;

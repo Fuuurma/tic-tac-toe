@@ -1,5 +1,5 @@
-import { GameVariants, type PlayerSymbol } from "./constants";
-import { isGameActive, variantOf, type GameState } from "./logic";
+import { type PlayerSymbol } from "./constants";
+import { isGameActive, type GameState } from "./logic";
 import { lookup } from "./solver";
 
 export interface CoachVerdict {
@@ -20,7 +20,6 @@ export const coachVerdict = (
   state: GameState,
   humanSymbol: PlayerSymbol,
 ): CoachVerdict => {
-  if (variantOf(state) !== GameVariants.VANISH) return unsupported();
   if (!isGameActive(state)) return unsupported();
   const entry = lookup(state);
   if (!entry) return unsupported();
