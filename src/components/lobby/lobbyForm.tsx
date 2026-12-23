@@ -43,7 +43,7 @@ import {
   type OpponentSettings,
 } from "./playerSettingsSheet";
 import { GameOptionsSheet, GameOptionsSummary } from "./gameOptionsSheet";
-import { PuzzleRushSheet } from "./puzzleRush";
+import { PuzzleRushSheet } from "@/components/game/puzzleRushSurface";
 import { WeeklyChampionshipSheet } from "@/components/game/weeklyChampionshipSurface";
 import { MistakeDrills } from "@/components/game/mistakeDrills";
 import { DailyArchive } from "./dailyArchive";

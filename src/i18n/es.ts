@@ -251,6 +251,7 @@ export const es: Record<StringKey, string> = {
   "challenge.held": "El Maestro resistió",
   "rush.title": "Puzle Rush",
   "rush.intro": "Gana cada posición con X antes de que se acabe el tiempo. Cada pocas soluciones el margen de jugadas se reduce.",
+  "rush.rule": "Un error que pierda la victoria forzada termina la partida.",
   "rush.start": "Empezar rush",
   "rush.again": "Jugar otra vez",
   "rush.back": "Volver al inicio",

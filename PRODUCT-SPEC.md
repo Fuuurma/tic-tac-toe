@@ -2,7 +2,7 @@
 
 ## Players and product value
 
-The game is for people who want a quick strategy round on their own, on a shared device, or with a friend on another device. Players can start as guests. A three-mark limit — with variants for what happens past it: marks vanish, relocate anywhere, or slide one step — gives familiar tic-tac-toe a new decision on every turn, and the turn clock keeps the pace brisk. The trickier relocations can be rehearsed on the real board from the lobby before committing to a timed game. The value worth paying for would be a polished version of that experience with a reliable way to get into a round. [README](README.md) · [Game rules](ARCHITECTURE.md#game-rules)
+The game is for people who want a quick strategy round on their own, on a shared device, or with a friend on another device. Players can start as guests. A three-mark limit — with variants for what happens past it: marks vanish, relocate anywhere, or slide one step — gives familiar tic-tac-toe a new decision on every turn, and the turn clock keeps the pace brisk. The trickier relocations can be rehearsed on the real board from the lobby before committing to a timed game. The value worth paying for would be a polished version of that experience with a reliable way to get into a round. The saved Puzzle Rush best streak is the retention loop: it gives a reason to return and beat the number. [README](README.md) · [Game rules](ARCHITECTURE.md#game-rules)
 
 ## Player journeys
 
@@ -16,6 +16,7 @@ The game is for people who want a quick strategy round on their own, on a shared
 - **Step through a round in the Replay Theater.** Any saved Vanish, Move, or Slide game can be replayed ply by ply on the real board, stepping forward and back through every mark, vanish, relocation, or slide.
 - **Share a replay.** A finished game can be shared as a readable algebraic transcript, or as a `?replay=` link that opens the same round for whoever follows it.
 - **Solve the daily puzzle.** Each day presents a Vanish position where X, to move, has a forced win in a few moves for the player to find.
+- **Play Puzzle Rush.** From the lobby, a player solves back-to-back forced-win Vanish positions against the clock, starting each new position right after a solve; one mistake that loses the forced win, or an expired clock, ends the run, and the best streak is saved on the device.
 - **Play the weekly championship.** Each week the lobby offers three Vanish positions to solve back to back, scoring each by how few moves the solve takes and saving the best completed set score on the device for that week.
 - **Climb the AI gauntlet.** For each rule variant the lobby names the next computer tier to beat, marks the tiers already beaten, and starts that exact game in one tap; a win moves up a rung and beating Master completes the variant.
 - **Open a shared challenge link.** A visitor who follows a `?puzzle=` link sees an offer to play the shared Vanish position against the Master AI on the side to move. A link that does not decode shows a calm note and the normal lobby instead.

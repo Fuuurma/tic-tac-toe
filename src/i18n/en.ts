@@ -250,6 +250,7 @@ export const en = {
   "challenge.held": "Master held",
   "rush.title": "Puzzle Rush",
   "rush.intro": "Win each position as X before the clock runs out. Every few solves the move budget gets tighter.",
+  "rush.rule": "One mistake that loses the forced win ends the run.",
   "rush.start": "Start rush",
   "rush.again": "Play again",
   "rush.back": "Back to lobby",
