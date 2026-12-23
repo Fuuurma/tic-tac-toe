@@ -129,6 +129,16 @@ export const en = {
   "lobby.defaultAI": "AI",
   "lobby.defaultPlayer2": "Player 2",
 
+  "gauntlet.title": "Gauntlet",
+  "gauntlet.next": "{variant} · next: {tier}",
+  "gauntlet.completeTitle": "Gauntlet complete",
+  "gauntlet.completeDetail": "Every AI tier beaten in {variant}.",
+  "gauntlet.playLabel": "Play {variant} gauntlet against {tier}",
+  "gauntlet.tiersLabel": "Gauntlet tiers",
+  "gauntlet.tierBeaten": "beaten",
+  "gauntlet.tierNext": "up next",
+  "gauntlet.tierLocked": "locked",
+
   "puzzleOffer.title": "Shared puzzle",
   "puzzleOffer.body": "A Vanish position someone shared with you — you're on the side to move.",
   "puzzleOffer.play": "Play this puzzle",

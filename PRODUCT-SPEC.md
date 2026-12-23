@@ -17,6 +17,7 @@ The game is for people who want a quick strategy round on their own, on a shared
 - **Share a replay.** A finished game can be shared as a readable algebraic transcript, or as a `?replay=` link that opens the same round for whoever follows it.
 - **Solve the daily puzzle.** Each day presents a Vanish position where X, to move, has a forced win in a few moves for the player to find.
 - **Play the weekly championship.** Each week the lobby offers three Vanish positions to solve back to back, scoring each by how few moves the solve takes and saving the best completed set score on the device for that week.
+- **Climb the AI gauntlet.** For each rule variant the lobby names the next computer tier to beat, marks the tiers already beaten, and starts that exact game in one tap; a win moves up a rung and beating Master completes the variant.
 - **Open a shared challenge link.** A visitor who follows a `?puzzle=` link sees an offer to play the shared Vanish position against the Master AI on the side to move. A link that does not decode shows a calm note and the normal lobby instead.
 
 ## Design and release bar

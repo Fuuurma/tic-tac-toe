@@ -130,6 +130,16 @@ export const es: Record<StringKey, string> = {
   "lobby.defaultAI": "IA",
   "lobby.defaultPlayer2": "Jugador 2",
 
+  "gauntlet.title": "Escalera",
+  "gauntlet.next": "{variant} · siguiente: {tier}",
+  "gauntlet.completeTitle": "Escalera completada",
+  "gauntlet.completeDetail": "Has superado todos los niveles de la IA en {variant}.",
+  "gauntlet.playLabel": "Jugar la escalera de {variant} contra {tier}",
+  "gauntlet.tiersLabel": "Niveles de la escalera",
+  "gauntlet.tierBeaten": "superado",
+  "gauntlet.tierNext": "siguiente",
+  "gauntlet.tierLocked": "bloqueado",
+
   "puzzleOffer.title": "Puzle compartido",
   "puzzleOffer.body": "Una posición de Vanish que alguien ha compartido contigo: te toca mover.",
   "puzzleOffer.play": "Jugar este puzle",

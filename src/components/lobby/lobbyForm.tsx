@@ -34,6 +34,7 @@ import {
 import { ctaStyle } from "@/lib/ctaStyle";
 import { GameModeSelector } from "./gameModeSelector";
 import { GameMark } from "./gameMark";
+import { GauntletRow } from "./gauntletRow";
 import {
   SettingsSheet,
   type SettingsTab,
@@ -364,18 +365,35 @@ export function LobbyForm({ roomInvite, initialOnlineSetup, onStart, onReplayTut
   });
   const startReasonId = useId();
 
-  const startGame = useCallback(() => {
-    if (onlineUnavailable) return false;
-    const err = validate(payload);
-    if (err) {
-      setError(err);
-      return false;
-    }
-    setError(null);
-    saveDisplayName(payload.displayName);
-    onStart(payload);
-    return true;
-  }, [onlineUnavailable, payload, onStart]);
+  const startPayload = useCallback(
+    (next: LobbyFormPayload) => {
+      if (next.gameMode === GameModes.ONLINE && onlineUnavailable) return false;
+      const err = validate(next);
+      if (err) {
+        setError(err);
+        return false;
+      }
+      setError(null);
+      saveDisplayName(next.displayName);
+      onStart(next);
+      return true;
+    },
+    [onlineUnavailable, onStart],
+  );
+
+  const startGame = useCallback(() => startPayload(payload), [startPayload, payload]);
+
+  const startGauntletRung = useCallback(
+    (tier: AI_DifficultyType) =>
+      startPayload({
+        ...payload,
+        gameMode: GameModes.VS_COMPUTER,
+        variant,
+        aiDifficulty: tier,
+        opponentType: PlayerTypes.COMPUTER,
+      }),
+    [startPayload, payload, variant],
+  );
 
   const startChallenge = useCallback(() => {
     const err = validate(payload);
@@ -541,6 +559,7 @@ export function LobbyForm({ roomInvite, initialOnlineSetup, onStart, onReplayTut
 
           {gameMode === GameModes.VS_COMPUTER && (
             <>
+              <GauntletRow variant={variant} onPlay={startGauntletRung} />
               <button
                 type="button"
                 onClick={startChallenge}
