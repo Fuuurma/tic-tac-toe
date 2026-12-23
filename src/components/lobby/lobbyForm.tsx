@@ -44,6 +44,7 @@ import {
 import { GameOptionsSheet, GameOptionsSummary } from "./gameOptionsSheet";
 import { PuzzleRushSheet } from "./puzzleRush";
 import { WeeklyChampionshipSheet } from "@/components/game/weeklyChampionshipSurface";
+import { MistakeDrills } from "@/components/game/mistakeDrills";
 import { DailyArchive } from "./dailyArchive";
 import { PreferencesSheet } from "./preferencesSheet";
 import {
@@ -59,6 +60,7 @@ import {
   ChevronRight,
   Share2,
   Trophy,
+  Target,
   Zap,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -67,6 +69,7 @@ import { dailyPuzzleCode, dailyPuzzleShareUrl } from "@/lib/dailyPuzzleLink";
 import { dailyStreak, hasSolvedDaily } from "@/lib/dailyPuzzleRecord";
 import { getOrCreateGuestIdentity, sanitizeDisplayName, saveDisplayName } from "@/lib/identity";
 import { loadPreferences, savePreferences } from "@/lib/preferences";
+import { readMistakeDrills } from "@/lib/mistakeDrills";
 import { HelpDrawer } from "@/components/game/helpDrawer";
 import { NO_ROOM_INVITE, ROOM_ID_PATTERN, normalizeRoomId, type RoomInvite } from "@/lib/roomId";
 import { handleRadioGroupKeyDown } from "@/lib/radioGroup";
@@ -291,6 +294,8 @@ export function LobbyForm({ roomInvite, initialOnlineSetup, onStart, onReplayTut
   const [optionsOpen, setOptionsOpen] = useState(false);
   const [rushOpen, setRushOpen] = useState(false);
   const [weeklyOpen, setWeeklyOpen] = useState(false);
+  const [drillsOpen, setDrillsOpen] = useState(false);
+  const [drillCount, setDrillCount] = useState(() => readMistakeDrills().length);
 
   const payload: LobbyFormPayload = useMemo(
     () => ({
@@ -611,6 +616,19 @@ export function LobbyForm({ roomInvite, initialOnlineSetup, onStart, onReplayTut
                 <span className="min-w-0 flex-1 text-sm font-semibold">{t("weekly.title")}</span>
                 <ChevronRight className="size-4 shrink-0 text-muted-foreground/70" aria-hidden="true" />
               </button>
+              {drillCount > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setDrillsOpen(true)}
+                  className={cn(
+                    "glass-interactive flex w-full items-center gap-3 rounded-xl border border-black/10 px-4 py-2.5 text-left transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1 dark:border-white/10 max-sm:min-h-11",
+                  )}
+                >
+                  <Target className="size-5 shrink-0 text-amber-500" aria-hidden="true" />
+                  <span className="min-w-0 flex-1 text-sm font-semibold">{t("drills.lobbyTitle", { count: drillCount })}</span>
+                  <ChevronRight className="size-4 shrink-0 text-muted-foreground/70" aria-hidden="true" />
+                </button>
+              )}
             </>
           )}
 
@@ -644,6 +662,15 @@ export function LobbyForm({ roomInvite, initialOnlineSetup, onStart, onReplayTut
       <PuzzleRushSheet open={rushOpen} onClose={() => setRushOpen(false)} />
 
       <WeeklyChampionshipSheet open={weeklyOpen} onClose={() => setWeeklyOpen(false)} />
+
+      <MistakeDrills
+        open={drillsOpen}
+        onClose={() => {
+          setDrillsOpen(false);
+          setDrillCount(readMistakeDrills().length);
+        }}
+        onChange={() => setDrillCount(readMistakeDrills().length)}
+      />
 
       <GameOptionsSheet
         open={optionsOpen}
