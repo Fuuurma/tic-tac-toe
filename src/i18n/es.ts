@@ -200,6 +200,27 @@ export const es: Record<StringKey, string> = {
     "Las victorias, derrotas y rachas de este dispositivo vuelven a cero.",
   "settings.resetRecordConfirm": "Reiniciar",
   "settings.privacy": "Privacidad",
+  "settings.transferTitle": "Transferir progreso",
+  "settings.transferExportTitle": "Exportar",
+  "settings.transferExportHint":
+    "Copia este código y guárdalo en un lugar seguro. Incluye tu récord, rachas y mejores marcas.",
+  "settings.transferCodeLabel": "Tu código de transferencia",
+  "settings.transferCopy": "Copiar código",
+  "settings.transferCopied": "Código copiado.",
+  "settings.transferCopyFailed": "No se pudo copiar. Selecciona el código y cópialo a mano.",
+  "settings.transferUnavailable":
+    "La transferencia de progreso no está disponible porque este navegador no permite que la app guarde datos.",
+  "settings.transferImportTitle": "Importar",
+  "settings.transferImportHint":
+    "Pega un código de otro dispositivo para traer su progreso aquí.",
+  "settings.transferImportLabel": "Pega un código de transferencia",
+  "settings.transferRestore": "Restaurar progreso",
+  "settings.transferInvalid": "Ese código no es válido. Revísalo e inténtalo de nuevo.",
+  "settings.transferFailed":
+    "No se pudo guardar el progreso en este dispositivo. No se cambió nada.",
+  "settings.transferConfirmTitle": "¿Reemplazar el progreso de este dispositivo?",
+  "settings.transferConfirmBody":
+    "Se reemplazarán los valores guardados en este dispositivo por el progreso de este código. Los demás datos se conservan.",
   "theme.light": "Claro",
   "theme.dark": "Oscuro",
   "theme.toDark": "Cambiar a tema oscuro",

@@ -13,6 +13,7 @@ import {
   useInstallPrompt,
 } from "@/lib/installPrompt";
 import { IosInstallGuidance } from "./installGuidance";
+import { ProgressTransferSheet } from "./progressTransferSheet";
 
 /**
  * App preferences: the settings that are not about who is playing.
@@ -50,6 +51,7 @@ export function PreferencesSheet({
     isIosPlatform() &&
     !isStandaloneDisplay();
   const [showResetConfirm, setShowResetConfirm] = useState(false);
+  const [showTransfer, setShowTransfer] = useState(false);
 
   const handleResetConfirm = () => {
     resetStats();
@@ -90,6 +92,10 @@ export function PreferencesSheet({
                 label={t("settings.resetRecord")}
                 onClick={() => setShowResetConfirm(true)}
               />
+              <LinkRow
+                label={t("settings.transferTitle")}
+                onClick={() => setShowTransfer(true)}
+              />
             </Group>
             <Group label={t("settings.app")}>
               {installState === "available" ? (
@@ -119,6 +125,11 @@ export function PreferencesSheet({
         destructive
         onConfirm={handleResetConfirm}
         onCancel={() => setShowResetConfirm(false)}
+      />
+      <ProgressTransferSheet
+        open={showTransfer}
+        onClose={() => setShowTransfer(false)}
+        title={t("settings.transferTitle")}
       />
     </>
   );

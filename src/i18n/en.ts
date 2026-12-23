@@ -199,6 +199,27 @@ export const en = {
     "Wins, losses and streaks on this device go back to zero.",
   "settings.resetRecordConfirm": "Reset",
   "settings.privacy": "Privacy",
+  "settings.transferTitle": "Transfer progress",
+  "settings.transferExportTitle": "Export",
+  "settings.transferExportHint":
+    "Copy this code and keep it somewhere safe. It carries your record, streaks and bests.",
+  "settings.transferCodeLabel": "Your transfer code",
+  "settings.transferCopy": "Copy code",
+  "settings.transferCopied": "Code copied.",
+  "settings.transferCopyFailed": "Could not copy. Select the code and copy it by hand.",
+  "settings.transferUnavailable":
+    "Progress transfer is not available because this browser is not letting the app store data.",
+  "settings.transferImportTitle": "Import",
+  "settings.transferImportHint":
+    "Paste a code from another device to bring its progress here.",
+  "settings.transferImportLabel": "Paste a transfer code",
+  "settings.transferRestore": "Restore progress",
+  "settings.transferInvalid": "That code is not valid. Check it and try again.",
+  "settings.transferFailed":
+    "The progress could not be saved on this device. Nothing was changed.",
+  "settings.transferConfirmTitle": "Replace this device's progress?",
+  "settings.transferConfirmBody":
+    "This device's saved values for the progress in this code will be replaced. Everything else stays.",
   "theme.light": "Light",
   "theme.dark": "Dark",
   "theme.toDark": "Switch to dark theme",
