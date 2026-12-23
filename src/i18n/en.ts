@@ -91,6 +91,19 @@ export const en = {
   "practice.over": "the practice is done",
   "practice.back": "Back to options",
 
+  "challengeComposer.action": "Create challenge",
+  "challengeComposer.title": "Create a challenge",
+  "challengeComposer.hint":
+    "Play both sides to build a position, then send it to a friend as a Master challenge.",
+  "challengeComposer.turn": "{side} to move",
+  "challengeComposer.empty": "Place marks to build a position.",
+  "challengeComposer.finished": "{side} completed a line. Undo or reset.",
+  "challengeComposer.forcedWin": "Forced win for {side}.",
+  "challengeComposer.noForcedWin": "No forced win for {side}.",
+  "challengeComposer.undo": "Undo",
+  "challengeComposer.reset": "Reset",
+  "challengeComposer.copy": "Copy challenge link",
+
   "lobby.start": "Start Game",
   "lobby.quickMatch": "Quick Match",
   "lobby.createRoom": "Create Room",

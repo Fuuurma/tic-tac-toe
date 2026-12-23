@@ -9,8 +9,9 @@ import { Sheet } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { RulesPicker } from "./rulesPicker";
 import { RulePractice } from "./rulePractice";
+import { ChallengeComposer } from "./challengeComposer";
 import { TURN_DURATION_OPTIONS } from "@/game/constants";
-import { ChevronRight, Dumbbell } from "lucide-react";
+import { ChevronRight, Dumbbell, Puzzle } from "lucide-react";
 
 const clockShortLabel = (value: number | null): string =>
   value === null ? t("timer.off") : `${value / 1000}s`;
@@ -94,6 +95,10 @@ function ClockSegments({
 const practiceRuleLabel = (variant: GameVariant): string =>
   variant === GameVariants.MOVE ? t("variant.move") : t("variant.slide");
 
+type OptionsSubview =
+  | { kind: "practice"; variant: GameVariant }
+  | { kind: "composer" };
+
 export function GameOptionsSheet({
   open,
   onClose,
@@ -112,33 +117,43 @@ export function GameOptionsSheet({
   onDurationChange: (duration: number | null) => void;
 }) {
   useStrings();
-  const [practiceVariant, setPracticeVariant] = useState<GameVariant | null>(null);
+  const [subview, setSubview] = useState<OptionsSubview | null>(null);
   const practiceButtonRef = useRef<HTMLButtonElement>(null);
-  const practiceWasOpen = useRef(false);
+  const challengeButtonRef = useRef<HTMLButtonElement>(null);
+  const previousSubviewRef = useRef<OptionsSubview | null>(null);
   const canPractice =
     selectedVariant === GameVariants.MOVE || selectedVariant === GameVariants.SLIDE;
+  const canCompose = selectedVariant === GameVariants.VANISH;
 
   useEffect(() => {
-    const wasOpen = practiceWasOpen.current;
-    practiceWasOpen.current = practiceVariant !== null;
-    if (wasOpen && practiceVariant === null && open) {
-      practiceButtonRef.current?.focus();
+    const previous = previousSubviewRef.current;
+    previousSubviewRef.current = subview;
+    if (previous !== null && subview === null && open) {
+      if (previous.kind === "composer") challengeButtonRef.current?.focus();
+      else practiceButtonRef.current?.focus();
     }
-  }, [practiceVariant, open]);
+  }, [subview, open]);
 
   return (
     <Sheet
       open={open}
       onClose={() => {
-        setPracticeVariant(null);
+        setSubview(null);
         onClose();
       }}
       title={t("lobby.gameOptions")}
       size="auto"
     >
       <div className="flex flex-col gap-4 px-4 pb-4">
-        {practiceVariant !== null ? (
-          <RulePractice variant={practiceVariant} onExit={() => setPracticeVariant(null)} />
+        {subview !== null ? (
+          subview.kind === "practice" ? (
+            <RulePractice
+              variant={subview.variant}
+              onExit={() => setSubview(null)}
+            />
+          ) : (
+            <ChallengeComposer onExit={() => setSubview(null)} />
+          )
         ) : (
           <>
             <div className="flex flex-col gap-1.5">
@@ -151,10 +166,22 @@ export function GameOptionsSheet({
                 type="button"
                 variant="outline"
                 className="w-full"
-                onClick={() => setPracticeVariant(selectedVariant)}
+                onClick={() => setSubview({ kind: "practice", variant: selectedVariant })}
               >
                 <Dumbbell className="size-4" aria-hidden="true" />
                 {t("practice.action", { rule: practiceRuleLabel(selectedVariant) })}
+              </Button>
+            )}
+            {canCompose && (
+              <Button
+                ref={challengeButtonRef}
+                type="button"
+                variant="outline"
+                className="w-full"
+                onClick={() => setSubview({ kind: "composer" })}
+              >
+                <Puzzle className="size-4" aria-hidden="true" />
+                {t("challengeComposer.action")}
               </Button>
             )}
             <div className="flex flex-col gap-1.5">

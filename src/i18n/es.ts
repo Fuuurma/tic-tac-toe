@@ -90,6 +90,19 @@ export const es: Record<StringKey, string> = {
   "practice.over": "la práctica ha terminado",
   "practice.back": "Volver a opciones",
 
+  "challengeComposer.action": "Crear reto",
+  "challengeComposer.title": "Crear un reto",
+  "challengeComposer.hint":
+    "Juega con los dos lados para montar una posición y envíala a un amigo como reto contra Master.",
+  "challengeComposer.turn": "Turno de {side}",
+  "challengeComposer.empty": "Coloca marcas para montar una posición.",
+  "challengeComposer.finished": "{side} ha completado una línea. Deshaz o reinicia.",
+  "challengeComposer.forcedWin": "Victoria forzada para {side}.",
+  "challengeComposer.noForcedWin": "Sin victoria forzada para {side}.",
+  "challengeComposer.undo": "Deshacer",
+  "challengeComposer.reset": "Reiniciar",
+  "challengeComposer.copy": "Copiar enlace del reto",
+
   "lobby.start": "Empezar",
   "lobby.quickMatch": "Partida rápida",
   "lobby.createRoom": "Crear sala",
