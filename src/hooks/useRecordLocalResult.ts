@@ -1,6 +1,12 @@
 import { useEffect, useRef } from "react";
 import { GameModes, GameStatus, type PlayerSymbol } from "@/game/constants";
 import { variantOf, type GameState } from "@/game/logic";
+import type { GameReview } from "@/game/review";
+import {
+  emptyGradeCounts,
+  recordGameProgress,
+  type GameResult,
+} from "@/lib/gameProgress";
 import type { useGameStats } from "./useGameStats";
 
 type Recorder = Pick<ReturnType<typeof useGameStats>, "recordWin" | "recordLoss">;
@@ -21,6 +27,7 @@ export function useRecordLocalResult(
   gameState: GameState,
   humanSymbol: PlayerSymbol,
   { recordWin, recordLoss }: Recorder,
+  review?: GameReview | null,
 ) {
   const recordedGameId = useRef(-1);
   const { gameMode, gameStatus, moveCount, winner, aiDifficulty, challenge } = gameState;
@@ -30,17 +37,28 @@ export function useRecordLocalResult(
     if (gameStatus === GameStatus.ACTIVE && moveCount === 0) {
       recordedGameId.current = -1;
     }
-    if (winner === null) return;
+    const finished = winner !== null || gameStatus === GameStatus.COMPLETED;
+    if (!finished) return;
     if (moveCount === recordedGameId.current) return;
     recordedGameId.current = moveCount;
-    // Only vs Computer splits by difficulty; a friend game has none.
-    const context = {
-      gameMode,
-      aiDifficulty: gameMode === GameModes.VS_COMPUTER ? aiDifficulty : undefined,
-      challenge: gameMode === GameModes.VS_COMPUTER ? challenge : undefined,
-      variant,
-    };
-    if (winner === humanSymbol) recordWin(context);
-    else recordLoss(context);
-  }, [gameMode, gameStatus, moveCount, winner, aiDifficulty, challenge, variant, humanSymbol, recordWin, recordLoss]);
+    if (winner !== null) {
+      // Only vs Computer splits by difficulty; a friend game has none.
+      const context = {
+        gameMode,
+        aiDifficulty: gameMode === GameModes.VS_COMPUTER ? aiDifficulty : undefined,
+        challenge: gameMode === GameModes.VS_COMPUTER ? challenge : undefined,
+        variant,
+      };
+      if (winner === humanSymbol) recordWin(context);
+      else recordLoss(context);
+    }
+    if (gameMode === GameModes.ONLINE) return;
+    const result: GameResult =
+      winner === null ? "draw" : winner === humanSymbol ? "win" : "loss";
+    const grades =
+      review && review.supported && review.variant === variant
+        ? review.counts
+        : emptyGradeCounts();
+    recordGameProgress({ variant, result, grades });
+  }, [gameMode, gameStatus, moveCount, winner, aiDifficulty, challenge, variant, humanSymbol, recordWin, recordLoss, review]);
 }
