@@ -266,6 +266,8 @@ export const es: Record<StringKey, string> = {
   "rush.summary": "Posiciones resueltas: {count}",
   "rush.newBest": "¡Nueva mejor racha!",
   "rush.boardOver": "el rush ha terminado",
+  "rush.rule": "Una jugada que deja escapar la victoria forzada termina la partida.",
+  "rush.solved": "Resueltas",
   "weekly.title": "Campeonato semanal",
   "weekly.intro": "Juega tres posiciones de Vanish seguidas. Resuelve cada una en el menor número de jugadas posible.",
   "weekly.start": "Empezar serie",

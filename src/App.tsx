@@ -25,6 +25,7 @@ import { ChallengeLinkOffer } from "@/components/lobby/challengeLinkOffer";
 import { OnboardingFlow } from "@/components/onboarding/onboardingFlow";
 import { BackgroundPattern } from "@/components/backgroundPattern";
 import { LocalBoard } from "@/components/game/localBoard";
+import { PuzzleRushSurface } from "@/components/game/puzzleRushSurface";
 import { CoachPanel } from "@/components/game/coachPanel";
 import { SolverReviewStrip } from "@/components/solverReview";
 import { HelpDrawer } from "@/components/game/helpDrawer";
@@ -100,7 +101,7 @@ const REVIEW_BOARD_FIT = [
   "landscape-short:group-has-[[data-solver-review]]/game:[--board-max:min(100%,calc(100dvh-4rem))]",
 ].join(" ");
 
-type View = "onboarding" | "lobby" | "game";
+type View = "onboarding" | "lobby" | "game" | "rush";
 
 const NO_RECORD_STATE = freshGameState();
 
@@ -316,6 +317,7 @@ export default function App() {
                 roomInvite={roomInvite}
                 initialOnlineSetup={lastOnlineSetup}
                 onStart={handleStart}
+                onPuzzleRush={() => setView("rush")}
                 autoFocusStart={focusLobbyStart}
                 onReplayTutorial={() => {
                   setOnboardingMode("replay");
@@ -324,6 +326,14 @@ export default function App() {
               />
             </div>
           </div>
+        )}
+        {view === "rush" && (
+          <PuzzleRushSurface
+            onExit={() => {
+              setFocusLobbyStart(true);
+              setView("lobby");
+            }}
+          />
         )}
         {view === "game" && config && (
           <ErrorBoundary>

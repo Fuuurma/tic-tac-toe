@@ -265,6 +265,8 @@ export const en = {
   "rush.summary": "Positions solved: {count}",
   "rush.newBest": "New best streak!",
   "rush.boardOver": "the rush is over",
+  "rush.rule": "One move that lets the forced win slip ends the run.",
+  "rush.solved": "Solved",
   "weekly.title": "Weekly Championship",
   "weekly.intro": "Play three Vanish positions back to back. Solve each in as few moves as you can.",
   "weekly.start": "Start set",

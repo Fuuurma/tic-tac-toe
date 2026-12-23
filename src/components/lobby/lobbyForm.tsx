@@ -88,6 +88,7 @@ interface LobbyFormProps {
   roomInvite?: RoomInvite;
   initialOnlineSetup?: OnlineSetupDraft | null;
   onStart: (payload: LobbyFormPayload) => void;
+  onPuzzleRush?: () => void;
   onReplayTutorial?: () => void;
   autoFocusStart?: boolean;
 }
@@ -250,7 +251,7 @@ const lobbyStartGate = ({
   return { onlineUnavailable, startDisabled, startTitle, roomFieldError, startReason };
 };
 
-export function LobbyForm({ roomInvite, initialOnlineSetup, onStart, onReplayTutorial, autoFocusStart }: LobbyFormProps) {
+export function LobbyForm({ roomInvite, initialOnlineSetup, onStart, onPuzzleRush, onReplayTutorial, autoFocusStart }: LobbyFormProps) {
   // Subscribes so a language switch re-renders the whole form.
   useStrings();
   const invite = roomInvite ?? NO_ROOM_INVITE;
@@ -615,7 +616,7 @@ export function LobbyForm({ roomInvite, initialOnlineSetup, onStart, onReplayTut
               <DailyArchive />
               <button
                 type="button"
-                onClick={() => setRushOpen(true)}
+                onClick={() => (onPuzzleRush ? onPuzzleRush() : setRushOpen(true))}
                 className={cn(
                   "glass-interactive flex w-full items-center gap-3 rounded-xl border border-black/10 px-4 py-2.5 text-left transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1 dark:border-white/10 max-sm:min-h-11",
                 )}
