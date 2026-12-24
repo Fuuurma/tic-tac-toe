@@ -104,7 +104,7 @@ describe("match history archive", () => {
 
   it("exposes the bounded limit and storage key", () => {
     expect(MATCH_HISTORY_LIMIT).toBe(40);
-    expect(MATCH_HISTORY_STORAGE_KEY).toBe("ttt:match-history:v1");
+    expect(MATCH_HISTORY_STORAGE_KEY).toBe("tic-tac-toe:match-history:v1");
   });
 
   it("saves with generated id and playedAt, newest first, and persists", () => {

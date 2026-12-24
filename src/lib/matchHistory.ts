@@ -23,7 +23,7 @@ export interface ArchivedMatch {
 }
 
 export const MATCH_HISTORY_LIMIT = 40;
-export const MATCH_HISTORY_STORAGE_KEY = "ttt:match-history:v1";
+export const MATCH_HISTORY_STORAGE_KEY = "tic-tac-toe:match-history:v1";
 
 const MAX_MOVES = 200;
 const REPLAY_VERSION = 1;
