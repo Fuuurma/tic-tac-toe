@@ -228,6 +228,26 @@ describe("ReplayTheater", () => {
     expect(screen.getByText("Ply 0 of 5")).toBeTruthy();
   });
 
+  it("exposes the board as a grid of three rows that each own three gridcells", () => {
+    render(<ReplayTheater initialMatches={[winningMatch]} />);
+    fireEvent.click(screen.getByRole("button", { name: "Last" }));
+    const grid = screen.getByRole("grid", { name: "Replay board" });
+    expect(
+      Array.from(grid.children, (row) => [
+        row.getAttribute("role"),
+        Array.from(row.children, (cell) => [
+          cell.getAttribute("role"),
+          cell.getAttribute("aria-label")?.slice(0, 2),
+        ]),
+      ]),
+    ).toEqual(
+      ["1", "2", "3"].map((rank) => [
+        "row",
+        ["a", "b", "c"].map((file) => ["gridcell", `${file}${rank}`]),
+      ]),
+    );
+  });
+
   it("highlights the winning line and the last moved cell", () => {
     render(<ReplayTheater initialMatches={[winningMatch]} />);
     fireEvent.click(screen.getByRole("button", { name: "Last" }));

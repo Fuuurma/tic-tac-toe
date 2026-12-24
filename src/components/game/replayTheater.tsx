@@ -523,80 +523,86 @@ export function ReplayTheater({
             <div
               role="grid"
               aria-label="Replay board"
-              className="glass-well mx-auto grid w-full max-w-[min(100%,22rem)] grid-cols-3 gap-2 rounded-2xl p-3"
+              className="glass-well mx-auto grid w-full max-w-[min(100%,22rem)] grid-rows-3 gap-2 rounded-2xl p-3"
             >
-              {current.state.board.map((value, index) => {
-                const coord = cellToCoord(index);
-                const isWinning =
-                  current.state.winningCombination?.includes(index) ?? false;
-                const isLastMove = current.state.lastMoveIndex === index;
-                const isNextToVanish =
-                  value !== null &&
-                  current.state.winningCombination === null &&
-                  current.state.nextToRemove[value] === index;
-                const labelParts = [`${coord}: ${value ?? "empty"}`];
-                if (isWinning) labelParts.push("winning line");
-                if (isLastMove) labelParts.push("last move");
-                if (isNextToVanish) labelParts.push("next to vanish");
-                return (
-                  <div
-                    key={index}
-                    role="gridcell"
-                    aria-label={labelParts.join(", ")}
-                    data-cell={index}
-                    data-mark={value ?? ""}
-                    data-winning-line={isWinning ? "true" : undefined}
-                    data-last-move={isLastMove ? "true" : undefined}
-                    data-next-to-remove={isNextToVanish ? "true" : undefined}
-                    className={cn(
-                      "glass-cell relative flex aspect-square items-center justify-center rounded-xl text-3xl font-bold transition-colors sm:text-4xl",
-                      isLastMove &&
-                        "outline outline-2 outline-offset-2 outline-primary",
-                      current.state.winningCombination !== null &&
-                        !isWinning &&
-                        "opacity-60",
-                    )}
-                  >
-                    {isWinning && (
-                      <span
-                        aria-hidden="true"
-                        className="pointer-events-none absolute inset-0 rounded-xl border-2 border-emerald-500 bg-emerald-500/15 ring-2 ring-emerald-500/50"
-                      />
-                    )}
-                    {isNextToVanish && !isWinning && (
-                      <span
-                        aria-hidden="true"
-                        className="pointer-events-none absolute inset-0 rounded-xl border-2 border-dashed border-amber-500/80 bg-amber-500/10 ring-2 ring-amber-500/35"
-                      />
-                    )}
-                    {value !== null && (
-                      <span
-                        aria-hidden="true"
+              {[0, 1, 2].map((row) => (
+                <div key={row} role="row" className="grid grid-cols-3 gap-2">
+                  {[0, 1, 2].map((col) => {
+                    const index = row * 3 + col;
+                    const value = current.state.board[index];
+                    const coord = cellToCoord(index);
+                    const isWinning =
+                      current.state.winningCombination?.includes(index) ?? false;
+                    const isLastMove = current.state.lastMoveIndex === index;
+                    const isNextToVanish =
+                      value !== null &&
+                      current.state.winningCombination === null &&
+                      current.state.nextToRemove[value] === index;
+                    const labelParts = [`${coord}: ${value ?? "empty"}`];
+                    if (isWinning) labelParts.push("winning line");
+                    if (isLastMove) labelParts.push("last move");
+                    if (isNextToVanish) labelParts.push("next to vanish");
+                    return (
+                      <div
+                        key={index}
+                        role="gridcell"
+                        aria-label={labelParts.join(", ")}
+                        data-cell={index}
+                        data-mark={value ?? ""}
+                        data-winning-line={isWinning ? "true" : undefined}
+                        data-last-move={isLastMove ? "true" : undefined}
+                        data-next-to-remove={isNextToVanish ? "true" : undefined}
                         className={cn(
-                          "relative z-10",
-                          value === PlayerSymbol.X
-                            ? "text-mark-blue"
-                            : "text-mark-red",
+                          "glass-cell relative flex aspect-square items-center justify-center rounded-xl text-3xl font-bold transition-colors sm:text-4xl",
+                          isLastMove &&
+                            "outline outline-2 outline-offset-2 outline-primary",
+                          current.state.winningCombination !== null &&
+                            !isWinning &&
+                            "opacity-60",
                         )}
                       >
-                        {value}
-                      </span>
-                    )}
-                    {isLastMove && (
-                      <span
-                        aria-hidden="true"
-                        className="absolute right-1.5 top-1.5 z-10 size-2 rounded-full bg-primary"
-                      />
-                    )}
-                    {isNextToVanish && (
-                      <span
-                        aria-hidden="true"
-                        className="absolute bottom-1 left-1/2 z-10 h-1 w-6 -translate-x-1/2 rounded-full bg-amber-500"
-                      />
-                    )}
-                  </div>
-                );
-              })}
+                        {isWinning && (
+                          <span
+                            aria-hidden="true"
+                            className="pointer-events-none absolute inset-0 rounded-xl border-2 border-emerald-500 bg-emerald-500/15 ring-2 ring-emerald-500/50"
+                          />
+                        )}
+                        {isNextToVanish && !isWinning && (
+                          <span
+                            aria-hidden="true"
+                            className="pointer-events-none absolute inset-0 rounded-xl border-2 border-dashed border-amber-500/80 bg-amber-500/10 ring-2 ring-amber-500/35"
+                          />
+                        )}
+                        {value !== null && (
+                          <span
+                            aria-hidden="true"
+                            className={cn(
+                              "relative z-10",
+                              value === PlayerSymbol.X
+                                ? "text-mark-blue"
+                                : "text-mark-red",
+                            )}
+                          >
+                            {value}
+                          </span>
+                        )}
+                        {isLastMove && (
+                          <span
+                            aria-hidden="true"
+                            className="absolute right-1.5 top-1.5 z-10 size-2 rounded-full bg-primary"
+                          />
+                        )}
+                        {isNextToVanish && (
+                          <span
+                            aria-hidden="true"
+                            className="absolute bottom-1 left-1/2 z-10 h-1 w-6 -translate-x-1/2 rounded-full bg-amber-500"
+                          />
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              ))}
             </div>
 
             <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-sm">
