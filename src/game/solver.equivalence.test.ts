@@ -39,6 +39,7 @@ describe("solver equivalence with the engine", () => {
       () => {
         const solution = buildTables(variant);
         let checked = 0;
+        const mismatches: { state: number; solver: number[]; engine: number[] }[] = [];
         for (const state of solution.states) {
           if (state.terminal) continue;
           const gs = reconstruct(variant, state.sideToMove, state.xLedger, state.oLedger);
@@ -50,9 +51,15 @@ describe("solver equivalence with the engine", () => {
             })
             .sort((a, b) => a - b);
           const solverKeys = state.successorKeys.slice().sort((a, b) => a - b);
-          expect(solverKeys).toEqual(engineKeys);
+          const same =
+            solverKeys.length === engineKeys.length &&
+            solverKeys.every((key, i) => key === engineKeys[i]);
+          if (!same) {
+            mismatches.push({ state: canonicalKeyOf(gs), solver: solverKeys, engine: engineKeys });
+          }
           checked += 1;
         }
+        expect(mismatches.slice(0, 5)).toEqual([]);
         expect(checked).toBeGreaterThan(0);
       },
     );
