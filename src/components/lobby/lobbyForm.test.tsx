@@ -2,7 +2,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import { GameModes, PlayerTypes } from "@/game/constants";
+import { GameModes, GameVariants, PlayerTypes } from "@/game/constants";
 import { LobbyForm } from "./lobbyForm";
 
 if (!HTMLDialogElement.prototype.showModal) {
@@ -98,6 +98,49 @@ describe("LobbyForm opponent type follows the game mode", () => {
         gameMode: GameModes.VS_FRIEND,
         opponentType: PlayerTypes.HUMAN,
         opponentName: "Rex",
+      }),
+    );
+  });
+});
+
+describe("LobbyForm opening compass destination", () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+  });
+
+  const compassCta = () =>
+    screen.getByRole("button", { name: "Opening Compass" });
+
+  const submitLobby = (container: HTMLElement) => {
+    const form = container.querySelector("form");
+    if (!form) throw new Error("lobby form not rendered");
+    fireEvent.submit(form);
+  };
+
+  it("stays visible in every game mode", () => {
+    render(<LobbyForm onStart={vi.fn()} />);
+    expect(compassCta()).toBeTruthy();
+    fireEvent.click(screen.getByRole("radio", { name: "vs Friend" }));
+    expect(compassCta()).toBeTruthy();
+    fireEvent.click(screen.getByRole("radio", { name: "Online" }));
+    expect(compassCta()).toBeTruthy();
+  });
+
+  it("opens the compass without changing the start payload", () => {
+    const onStart = vi.fn();
+    const { container } = render(<LobbyForm onStart={onStart} />);
+
+    fireEvent.click(compassCta());
+    const sheet = screen.getByRole("dialog", { name: "Opening Compass" });
+    fireEvent.click(within(sheet).getByRole("radio", { name: "Move" }));
+    fireEvent.click(within(sheet).getByTestId("opening-cell-0"));
+    fireEvent.click(within(sheet).getByRole("button", { name: "Close" }));
+
+    submitLobby(container);
+    expect(onStart).toHaveBeenCalledWith(
+      expect.objectContaining({
+        gameMode: GameModes.VS_COMPUTER,
+        variant: GameVariants.VANISH,
       }),
     );
   });
