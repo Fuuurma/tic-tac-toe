@@ -264,9 +264,8 @@ export const checkWinner = (board: Board): {
   combination: readonly [number, number, number] | null;
 } => {
   for (const combo of WINNING_COMBINATIONS) {
-    const [a, b, c] = combo;
-    const cell = board[a];
-    if (cell && cell === board[b] && cell === board[c]) {
+    const cell = board[combo[0]];
+    if (cell && cell === board[combo[1]] && cell === board[combo[2]]) {
       return { winner: cell, combination: combo };
     }
   }

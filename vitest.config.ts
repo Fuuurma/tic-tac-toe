@@ -1,5 +1,6 @@
 import { defineConfig } from "vitest/config";
 import react from "@vitejs/plugin-react";
+import { globSync, readFileSync } from "node:fs";
 import path from "node:path";
 
 // An inherited NODE_ENV=production makes react-dom resolve its production
@@ -10,6 +11,10 @@ import path from "node:path";
 // ambient environment says. Pinned by src/__tests__/testEnv.test.ts, which
 // runs this suite with the hostile value inherited.
 process.env.NODE_ENV = "test";
+
+const needsIsolation = globSync("src/**/*.test.{ts,tsx}").filter((file) =>
+  /\bvi\.(?!fn\b)|@vitest-environment jsdom/.test(readFileSync(file, "utf8")),
+);
 
 export default defineConfig({
   plugins: [react()],
@@ -22,7 +27,18 @@ export default defineConfig({
     globals: false,
     environment: "node",
     setupFiles: ["./vitest.setup.ts"],
-    include: ["src/**/*.test.ts", "src/**/*.test.tsx"],
+    projects: [
+      {
+        extends: true,
+        test: {
+          name: "shared",
+          include: ["src/**/*.test.{ts,tsx}"],
+          exclude: needsIsolation,
+          isolate: false,
+        },
+      },
+      { extends: true, test: { name: "isolated", include: needsIsolation } },
+    ],
     // Spike bound: default is one fork per core on a 16 GB Mac shared by
     // many agents (software-factory research/mechanical/2026-10-19-mac-freeze.md).
     maxWorkers: 3,

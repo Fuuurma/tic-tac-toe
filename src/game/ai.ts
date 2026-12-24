@@ -63,22 +63,27 @@ const scoreTerminal = (
   return -WIN_SCORE - depthRemaining;
 };
 
+const LINE_PARTNERS = Array.from({ length: 9 }, (_, cell) =>
+  WINNING_COMBINATIONS.filter((line) => line.some((index) => index === cell)).map(
+    (line) => line.filter((index) => index !== cell),
+  ),
+);
+
 const wouldWin = (state: GameState, move: Move, symbol: PlayerSymbol): boolean => {
-  const board = state.board.slice();
-  if (move.from === null) {
+  let vacated = move.from;
+  if (vacated === null && variantOf(state) !== GameVariants.MOVE) {
     const playerMoves = state.moves[symbol];
-    if (
-      variantOf(state) !== GameVariants.MOVE &&
-      playerMoves.length >= state.maxMoves
-    ) {
-      const oldest = playerMoves[0];
-      if (oldest !== undefined) board[oldest] = null;
-    }
-  } else {
-    board[move.from] = null;
+    if (playerMoves.length >= state.maxMoves) vacated = playerMoves[0] ?? null;
   }
-  board[move.to] = symbol;
-  return checkWinner(board).winner === symbol;
+  const { board } = state;
+  for (const partners of LINE_PARTNERS[move.to]) {
+    const a = partners[0];
+    const b = partners[1];
+    if (board[a] === symbol && board[b] === symbol && a !== vacated && b !== vacated) {
+      return true;
+    }
+  }
+  return false;
 };
 
 const countImmediateWins = (state: GameState, symbol: PlayerSymbol): number => {
@@ -102,9 +107,10 @@ const scoreLines = (state: GameState, symbol: PlayerSymbol): number => {
   for (const combination of WINNING_COMBINATIONS) {
     let ownPieces = 0;
     let opponentPieces = 0;
-    for (const index of combination) {
-      if (state.board[index] === symbol) ownPieces += 1;
-      else if (state.board[index] === opponent) opponentPieces += 1;
+    for (let i = 0; i < 3; i += 1) {
+      const cell = state.board[combination[i]];
+      if (cell === symbol) ownPieces += 1;
+      else if (cell === opponent) opponentPieces += 1;
     }
     if (ownPieces === 0 || opponentPieces > 0) continue;
 
@@ -170,7 +176,7 @@ const moveOrderKey = (move: Move): number =>
 const orderedChildren = (
   state: GameState,
   player: PlayerSymbol,
-): Array<{ move: Move; state: GameState }> => {
+): Array<{ move: Move; state: GameState; score: number }> => {
   const children: Array<{ move: Move; state: GameState; score: number }> = [];
   for (const move of legalMoves(state)) {
     const next = applyMove(state, move);
@@ -190,6 +196,25 @@ const orderedChildren = (
   return children;
 };
 
+const checkDeadline = (context: SearchContext): void => {
+  context.nodes += 1;
+  if ((context.nodes & 2047) === 0 && performance.now() > context.deadline) {
+    throw SEARCH_ABORTED;
+  }
+};
+
+const searchChild = (
+  child: { state: GameState; score: number },
+  alpha: number,
+  beta: number,
+  depth: number,
+  context: SearchContext,
+): number => {
+  if (depth > 0) return minimax(child.state, alpha, beta, depth, context);
+  checkDeadline(context);
+  return child.score;
+};
+
 const minimax = (
   state: GameState,
   alpha: number,
@@ -197,10 +222,7 @@ const minimax = (
   depth: number,
   context: SearchContext,
 ): number => {
-  context.nodes += 1;
-  if ((context.nodes & 2047) === 0 && performance.now() > context.deadline) {
-    throw SEARCH_ABORTED;
-  }
+  checkDeadline(context);
   const { winner } = checkWinner(state.board);
   if (winner !== null) return scoreTerminal(winner, context.player, depth);
   if (depth === 0) return evaluateNonTerminal(state, context.player);
@@ -217,14 +239,14 @@ const minimax = (
 
   if (isMaximizing) {
     for (const child of children) {
-      const value = minimax(child.state, a, b, depth - 1, context);
+      const value = searchChild(child, a, b, depth - 1, context);
       if (value > best) best = value;
       if (best > a) a = best;
       if (a >= b) break;
     }
   } else {
     for (const child of children) {
-      const value = minimax(child.state, a, b, depth - 1, context);
+      const value = searchChild(child, a, b, depth - 1, context);
       if (value < best) best = value;
       if (best < b) b = best;
       if (a >= b) break;

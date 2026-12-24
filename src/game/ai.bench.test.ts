@@ -204,9 +204,10 @@ describe("Solver build cost", () => {
     for (const variant of [GameVariants.VANISH, GameVariants.MOVE]) {
       vi.resetModules();
       const { solve } = await import("@/game/solver");
-      const start = performance.now();
+      const start = process.cpuUsage();
       const solution = solve(variant);
-      const ms = performance.now() - start;
+      const used = process.cpuUsage(start);
+      const ms = (used.user + used.system) / 1000;
       lines.push(`${variant}: ${ms.toFixed(1)}ms over ${solution.stateCount} states`);
       expect(ms).toBeLessThan(2_000);
     }

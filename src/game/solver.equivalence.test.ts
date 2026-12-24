@@ -6,7 +6,7 @@ import {
   legalMoves,
   type GameState,
 } from "./logic";
-import { canonicalKeyOf, solve } from "./solver";
+import { buildTables, canonicalKeyOf } from "./solver";
 
 const reconstruct = (
   variant: (typeof GameVariants)[keyof typeof GameVariants],
@@ -37,7 +37,7 @@ describe("solver equivalence with the engine", () => {
       `matches applyMove on every reachable ${variant} state`,
       { timeout: 120_000 },
       () => {
-        const solution = solve(variant);
+        const solution = buildTables(variant);
         let checked = 0;
         for (const state of solution.states) {
           if (state.terminal) continue;
