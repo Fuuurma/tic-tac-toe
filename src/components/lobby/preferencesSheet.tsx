@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { ChevronRight, Download, Settings2 } from "lucide-react";
+import { Check, ChevronRight, Download, Lock, Settings2, Unlock } from "lucide-react";
 import { Sheet } from "@/components/ui/sheet";
 import { Confirm } from "@/components/game/confirm";
 import { LanguageSwitcher } from "./languageSwitcher";
@@ -14,6 +14,23 @@ import {
 } from "@/lib/installPrompt";
 import { IosInstallGuidance } from "./installGuidance";
 import { ProgressTransferSheet } from "./progressTransferSheet";
+import { PALETTE_THEMES, type PaletteThemeId } from "@/game/palette";
+import { cn } from "@/lib/utils";
+import {
+  SUPPORTER_PACKS,
+  clearActiveSupporterPack,
+  clearSelectedSupporterTheme,
+  clearSupporterEntitlement,
+  grantSupporterCode,
+  isPackUnlocked,
+  readActiveSupporterPack,
+  readSelectedSupporterTheme,
+  readSupporterEntitlement,
+  writeActiveSupporterPack,
+  writeSelectedSupporterTheme,
+  type SupporterEntitlement,
+  type SupporterPackId,
+} from "@/lib/supporterPacks";
 
 /**
  * App preferences: the settings that are not about who is playing.
@@ -52,10 +69,64 @@ export function PreferencesSheet({
     !isStandaloneDisplay();
   const [showResetConfirm, setShowResetConfirm] = useState(false);
   const [showTransfer, setShowTransfer] = useState(false);
+  const [entitlement, setEntitlement] = useState<SupporterEntitlement>(() =>
+    readSupporterEntitlement(),
+  );
+  const [activePackId, setActivePackId] = useState<SupporterPackId | null>(() =>
+    readActiveSupporterPack(),
+  );
+  const [selectedTheme, setSelectedTheme] = useState<PaletteThemeId>(() =>
+    readSelectedSupporterTheme(),
+  );
+  const [codeInput, setCodeInput] = useState("");
+  const [codeError, setCodeError] = useState<string | null>(null);
+  const [codeNotice, setCodeNotice] = useState<string | null>(null);
 
   const handleResetConfirm = () => {
     resetStats();
     setShowResetConfirm(false);
+  };
+
+  const handleRedeemCode = () => {
+    const result = grantSupporterCode(codeInput);
+    if (!result.ok) {
+      setCodeError("That code didn’t work. Check it and try again.");
+      setCodeNotice(null);
+      return;
+    }
+    const next = readSupporterEntitlement();
+    setEntitlement(next);
+    setCodeInput("");
+    setCodeError(null);
+    setCodeNotice("Supporter packs unlocked.");
+    if (!activePackId && result.packIds[0]) {
+      setActivePackId(result.packIds[0]);
+      writeActiveSupporterPack(result.packIds[0]);
+    }
+  };
+
+  const handleRemoveEntitlement = () => {
+    clearSupporterEntitlement();
+    clearSelectedSupporterTheme();
+    clearActiveSupporterPack();
+    setEntitlement(readSupporterEntitlement());
+    setSelectedTheme("classic");
+    setActivePackId(null);
+    setCodeError(null);
+    setCodeNotice("Supporter packs removed.");
+  };
+
+  const handleSelectPack = (packId: SupporterPackId) => {
+    if (!isPackUnlocked(entitlement, packId)) return;
+    setActivePackId(packId);
+    writeActiveSupporterPack(packId);
+  };
+
+  const handleSelectTheme = (themeId: PaletteThemeId) => {
+    const theme = PALETTE_THEMES[themeId];
+    if (theme.premium && !isPackUnlocked(entitlement, "premium-themes")) return;
+    setSelectedTheme(themeId);
+    writeSelectedSupporterTheme(themeId);
   };
 
   return (
@@ -96,6 +167,123 @@ export function PreferencesSheet({
                 label={t("settings.transferTitle")}
                 onClick={() => setShowTransfer(true)}
               />
+            </Group>
+            <Group label="Supporter packs">
+              <p className="m-0 mb-2 text-xs leading-relaxed text-muted-foreground">
+                Cosmetic packs for your board. Free defaults stay available for everyone.
+              </p>
+              {SUPPORTER_PACKS.map((pack) => {
+                const unlocked = isPackUnlocked(entitlement, pack.id);
+                const selected = activePackId === pack.id;
+                return (
+                  <button
+                    key={pack.id}
+                    type="button"
+                    data-pack-id={pack.id}
+                    data-pack-locked={unlocked ? "false" : "true"}
+                    data-pack-selected={selected ? "true" : "false"}
+                    aria-pressed={selected}
+                    aria-disabled={!unlocked}
+                    disabled={!unlocked}
+                    onClick={() => handleSelectPack(pack.id)}
+                    className="flex min-h-14 w-full items-center justify-between gap-3 border-b border-border/60 py-2 text-left transition-colors last:border-b-0 disabled:cursor-not-allowed disabled:opacity-70"
+                  >
+                    <span className="flex min-w-0 flex-col">
+                      <span className="text-sm font-semibold text-foreground">{pack.name}</span>
+                      <span className="text-xs text-muted-foreground">{pack.description}</span>
+                    </span>
+                    <span className="flex shrink-0 items-center gap-1 text-xs font-semibold text-muted-foreground">
+                      {unlocked ? (
+                        <>
+                          {selected ? <Check className="size-4 text-primary" aria-hidden="true" /> : null}
+                          <span>{selected ? "Selected" : "Unlocked"}</span>
+                          <Unlock className="size-3.5" aria-hidden="true" />
+                        </>
+                      ) : (
+                        <>
+                          <span>Locked</span>
+                          <Lock className="size-3.5" aria-hidden="true" />
+                        </>
+                      )}
+                    </span>
+                  </button>
+                );
+              })}
+              {isPackUnlocked(entitlement, "premium-themes") ? (
+                <div className="mt-2 flex flex-col gap-2 border-b border-border/60 pb-3">
+                  <span className="text-xs font-semibold text-muted-foreground">Board theme</span>
+                  <div className="grid grid-cols-3 gap-2">
+                    {(Object.keys(PALETTE_THEMES) as PaletteThemeId[]).map((themeId) => {
+                      const theme = PALETTE_THEMES[themeId];
+                      const locked = theme.premium && !isPackUnlocked(entitlement, "premium-themes");
+                      const isSelected = selectedTheme === themeId;
+                      return (
+                        <button
+                          key={themeId}
+                          type="button"
+                          data-theme-id={themeId}
+                          aria-pressed={isSelected}
+                          disabled={locked}
+                          onClick={() => handleSelectTheme(themeId)}
+                          className={cn(
+                            "flex min-h-10 items-center justify-center rounded-lg border px-2 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-60",
+                            isSelected
+                              ? "border-primary bg-primary/10 text-primary"
+                              : "border-border/60 text-foreground hover:border-primary/40",
+                          )}
+                        >
+                          {theme.name}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              ) : null}
+              <div className="mt-3 flex flex-col gap-2">
+                <label className="flex flex-col gap-1 text-xs font-semibold text-muted-foreground" htmlFor="supporter-code">
+                  Supporter code
+                </label>
+                <div className="flex gap-2">
+                  <input
+                    id="supporter-code"
+                    name="supporter-code"
+                    type="text"
+                    value={codeInput}
+                    onChange={(event) => {
+                      setCodeInput(event.target.value);
+                      setCodeError(null);
+                      setCodeNotice(null);
+                    }}
+                    placeholder="Enter code"
+                    autoCapitalize="characters"
+                    autoCorrect="off"
+                    spellCheck={false}
+                    className="min-h-10 min-w-0 flex-1 rounded-lg border border-border/60 bg-background px-3 text-sm text-foreground outline-none transition focus-visible:ring-2 focus-visible:ring-primary"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleRedeemCode}
+                    className="min-h-10 shrink-0 rounded-lg border border-border/60 px-3 text-sm font-semibold text-foreground transition hover:border-primary/40 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1"
+                  >
+                    Unlock
+                  </button>
+                </div>
+                {codeError ? (
+                  <p role="status" className="m-0 text-xs text-destructive">{codeError}</p>
+                ) : null}
+                {codeNotice ? (
+                  <p role="status" className="m-0 text-xs text-muted-foreground">{codeNotice}</p>
+                ) : null}
+                {entitlement.packs.length > 0 ? (
+                  <button
+                    type="button"
+                    onClick={handleRemoveEntitlement}
+                    className="self-start text-xs font-semibold text-muted-foreground underline underline-offset-2 transition hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1"
+                  >
+                    Remove entitlement
+                  </button>
+                ) : null}
+              </div>
             </Group>
             <Group label={t("settings.app")}>
               {installState === "available" ? (
