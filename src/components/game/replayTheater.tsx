@@ -92,10 +92,12 @@ const evictedCellOf = (
 
 const buildPlies = (match: ArchivedMatch): ReplayPly[] => {
   let state = replaySeedState(match.variant);
+  let applied = true;
   const plies: ReplayPly[] = [{ state, token: null, evictedCell: null }];
   for (const move of match.moves) {
-    const next = applyMove(state, move, 0);
+    const next = applied ? applyMove(state, move, 0) : null;
     if (next === null) {
+      applied = false;
       plies.push({ state, token: formatMove(move), evictedCell: null });
       continue;
     }
@@ -144,20 +146,24 @@ const prefersReducedMotion = (): boolean =>
   window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 const copyViaTextarea = (text: string): boolean => {
+  const previousFocus = document.activeElement;
+  const textarea = document.createElement("textarea");
+  textarea.value = text;
+  textarea.setAttribute("readonly", "");
+  textarea.style.position = "fixed";
+  textarea.style.opacity = "0";
   try {
-    const textarea = document.createElement("textarea");
-    textarea.value = text;
-    textarea.setAttribute("readonly", "");
-    textarea.style.position = "fixed";
-    textarea.style.opacity = "0";
     document.body.appendChild(textarea);
-    textarea.focus();
+    textarea.focus({ preventScroll: true });
     textarea.select();
-    const copied = document.execCommand("copy");
-    textarea.remove();
-    return copied;
+    return document.execCommand("copy");
   } catch {
     return false;
+  } finally {
+    textarea.remove();
+    if (previousFocus instanceof HTMLElement) {
+      previousFocus.focus({ preventScroll: true });
+    }
   }
 };
 
@@ -197,6 +203,8 @@ export function ReplayTheater({
     text: string;
   } | null>(null);
   const feedbackTimer = useRef<number | null>(null);
+  const copyRequest = useRef(0);
+  const theaterRef = useRef<HTMLElement>(null);
   const plyRef = useRef(0);
   const reducedMotion = prefersReducedMotion();
 
@@ -250,6 +258,7 @@ export function ReplayTheater({
 
   useEffect(
     () => () => {
+      copyRequest.current += 1;
       if (feedbackTimer.current !== null) {
         window.clearTimeout(feedbackTimer.current);
       }
@@ -281,7 +290,15 @@ export function ReplayTheater({
     setPlaying(false);
   };
 
+  const stepFromControl = (next: number) => {
+    moveToPly(next);
+    if (next <= 0 || next >= lastPly) {
+      theaterRef.current?.focus({ preventScroll: true });
+    }
+  };
+
   const resetPlayback = () => {
+    copyRequest.current += 1;
     plyRef.current = 0;
     setPlyIndex(0);
     setPlaying(false);
@@ -371,7 +388,10 @@ export function ReplayTheater({
     if (!activeMatch) return;
     const text = kind === "transcript" ? transcript : replayLink;
     setFallbackText(null);
+    copyRequest.current += 1;
+    const request = copyRequest.current;
     const copied = await copyText(text);
+    if (request !== copyRequest.current) return;
     if (copied) {
       showFeedback(
         kind === "transcript" ? "Transcript copied." : "Replay link copied.",
@@ -398,24 +418,14 @@ export function ReplayTheater({
     setSelectedId(nextVisible[0]?.id ?? null);
     resetPlayback();
     showFeedback("Match deleted.");
+    if (nextVisible.length === 0) {
+      theaterRef.current?.focus({ preventScroll: true });
+    }
   };
-
-  if (matches.length === 0) {
-    return (
-      <section
-        aria-label="Replay theater"
-        className="glass mx-auto flex w-full max-w-3xl flex-col gap-3 rounded-2xl p-5 sm:p-6"
-      >
-        <h2 className="font-display text-xl font-bold">Replay Theater</h2>
-        <p role="status" className="text-sm text-muted-foreground">
-          No saved matches yet. Finished games will appear here for replay.
-        </p>
-      </section>
-    );
-  }
 
   return (
     <section
+      ref={theaterRef}
       aria-label="Replay theater"
       tabIndex={0}
       onKeyDown={handleKeyDown}
@@ -425,37 +435,36 @@ export function ReplayTheater({
         <h2 className="font-display text-xl font-bold">Replay Theater</h2>
       </header>
 
-      <div
-        role="group"
-        aria-label="Filter by variant"
-        className="flex flex-wrap gap-2"
-      >
-        {VARIANT_FILTERS.map(({ value, label }) => {
-          const selected = variantFilter === value;
-          return (
-            <button
-              key={value}
-              type="button"
-              aria-pressed={selected}
-              onClick={() => changeVariantFilter(value)}
-              className={cn(
-                "min-h-11 rounded-lg border px-3 text-sm font-semibold",
-                pickerTileClass(selected),
-              )}
-            >
-              {label}
-            </button>
-          );
-        })}
-      </div>
+      {matches.length > 0 && (
+        <div
+          role="group"
+          aria-label="Filter by variant"
+          className="flex flex-wrap gap-2"
+        >
+          {VARIANT_FILTERS.map(({ value, label }) => {
+            const selected = variantFilter === value;
+            return (
+              <button
+                key={value}
+                type="button"
+                aria-pressed={selected}
+                onClick={() => changeVariantFilter(value)}
+                className={cn(
+                  "min-h-11 rounded-lg border px-3 text-sm font-semibold",
+                  pickerTileClass(selected),
+                )}
+              >
+                {label}
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       {activeMatch === null || current === null ? (
-        <p
-          role="status"
-          className="rounded-xl border border-border/60 bg-background/40 p-4 text-sm text-muted-foreground"
-        >
-          {variantFilter === "ALL"
-            ? "No saved matches yet."
+        <p className="rounded-xl border border-border/60 bg-background/40 p-4 text-sm text-muted-foreground">
+          {variantFilter === "ALL" || matches.length === 0
+            ? "No saved matches yet. Finished games will appear here for replay."
             : `No ${VARIANT_LABEL[variantFilter]} matches saved.`}
         </p>
       ) : (
@@ -616,7 +625,7 @@ export function ReplayTheater({
                 variant="glass"
                 size="sm"
                 aria-label="First"
-                onClick={() => moveToPly(0)}
+                onClick={() => stepFromControl(0)}
                 disabled={ply === 0}
               >
                 <SkipBack className="size-4" aria-hidden="true" />
@@ -627,7 +636,7 @@ export function ReplayTheater({
                 variant="glass"
                 size="sm"
                 aria-label="Previous"
-                onClick={() => moveToPly(ply - 1)}
+                onClick={() => stepFromControl(ply - 1)}
                 disabled={ply === 0}
               >
                 <ChevronLeft className="size-4" aria-hidden="true" />
@@ -653,7 +662,7 @@ export function ReplayTheater({
                 variant="glass"
                 size="sm"
                 aria-label="Next"
-                onClick={() => moveToPly(ply + 1)}
+                onClick={() => stepFromControl(ply + 1)}
                 disabled={ply >= lastPly}
               >
                 <ChevronRight className="size-4" aria-hidden="true" />
@@ -664,7 +673,7 @@ export function ReplayTheater({
                 variant="glass"
                 size="sm"
                 aria-label="Last"
-                onClick={() => moveToPly(lastPly)}
+                onClick={() => stepFromControl(lastPly)}
                 disabled={ply >= lastPly}
               >
                 <SkipForward className="size-4" aria-hidden="true" />
@@ -735,29 +744,22 @@ export function ReplayTheater({
                 <span>Delete</span>
               </Button>
             </div>
-
-            <p
-              role="status"
-              aria-live="polite"
-              className={cn(
-                "min-h-5 text-sm",
-                feedback ? "text-foreground" : "sr-only",
-              )}
-            >
-              {feedback ?? ""}
-            </p>
-
-            {fallbackText && (
-              <textarea
-                readOnly
-                aria-label={fallbackText.label}
-                value={fallbackText.text}
-                onFocus={(event) => event.currentTarget.select()}
-                className="min-h-24 w-full rounded-lg border border-border bg-background px-2 py-1.5 font-mono text-[11px] text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-              />
-            )}
           </div>
         </div>
+      )}
+
+      <p role="status" aria-live="polite" className="min-h-5 text-sm">
+        {feedback ?? ""}
+      </p>
+
+      {fallbackText && (
+        <textarea
+          readOnly
+          aria-label={fallbackText.label}
+          value={fallbackText.text}
+          onFocus={(event) => event.currentTarget.select()}
+          className="min-h-24 w-full rounded-lg border border-border bg-background px-2 py-1.5 font-mono text-[11px] text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+        />
       )}
     </section>
   );

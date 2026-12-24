@@ -471,4 +471,120 @@ describe("ReplayTheater", () => {
     expect(screen.getByText(/No saved matches yet/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Delete" })).toBeNull();
   });
+
+  it("confirms deleting the final match for the flash window and keeps focus", () => {
+    vi.useFakeTimers();
+    render(<ReplayTheater initialMatches={[winningMatch]} />);
+    const remove = screen.getByRole("button", { name: "Delete" });
+    remove.focus();
+    fireEvent.click(remove);
+    expect(screen.getByText(/No saved matches yet/)).toBeTruthy();
+    expect(screen.getByRole("status").textContent).toBe("Match deleted.");
+    expect(document.activeElement).toBe(
+      screen.getByRole("region", { name: "Replay theater" }),
+    );
+    act(() => {
+      vi.advanceTimersByTime(COPY_FLASH_MS - 1);
+    });
+    expect(screen.getByRole("status").textContent).toBe("Match deleted.");
+    act(() => {
+      vi.advanceTimersByTime(1);
+    });
+    expect(screen.getByRole("status").textContent).toBe("");
+  });
+
+  it("confirms deleting the last match of the filtered variant", () => {
+    vi.useFakeTimers();
+    render(<ReplayTheater initialMatches={[winningMatch, moveMatch]} />);
+    fireEvent.click(screen.getByRole("button", { name: "Move" }));
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    expect(screen.getByText("No Move matches saved.")).toBeTruthy();
+    expect(screen.getByRole("status").textContent).toBe("Match deleted.");
+    act(() => {
+      vi.advanceTimersByTime(COPY_FLASH_MS);
+    });
+    expect(screen.getByRole("status").textContent).toBe("");
+  });
+
+  it("removes the deleted match from the stored archive", () => {
+    window.localStorage.setItem(
+      MATCH_HISTORY_STORAGE_KEY,
+      JSON.stringify([winningMatch, moveMatch]),
+    );
+    render(<ReplayTheater initialMatchId="win" />);
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    const stored = JSON.parse(
+      window.localStorage.getItem(MATCH_HISTORY_STORAGE_KEY) ?? "[]",
+    ) as ArchivedMatch[];
+    expect(stored.map((match) => match.id)).toEqual(["move"]);
+  });
+
+  it("restores focus after the textarea copy so shortcuts keep working", async () => {
+    Object.defineProperty(document, "execCommand", {
+      value: vi.fn(() => true),
+      configurable: true,
+    });
+    render(<ReplayTheater initialMatches={[winningMatch]} />);
+    const copy = screen.getByRole("button", { name: "Copy transcript" });
+    copy.focus();
+    fireEvent.click(copy);
+    expect(await screen.findByText("Transcript copied.")).toBeTruthy();
+    expect(document.activeElement).toBe(copy);
+  });
+
+  it("cleans up and offers selectable text when execCommand throws", async () => {
+    Object.defineProperty(document, "execCommand", {
+      value: vi.fn(() => {
+        throw new Error("unsupported");
+      }),
+      configurable: true,
+    });
+    render(<ReplayTheater initialMatches={[winningMatch]} />);
+    const copy = screen.getByRole("button", { name: "Copy replay link" });
+    copy.focus();
+    fireEvent.click(copy);
+    const field = (await screen.findByLabelText(
+      "Replay link",
+    )) as HTMLTextAreaElement;
+    expect(field.value).toContain(`?replay=${encodeReplayCode(winningMatch)}`);
+    expect(document.querySelectorAll("textarea")).toHaveLength(1);
+    expect(document.activeElement).toBe(copy);
+  });
+
+  it("drops a pending copy result after another match is selected", async () => {
+    let refuse = () => {};
+    stubClipboard(
+      vi.fn(
+        () =>
+          new Promise<void>((_resolve, reject) => {
+            refuse = () => reject(new Error("denied"));
+          }),
+      ),
+    );
+    render(
+      <ReplayTheater
+        initialMatches={[winningMatch, moveMatch]}
+        initialMatchId="win"
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Copy transcript" }));
+    fireEvent.click(screen.getByRole("button", { name: /Cy \(X\)/ }));
+    await act(async () => {
+      refuse();
+    });
+    expect(screen.queryByLabelText("Transcript text")).toBeNull();
+    expect(screen.getByRole("status").textContent).toBe("");
+  });
+
+  it("keeps focus in the theater when a transport control becomes disabled", () => {
+    render(<ReplayTheater initialMatches={[winningMatch]} />);
+    const theater = screen.getByRole("region", { name: "Replay theater" });
+    for (const [name, ply] of [["Last", 5], ["First", 0]] as const) {
+      const control = screen.getByRole("button", { name });
+      control.focus();
+      fireEvent.click(control);
+      expect(screen.getByText(`Ply ${ply} of 5`)).toBeTruthy();
+      expect(document.activeElement).toBe(theater);
+    }
+  });
 });
