@@ -6,12 +6,29 @@ import {
   createInitialGameState,
   getValidMoves,
   type GameState,
+  type Move,
 } from "@/game/logic";
 import { solve } from "./solver";
 
 solve(GameVariants.VANISH);
 solve(GameVariants.MOVE);
 solve(GameVariants.SLIDE);
+
+const hardMoves = new Map<string, Move | null>();
+
+const chooseMove = (state: GameState, difficulty: AI_Difficulty): Move | null => {
+  if (difficulty !== AI_Difficulty.HARD) {
+    return getAIMove(state, difficulty, state.currentPlayer);
+  }
+  const { variant, currentPlayer, board, moves, maxMoves, winner } = state;
+  const key = JSON.stringify([variant, currentPlayer, board, moves, maxMoves, winner]);
+  let move = hardMoves.get(key);
+  if (move === undefined) {
+    move = getAIMove(state, difficulty, currentPlayer);
+    hardMoves.set(key, move);
+  }
+  return move;
+};
 
 const onlineState = () =>
   createInitialGameState({
@@ -41,7 +58,7 @@ function selfPlay(diff: AI_Difficulty, games = 30, maxPlies = 80) {
     let s = onlineState();
     for (let p = 0; p < maxPlies; p += 1) {
       if (s.winner !== null) break;
-      const m = getAIMove(s, diff, s.currentPlayer);
+      const m = chooseMove(s, diff);
       if (m === null) {
         illegalMoves += 1;
         break;
@@ -98,7 +115,7 @@ const playMatch = (
   for (let ply = 0; ply < maxPlies && state.winner === null; ply += 1) {
     const difficulty =
       state.currentPlayer === PlayerSymbol.X ? xDifficulty : oDifficulty;
-    const move = getAIMove(state, difficulty, state.currentPlayer);
+    const move = chooseMove(state, difficulty);
     if (move === null) break;
     const next = applyMove(state, move);
     if (!next) break;
@@ -250,7 +267,7 @@ describe("MOVE variant self-play", () => {
       let s = moveVariantState();
       let plies = 0;
       while (s.winner === null && plies < 60) {
-        const m = getAIMove(s, diff, s.currentPlayer);
+        const m = chooseMove(s, diff);
         if (m === null) break;
         const next = applyMove(s, m);
         expect(next, `${diff} ply ${plies}: ${JSON.stringify(m)}`).not.toBeNull();
