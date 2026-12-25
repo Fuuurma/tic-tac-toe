@@ -38,12 +38,54 @@ describe("AI_DifficultySelector", () => {
     const group = screen.getByRole("radiogroup", { name: "AI difficulty" });
     const radios = screen.getAllByRole("radio");
 
-    expect(radios).toHaveLength(4);
+    expect(radios).toHaveLength(5);
     expect(group.contains(radios[0])).toBe(true);
     expect(screen.getByRole("radio", { name: "Normal" }).getAttribute("aria-checked")).toBe("true");
     expect(radios.filter((radio) => radio.getAttribute("tabindex") === "0")).toEqual([
       screen.getByRole("radio", { name: "Normal" }),
     ]);
+  });
+
+  it("makes Rival a full-width tile that describes itself only when selected", () => {
+    const { rerender } = render(
+      <AI_DifficultySelector
+        selectedDifficulty={AI_Difficulty.NORMAL}
+        onDifficultyChange={vi.fn()}
+      />,
+    );
+    openDifficultyPicker();
+
+    const rival = screen.getByRole("radio", { name: "Rival" });
+    expect(rival.className).toContain("col-span-2");
+    expect(rival.className).toContain("sm:col-span-4");
+    expect(screen.queryByText("Gets stronger when you win and easier when you lose.")).toBeNull();
+
+    rerender(
+      <AI_DifficultySelector
+        selectedDifficulty={AI_Difficulty.ADAPTIVE}
+        onDifficultyChange={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText("Gets stronger when you win and easier when you lose.")).toBeTruthy();
+    expect(screen.queryByText("Plays perfectly. Good luck.")).toBeNull();
+  });
+
+  it("reaches Rival with ArrowRight from Master", () => {
+    const onDifficultyChange = vi.fn();
+    render(
+      <AI_DifficultySelector
+        selectedDifficulty={AI_Difficulty.MASTER}
+        onDifficultyChange={onDifficultyChange}
+      />,
+    );
+    openDifficultyPicker();
+
+    fireEvent.keyDown(screen.getByRole("radio", { name: "Master" }), {
+      key: "ArrowRight",
+    });
+
+    expect(onDifficultyChange).toHaveBeenCalledWith(AI_Difficulty.ADAPTIVE);
   });
 
   it("moves selection to the next difficulty with ArrowRight", () => {

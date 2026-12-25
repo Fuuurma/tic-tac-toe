@@ -48,6 +48,7 @@ export interface GameState {
   moveCount: number;
   gameStatus: GameStatus;
   aiDifficulty?: AI_Difficulty;
+  rivalLevel?: number;
   turnTimeRemaining?: number;
   turnDeadlineAt?: number;
   // Set by the local timeout path when a turn expired and a random move
@@ -137,6 +138,7 @@ interface InitialGameStateInput {
   playerShape?: SymbolShape;
   opponentShape?: SymbolShape;
   aiDifficulty?: AI_Difficulty;
+  rivalLevel?: number;
   humanSymbol?: PlayerSymbol;
   opponentType?: PlayerType;
   initialMoves?: Move[];
@@ -163,6 +165,7 @@ export const createInitialGameState = (
     challenge: input.challenge,
     turnDurationMs: input.turnDurationMs,
     aiDifficulty: input.aiDifficulty,
+    rivalLevel: input.rivalLevel,
     turnTimeRemaining:
       input.turnDurationMs === null ? undefined : (input.turnDurationMs ?? TURN_DURATION_MS),
     // `now` is injectable so unit tests + replay can pin the deadline;

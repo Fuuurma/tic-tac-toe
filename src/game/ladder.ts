@@ -1,6 +1,11 @@
 import { AI_Difficulty, GameVariants, type GameVariant } from "./constants";
 
-export const LADDER_TIERS: readonly AI_Difficulty[] = Object.values(AI_Difficulty);
+export const LADDER_TIERS: readonly AI_Difficulty[] = [
+  AI_Difficulty.EASY,
+  AI_Difficulty.NORMAL,
+  AI_Difficulty.HARD,
+  AI_Difficulty.MASTER,
+];
 
 export type LadderState = Readonly<
   Record<GameVariant, readonly AI_Difficulty[]>
