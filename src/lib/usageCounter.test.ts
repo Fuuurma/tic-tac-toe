@@ -1,0 +1,359 @@
+"@vitest-environment jsdom";
+
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  USAGE_EVENTS,
+  USAGE_QUEUE_LIMIT,
+  USAGE_QUEUE_STORAGE_KEY,
+  createUsageCounter,
+  type UsageEvent,
+  type UsageEventCounts,
+  type UsageFlushTransport,
+} from "./usageCounter";
+
+function fakeStorage() {
+  const data = new Map<string, string>();
+  const storage: Storage = {
+    get length() {
+      return data.size;
+    },
+    clear: () => data.clear(),
+    getItem: (key: string) => data.get(key) ?? null,
+    key: (index: number) => [...data.keys()][index] ?? null,
+    removeItem: (key: string) => {
+      data.delete(key);
+    },
+    setItem: (key: string, value: string) => {
+      data.set(key, value);
+    },
+  };
+  return { storage, data };
+}
+
+function throwingStorage(): Storage {
+  return {
+    get length() {
+      return 0;
+    },
+    clear: () => {},
+    getItem: () => {
+      throw new Error("denied");
+    },
+    key: () => null,
+    removeItem: () => {
+      throw new Error("denied");
+    },
+    setItem: () => {
+      throw new Error("quota exceeded");
+    },
+  };
+}
+
+const enabled = () => true;
+
+const SPEC_EVENTS = [
+  "usage_opted_in",
+  "usage_opted_out",
+  "app_started",
+  "challenge_link_opened",
+  "play_link_opened",
+  "play_link_sent",
+  "daily_puzzle_started",
+  "daily_puzzle_solved",
+  "daily_variant_started",
+  "gauntlet_started",
+  "rival_round_finished",
+  "replay_opened",
+  "transfer_code_exported",
+  "transfer_code_imported",
+  "compass_opened",
+  "tournament_started",
+  "championship_started",
+  "drill_solved",
+  "puzzle_rush_started",
+];
+
+const storedQueue = (data: Map<string, string>): unknown[] => {
+  const raw = data.get(USAGE_QUEUE_STORAGE_KEY);
+  expect(raw).toBeDefined();
+  return JSON.parse(raw as string) as unknown[];
+};
+
+const flushTransport = () =>
+  vi.fn<UsageFlushTransport>(async (_counts: UsageEventCounts) => {});
+
+describe("usage counter vocabulary", () => {
+  it("exposes exactly the closed event union, cap, and storage key", () => {
+    expect([...USAGE_EVENTS].sort()).toEqual([...SPEC_EVENTS].sort());
+    expect(USAGE_EVENTS).toHaveLength(SPEC_EVENTS.length);
+    expect(USAGE_QUEUE_LIMIT).toBe(200);
+    expect(USAGE_QUEUE_STORAGE_KEY).toBe("tic-tac-toe:usage-queue:v1");
+  });
+});
+
+describe("record", () => {
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  it("persists only event names under the single queue key", () => {
+    const { storage, data } = fakeStorage();
+    const counter = createUsageCounter({ storage, isEnabled: enabled });
+    counter.record("app_started");
+    counter.record("app_started");
+    counter.record("daily_puzzle_solved");
+    expect(storedQueue(data)).toEqual([
+      "app_started",
+      "app_started",
+      "daily_puzzle_solved",
+    ]);
+    expect(data.size).toBe(1);
+  });
+
+  it("is a no-op and persists nothing while the opt-in predicate is false", () => {
+    const { storage, data } = fakeStorage();
+    let optedIn = false;
+    const counter = createUsageCounter({
+      storage,
+      isEnabled: () => optedIn,
+    });
+    counter.record("app_started");
+    counter.record("usage_opted_in");
+    expect(data.size).toBe(0);
+    optedIn = true;
+    counter.record("app_started");
+    expect(storedQueue(data)).toEqual(["app_started"]);
+  });
+
+  it("defaults to disabled when no predicate is injected", () => {
+    const { storage, data } = fakeStorage();
+    const counter = createUsageCounter({ storage });
+    counter.record("app_started");
+    expect(data.size).toBe(0);
+  });
+
+  it("ignores names outside the closed union at runtime", () => {
+    const { storage, data } = fakeStorage();
+    const counter = createUsageCounter({ storage, isEnabled: enabled });
+    counter.record("not_an_event" as UsageEvent);
+    counter.record("app_started");
+    expect(storedQueue(data)).toEqual(["app_started"]);
+  });
+
+  it("evicts the oldest entries once the queue passes the cap", () => {
+    const { storage, data } = fakeStorage();
+    const counter = createUsageCounter({ storage, isEnabled: enabled });
+    for (let i = 0; i < USAGE_QUEUE_LIMIT; i += 1) {
+      counter.record("app_started");
+    }
+    counter.record("replay_opened");
+    const queue = storedQueue(data);
+    expect(queue).toHaveLength(USAGE_QUEUE_LIMIT);
+    expect(queue[queue.length - 1]).toBe("replay_opened");
+    expect(queue.filter((name) => name === "app_started")).toHaveLength(
+      USAGE_QUEUE_LIMIT - 1,
+    );
+  });
+
+  it("uses the browser storage by default so events survive a reload", async () => {
+    const counter = createUsageCounter({ isEnabled: enabled });
+    counter.record("app_started");
+    expect(localStorage.getItem(USAGE_QUEUE_STORAGE_KEY)).toBe(
+      '["app_started"]',
+    );
+    const reloaded = createUsageCounter({ isEnabled: enabled });
+    const transport = flushTransport();
+    await reloaded.flush(transport);
+    expect(transport).toHaveBeenCalledWith({ app_started: 1 });
+  });
+});
+
+describe("stored queue integrity", () => {
+  it("reads corrupt or hostile stored JSON as an empty queue", async () => {
+    const { storage, data } = fakeStorage();
+    const counter = createUsageCounter({ storage, isEnabled: enabled });
+    const hostilePayloads = [
+      "not json",
+      "",
+      "{}",
+      "42",
+      "null",
+      '"text"',
+      "[1,2,3]",
+      '["bogus_event_name"]',
+      '["app_started",42]',
+      '[{"name":"app_started"}]',
+      '["app_started","replay_opened",null]',
+      '["app_started","app_started",{"nested":true}]',
+    ];
+    for (const raw of hostilePayloads) {
+      data.set(USAGE_QUEUE_STORAGE_KEY, raw);
+      const transport = flushTransport();
+      await counter.flush(transport);
+      expect(transport, raw).not.toHaveBeenCalled();
+      counter.record("app_started");
+      expect(storedQueue(data), raw).toEqual(["app_started"]);
+    }
+  });
+
+  it("bounds an oversized but valid stored queue to the newest entries", async () => {
+    const { storage, data } = fakeStorage();
+    const oversized = [
+      ...Array.from({ length: USAGE_QUEUE_LIMIT }, () => "app_started"),
+      "replay_opened",
+    ];
+    data.set(USAGE_QUEUE_STORAGE_KEY, JSON.stringify(oversized));
+    const counter = createUsageCounter({ storage, isEnabled: enabled });
+    const transport = flushTransport();
+    await counter.flush(transport);
+    expect(transport).toHaveBeenCalledWith({
+      app_started: USAGE_QUEUE_LIMIT - 1,
+      replay_opened: 1,
+    });
+  });
+
+  it("never throws when storage reads or writes fail", async () => {
+    const counter = createUsageCounter({
+      storage: throwingStorage(),
+      isEnabled: enabled,
+    });
+    expect(() => counter.record("app_started")).not.toThrow();
+    const transport = flushTransport();
+    await expect(counter.flush(transport)).resolves.toBeUndefined();
+    expect(transport).not.toHaveBeenCalled();
+  });
+});
+
+describe("flush", () => {
+  it("aggregates queued events into per-name counts and calls transport once", async () => {
+    const { storage } = fakeStorage();
+    const counter = createUsageCounter({ storage, isEnabled: enabled });
+    counter.record("app_started");
+    counter.record("app_started");
+    counter.record("replay_opened");
+    counter.record("daily_puzzle_solved");
+    const transport = flushTransport();
+    await counter.flush(transport);
+    expect(transport).toHaveBeenCalledTimes(1);
+    expect(transport).toHaveBeenCalledWith({
+      app_started: 2,
+      replay_opened: 1,
+      daily_puzzle_solved: 1,
+    });
+  });
+
+  it("does not call the transport when the queue is empty", async () => {
+    const { storage } = fakeStorage();
+    const counter = createUsageCounter({ storage, isEnabled: enabled });
+    const transport = flushTransport();
+    await counter.flush(transport);
+    expect(transport).not.toHaveBeenCalled();
+  });
+
+  it("removes acknowledged events so a second flush sends nothing", async () => {
+    const { storage, data } = fakeStorage();
+    const counter = createUsageCounter({ storage, isEnabled: enabled });
+    counter.record("app_started");
+    counter.record("app_started");
+    const transport = flushTransport();
+    await counter.flush(transport);
+    expect(storedQueue(data)).toEqual([]);
+    const second = flushTransport();
+    await counter.flush(second);
+    expect(second).not.toHaveBeenCalled();
+  });
+
+  it("keeps every event queued when the transport rejects", async () => {
+    const { storage } = fakeStorage();
+    const counter = createUsageCounter({ storage, isEnabled: enabled });
+    counter.record("app_started");
+    counter.record("replay_opened");
+    const failing = vi.fn<UsageFlushTransport>(() =>
+      Promise.reject(new Error("offline")),
+    );
+    await expect(counter.flush(failing)).resolves.toBeUndefined();
+    expect(failing).toHaveBeenCalledTimes(1);
+    const retry = flushTransport();
+    await counter.flush(retry);
+    expect(retry).toHaveBeenCalledWith({ app_started: 1, replay_opened: 1 });
+  });
+
+  it("keeps every event queued when the transport throws synchronously", async () => {
+    const { storage } = fakeStorage();
+    const counter = createUsageCounter({ storage, isEnabled: enabled });
+    counter.record("daily_puzzle_solved");
+    const throwing = vi.fn<UsageFlushTransport>(() => {
+      throw new Error("sync failure");
+    });
+    await expect(counter.flush(throwing)).resolves.toBeUndefined();
+    const retry = flushTransport();
+    await counter.flush(retry);
+    expect(retry).toHaveBeenCalledWith({ daily_puzzle_solved: 1 });
+  });
+
+  it("keeps events recorded while the transport was in flight", async () => {
+    const { storage } = fakeStorage();
+    const counter = createUsageCounter({ storage, isEnabled: enabled });
+    counter.record("app_started");
+    const transport = vi.fn<UsageFlushTransport>(async () => {
+      counter.record("replay_opened");
+    });
+    await counter.flush(transport);
+    expect(transport).toHaveBeenCalledWith({ app_started: 1 });
+    const next = flushTransport();
+    await counter.flush(next);
+    expect(next).toHaveBeenCalledWith({ replay_opened: 1 });
+  });
+
+  it("is not corrupted when the transport mutates the counts it received", async () => {
+    const { storage, data } = fakeStorage();
+    const counter = createUsageCounter({ storage, isEnabled: enabled });
+    counter.record("app_started");
+    counter.record("app_started");
+    const mutating = vi.fn<UsageFlushTransport>((counts) => {
+      (counts as Record<string, number | undefined>).app_started = 0;
+      return Promise.resolve();
+    });
+    await counter.flush(mutating);
+    expect(storedQueue(data)).toEqual([]);
+  });
+});
+
+describe("recorder isolation", () => {
+  it("shares queued events through storage between two recorders", async () => {
+    const { storage } = fakeStorage();
+    const first = createUsageCounter({ storage, isEnabled: enabled });
+    const second = createUsageCounter({ storage, isEnabled: enabled });
+    first.record("app_started");
+    second.record("daily_puzzle_solved");
+    const transport = flushTransport();
+    await first.flush(transport);
+    expect(transport).toHaveBeenCalledWith({
+      app_started: 1,
+      daily_puzzle_solved: 1,
+    });
+    const drained = flushTransport();
+    await second.flush(drained);
+    expect(drained).not.toHaveBeenCalled();
+  });
+
+  it("keeps queues isolated across different storage instances", async () => {
+    const first = fakeStorage();
+    const second = fakeStorage();
+    const counterA = createUsageCounter({
+      storage: first.storage,
+      isEnabled: enabled,
+    });
+    const counterB = createUsageCounter({
+      storage: second.storage,
+      isEnabled: enabled,
+    });
+    counterA.record("app_started");
+    const transport = flushTransport();
+    await counterB.flush(transport);
+    expect(transport).not.toHaveBeenCalled();
+    await counterA.flush(transport);
+    expect(transport).toHaveBeenCalledTimes(1);
+    expect(transport).toHaveBeenCalledWith({ app_started: 1 });
+  });
+});
