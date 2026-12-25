@@ -9,8 +9,7 @@ import {
 } from "./ladder";
 
 describe("ladder", () => {
-  it("orders the rungs by the existing AI difficulties, easiest first", () => {
-    expect(LADDER_TIERS).toEqual(Object.values(AI_Difficulty));
+  it("orders the rungs by the four gauntlet difficulties, easiest first", () => {
     expect(LADDER_TIERS).toEqual(["EASY", "NORMAL", "HARD", "MASTER"]);
   });
 

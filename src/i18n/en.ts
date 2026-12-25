@@ -44,6 +44,9 @@ export const en = {
   "difficulty.hard": "Hard",
   "difficulty.master": "Master",
   "difficulty.master.description": "Plays perfectly. Good luck.",
+  "difficulty.adaptive": "Rival",
+  "difficulty.adaptive.level": "Rival {level}",
+  "difficulty.adaptive.description": "Gets stronger when you win and easier when you lose.",
 
   "color.blue": "Blue",
   "color.green": "Green",

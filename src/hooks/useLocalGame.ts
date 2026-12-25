@@ -7,6 +7,7 @@ import {
   Color,
   GameModes,
   GameStatus,
+  GameVariants,
   PlayerSymbol,
   PlayerTypes,
   SymbolShape,
@@ -29,6 +30,7 @@ import { dailyPuzzleMoves } from "@/game/dailyPuzzle";
 import { selectionClick, selectionInteraction, selectionKey as selectionKeyFor, shiftTargets } from "@/lib/moveSelection";
 import { puzzleGameState } from "@/lib/challengeLink";
 import { restoreLocalGameClock, type LocalGameSnapshot } from "@/lib/localGameSnapshot";
+import { loadRivalLevels } from "@/lib/rivalProgress";
 import {
   commitLocalMove,
   startLocalTurnTimer,
@@ -54,6 +56,12 @@ export interface LocalGameInput {
 }
 
 function buildInitialState(input: LocalGameInput, humanSymbol: PlayerSymbol): GameState {
+  const variant = input.variant ?? GameVariants.VANISH;
+  const rivalLevel =
+    input.gameMode === GameModes.VS_COMPUTER &&
+    input.aiDifficulty === AI_Difficulty.ADAPTIVE
+      ? loadRivalLevels()[variant]
+      : undefined;
   return createInitialGameState({
     gameMode: input.gameMode,
     playerXName: humanSymbol === PlayerSymbol.X ? input.playerName : input.opponentName,
@@ -64,6 +72,7 @@ function buildInitialState(input: LocalGameInput, humanSymbol: PlayerSymbol): Ga
     opponentShape: input.opponentShape,
     humanSymbol,
     aiDifficulty: input.aiDifficulty,
+    rivalLevel,
     opponentType: input.opponentType,
     variant: input.variant,
     challenge: input.challenge,

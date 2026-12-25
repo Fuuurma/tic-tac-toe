@@ -327,6 +327,35 @@ describe("localGameSnapshot", () => {
     expect(restoreLocalGameClock(state, 50_000).turnDeadlineAt).toBeUndefined();
   });
 
+  it("accepts an absent rivalLevel and keeps a valid one across reload", () => {
+    const { storage } = fakeStorage();
+    seedRaw(storage, snapshotFixture());
+    expect(
+      loadLocalGameSnapshot(localIsoDate(), storage)?.gameState.rivalLevel,
+    ).toBeUndefined();
+
+    seedRaw(storage, {
+      ...snapshotFixture(),
+      gameState: { ...activeState(), rivalLevel: 7 },
+    });
+    expect(loadLocalGameSnapshot(localIsoDate(), storage)?.gameState.rivalLevel).toBe(7);
+  });
+
+  it("rejects a rivalLevel outside the ten levels and clears it", () => {
+    const { storage } = fakeStorage();
+    for (const rivalLevel of [0, 11, -1, 4.5, "5", null, NaN]) {
+      seedRaw(storage, {
+        ...snapshotFixture(),
+        gameState: { ...activeState(), rivalLevel },
+      });
+      expect(
+        loadLocalGameSnapshot(localIsoDate(), storage),
+        String(rivalLevel),
+      ).toBeNull();
+      expect(storage.getItem(LOCAL_GAME_SNAPSHOT_STORAGE_KEY)).toBeNull();
+    }
+  });
+
   it("cannot be drained by a stored absolute deadline", () => {
     const { storage } = fakeStorage();
     seedRaw(storage, {

@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
-import { GameModes, GameStatus, type PlayerSymbol } from "@/game/constants";
+import { AI_Difficulty, GameModes, GameStatus, type PlayerSymbol } from "@/game/constants";
+import { recordRivalResult } from "@/lib/rivalProgress";
 import { variantOf, type GameState } from "@/game/logic";
 import type { useGameStats } from "./useGameStats";
 
@@ -40,6 +41,13 @@ export function useRecordLocalResult(
       challenge: gameMode === GameModes.VS_COMPUTER ? challenge : undefined,
       variant,
     };
+    if (
+      gameMode === GameModes.VS_COMPUTER &&
+      aiDifficulty === AI_Difficulty.ADAPTIVE &&
+      !challenge
+    ) {
+      recordRivalResult(variant, winner === humanSymbol);
+    }
     if (winner === humanSymbol) recordWin(context);
     else recordLoss(context);
   }, [gameMode, gameStatus, moveCount, winner, aiDifficulty, challenge, variant, humanSymbol, recordWin, recordLoss]);

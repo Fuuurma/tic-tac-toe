@@ -84,6 +84,7 @@ export function AI_DifficultySelector({
                 onClick={() => onDifficultyChange(value)}
                 className={cn(
                   "flex min-h-11 items-center justify-center gap-1.5 rounded-lg border px-2 py-2 text-xs font-semibold transition max-sm:h-12 max-sm:text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1",
+                  value === AI_Difficulty.ADAPTIVE && "col-span-2 sm:col-span-4",
                   pickerTileClass(active),
                 )}
               >
@@ -96,6 +97,9 @@ export function AI_DifficultySelector({
       </PickerPanel>
       {selectedDifficulty === AI_Difficulty.MASTER && (
         <p className="text-xs text-muted-foreground">{t("difficulty.master.description")}</p>
+      )}
+      {selectedDifficulty === AI_Difficulty.ADAPTIVE && (
+        <p className="text-xs text-muted-foreground">{t("difficulty.adaptive.description")}</p>
       )}
     </PickerDisclosureRoot>
   );

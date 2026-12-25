@@ -16,6 +16,7 @@ import {
   makeMove,
 } from "@/game/logic";
 import { solve } from "./solver";
+import { RIVAL_START_LEVEL, rivalMove } from "./rival";
 
 solve(GameVariants.VANISH);
 solve(GameVariants.MOVE);
@@ -38,14 +39,20 @@ afterEach(() => {
 });
 
 describe("getAIMove", () => {
-  it("exposes exactly four algorithm-backed difficulty levels", () => {
-    expect(Object.values(AI_Difficulty)).toEqual(["EASY", "NORMAL", "HARD", "MASTER"]);
+  it("exposes every algorithm-backed difficulty level and Rival last", () => {
+    expect(Object.values(AI_Difficulty)).toEqual([
+      "EASY",
+      "NORMAL",
+      "HARD",
+      "MASTER",
+      "ADAPTIVE",
+    ]);
   });
 
   it("exposes one canonical label per difficulty level", () => {
     expect(
       Object.values(AI_Difficulty).map((d) => getDifficultyLabel(d)),
-    ).toEqual(["Easy", "Normal", "Hard", "Master"]);
+    ).toEqual(["Easy", "Normal", "Hard", "Master", "Rival"]);
   });
 
   it("EASY chooses a legal reply after X takes center", () => {
@@ -146,6 +153,46 @@ describe("getAIMove", () => {
     expect(next).not.toBeNull();
     expect(next!.board[0]).toBeNull();
     expect(next!.moves[PlayerSymbol.X]).toEqual([5, 7, move!.to]);
+  });
+
+  it("ADAPTIVE plays rivalMove at the state's level", () => {
+    const state = makeMove(onlineState(), 4)!;
+    vi.spyOn(Math, "random").mockReturnValue(0.37);
+    expect(
+      getAIMove({ ...state, rivalLevel: 7 }, AI_Difficulty.ADAPTIVE, PlayerSymbol.O),
+    ).toEqual(rivalMove(state, 7, Math.random));
+  });
+
+  it("ADAPTIVE uses the start level when the state carries none", () => {
+    const state = makeMove(onlineState(), 4)!;
+    vi.spyOn(Math, "random").mockReturnValue(0.37);
+    expect(
+      getAIMove(state, AI_Difficulty.ADAPTIVE, PlayerSymbol.O),
+    ).toEqual(rivalMove(state, RIVAL_START_LEVEL, Math.random));
+  });
+
+  it("ADAPTIVE falls back to Easy below level 5 when the solver tables are missing", () => {
+    let state = onlineState();
+    state = makeMove(state, 0)!;
+    state = makeMove(state, 4)!;
+    state = makeMove(state, 1)!;
+    const unsupported = { ...state, maxMoves: 4, rivalLevel: 4 };
+    vi.spyOn(Math, "random").mockReturnValue(0.41);
+    expect(
+      getAIMove(unsupported, AI_Difficulty.ADAPTIVE, PlayerSymbol.O)?.to,
+    ).toBe(5);
+  });
+
+  it("ADAPTIVE falls back to Normal settings from level 5 when the solver tables are missing", () => {
+    let state = onlineState();
+    state = makeMove(state, 0)!;
+    state = makeMove(state, 4)!;
+    state = makeMove(state, 1)!;
+    const unsupported = { ...state, maxMoves: 4, rivalLevel: 5 };
+    vi.spyOn(Math, "random").mockReturnValue(0.41);
+    expect(
+      getAIMove(unsupported, AI_Difficulty.ADAPTIVE, PlayerSymbol.O)?.to,
+    ).toBe(2);
   });
 
   it("does not calculate a move for the wrong turn or an inactive game", () => {

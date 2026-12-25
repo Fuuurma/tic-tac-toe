@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import {
+  CHALLENGE_BREAKDOWN_KEY,
   breakdownKey,
   breakdownRows,
   readStats,
@@ -273,6 +274,111 @@ describe("breakdownRows", () => {
   it("omits modes with no record at all", () => {
     const rows = breakdownRows(DEFAULT_STATS, GameModes.VS_FRIEND);
     expect(rows.map((r) => r.label)).toEqual(["vs Friend"]);
+  });
+
+  it("shows the Rival row for the played mode only once a Rival game is recorded", () => {
+    const rivalKey = breakdownKey(GameModes.VS_COMPUTER, AI_Difficulty.ADAPTIVE);
+    const withoutRival = breakdownRows(
+      { ...DEFAULT_STATS, breakdown },
+      GameModes.VS_COMPUTER,
+    );
+    expect(withoutRival.map((r) => r.label)).toEqual([
+      "Easy",
+      "Normal",
+      "Hard",
+      "Master",
+      "Online",
+    ]);
+
+    const withRival = breakdownRows(
+      {
+        ...DEFAULT_STATS,
+        breakdown: { ...breakdown, [rivalKey]: { wins: 2, losses: 1 } },
+      },
+      GameModes.VS_COMPUTER,
+    );
+    expect(withRival.map((r) => r.label)).toEqual([
+      "Easy",
+      "Normal",
+      "Hard",
+      "Master",
+      "Rival",
+      "Online",
+    ]);
+    expect(withRival[4].bucket).toEqual({ wins: 2, losses: 1 });
+  });
+
+  it("hides the Rival row for other modes until a Rival game is recorded", () => {
+    const rivalKey = breakdownKey(GameModes.VS_COMPUTER, AI_Difficulty.ADAPTIVE);
+    const withoutRival = breakdownRows(
+      { ...DEFAULT_STATS, breakdown },
+      GameModes.VS_FRIEND,
+    );
+    expect(withoutRival.map((r) => r.label)).toEqual([
+      "vs Friend",
+      "Easy",
+      "Normal",
+      "Hard",
+      "Master",
+      "Online",
+    ]);
+
+    const withRival = breakdownRows(
+      {
+        ...DEFAULT_STATS,
+        breakdown: { ...breakdown, [rivalKey]: { wins: 1, losses: 0 } },
+      },
+      GameModes.VS_FRIEND,
+    );
+    expect(withRival.map((r) => r.label)).toEqual([
+      "vs Friend",
+      "Easy",
+      "Normal",
+      "Hard",
+      "Master",
+      "Rival",
+      "Online",
+    ]);
+  });
+
+  it("shows the Challenge row under the same recorded-only rule in another mode", () => {
+    const rows = breakdownRows(
+      {
+        ...DEFAULT_STATS,
+        breakdown: { [CHALLENGE_BREAKDOWN_KEY]: { wins: 1, losses: 0 } },
+      },
+      GameModes.VS_FRIEND,
+    );
+    expect(rows.map((r) => r.label)).toEqual([
+      "vs Friend",
+      "Easy",
+      "Normal",
+      "Hard",
+      "Master",
+      "Master Challenge",
+    ]);
+  });
+
+  it("shows the Rival row when it is the only vs Computer record", () => {
+    const rows = breakdownRows(
+      {
+        ...DEFAULT_STATS,
+        breakdown: {
+          [breakdownKey(GameModes.VS_COMPUTER, AI_Difficulty.ADAPTIVE)]: {
+            wins: 1,
+            losses: 1,
+          },
+        },
+      },
+      GameModes.VS_COMPUTER,
+    );
+    expect(rows.map((r) => r.label)).toEqual([
+      "Easy",
+      "Normal",
+      "Hard",
+      "Master",
+      "Rival",
+    ]);
   });
 
   it("shows no rows when there is neither a mode nor a record", () => {

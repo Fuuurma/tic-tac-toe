@@ -1,5 +1,6 @@
 import { memo, useEffect, useLayoutEffect, useRef, useState, type Ref, type RefObject } from "react";
 import {
+  AI_Difficulty,
   COLOR_BG_CLASSES,
   COLOR_RGB,
   TURN_DURATION_MS,
@@ -16,6 +17,7 @@ import {
   oppositeSymbol,
 } from "@/game/constants";
 import { mustRelocate, turnDurationOf, variantOf, type GameState } from "@/game/logic";
+import { RIVAL_START_LEVEL } from "@/game/rival";
 import type { GameStats } from "@/hooks/useGameStats";
 import { Button } from "@/components/ui/button";
 import { GameMark } from "@/components/lobby/gameMark";
@@ -873,6 +875,20 @@ function PlayerCardGrid({
   isAITurn: boolean;
   aiDifficulty?: AI_DifficultyType;
 }) {
+  const aiDifficultyLabel = (symbol: PlayerSymbol): string | undefined => {
+    if (
+      gameState.players[symbol].type !== PlayerTypes.COMPUTER ||
+      !aiDifficulty
+    ) {
+      return undefined;
+    }
+    if (aiDifficulty === AI_Difficulty.ADAPTIVE) {
+      return t("difficulty.adaptive.level", {
+        level: gameState.rivalLevel ?? RIVAL_START_LEVEL,
+      });
+    }
+    return getDifficultyLabel(aiDifficulty);
+  };
   return (
     <div className="no-touch-select relative z-10 grid grid-cols-2 gap-2.5 max-sm:order-2 max-sm:px-4 max-sm:pt-3">
       <PlayerCard
@@ -882,11 +898,7 @@ function PlayerCardGrid({
         isWinner={gameState.winner === PlayerSymbol.X}
         isForfeit={gameState.forfeited === true}
         isAITurn={isAITurn && gameState.currentPlayer === PlayerSymbol.X && isActive}
-        aiDifficultyLabel={
-          gameState.players[PlayerSymbol.X].type === PlayerTypes.COMPUTER && aiDifficulty
-            ? getDifficultyLabel(aiDifficulty)
-            : undefined
-        }
+        aiDifficultyLabel={aiDifficultyLabel(PlayerSymbol.X)}
       />
       <PlayerCard
         playerSymbol={PlayerSymbol.O}
@@ -895,11 +907,7 @@ function PlayerCardGrid({
         isWinner={gameState.winner === PlayerSymbol.O}
         isForfeit={gameState.forfeited === true}
         isAITurn={isAITurn && gameState.currentPlayer === PlayerSymbol.O && isActive}
-        aiDifficultyLabel={
-          gameState.players[PlayerSymbol.O].type === PlayerTypes.COMPUTER && aiDifficulty
-            ? getDifficultyLabel(aiDifficulty)
-            : undefined
-        }
+        aiDifficultyLabel={aiDifficultyLabel(PlayerSymbol.O)}
       />
     </div>
   );

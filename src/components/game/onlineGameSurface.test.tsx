@@ -430,6 +430,7 @@ describe("OnlineGameSurface play while you wait", () => {
       "Normal",
       "Hard",
       "Master",
+      "Rival",
     ]);
     expect(levels.getByRole("radio", { name: "Normal" }).getAttribute("aria-checked")).toBe("true");
   });
@@ -446,6 +447,7 @@ describe("OnlineGameSurface play while you wait", () => {
       "Normal",
       "Difícil",
       "Maestro",
+      "Rival",
     ]);
   });
 
@@ -597,7 +599,7 @@ describe("OnlineGameSurface play while you wait (created room)", () => {
     screen.getByRole("button", { name: play });
     screen.getByText("Your room stays open while you play.");
     const levels = within(screen.getByRole("radiogroup", { name: "Computer difficulty" }));
-    expect(levels.getAllByRole("radio")).toHaveLength(4);
+    expect(levels.getAllByRole("radio")).toHaveLength(5);
   });
 
   it("does not offer it while the room is still being built", () => {

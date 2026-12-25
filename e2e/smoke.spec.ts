@@ -394,7 +394,7 @@ test("starts a vs Computer game and the AI responds", async ({ page }) => {
   await openOpponentSettings(page);
   await page.getByRole("button", { name: /Difficulty/ }).click();
   const difficultyGroup = page.getByRole("radiogroup", { name: "AI difficulty" });
-  await expect(difficultyGroup.getByRole("radio")).toHaveCount(4);
+  await expect(difficultyGroup.getByRole("radio")).toHaveCount(5);
   await expect(page.getByRole("radio", { name: "Insane", exact: true })).toHaveCount(0);
   // Pick a difficulty that is NOT the default: selecting "Normal" proved
   // nothing, because a handler that always stored NORMAL passed this spec.
