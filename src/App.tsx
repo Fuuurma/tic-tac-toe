@@ -20,6 +20,12 @@ import {
   variantOf,
   type GameState,
 } from "@/game/logic";
+import {
+  RIVAL_MAX_LEVEL,
+  RIVAL_MIN_LEVEL,
+  RIVAL_START_LEVEL,
+  nextRivalLevel,
+} from "@/game/rival";
 import { LobbyForm, type LobbyFormPayload } from "@/components/lobby/lobbyForm";
 import { ChallengeLinkOffer } from "@/components/lobby/challengeLinkOffer";
 import { OnboardingFlow } from "@/components/onboarding/onboardingFlow";
@@ -555,6 +561,27 @@ function LocalGameSurface({
     }
   }
 
+  let rivalMessage: string | null = null;
+  if (
+    config.gameMode === GameModes.VS_COMPUTER &&
+    config.challenge !== true &&
+    gameState.aiDifficulty === AI_Difficulty.ADAPTIVE &&
+    gameState.winner !== null
+  ) {
+    const level = gameState.rivalLevel ?? RIVAL_START_LEVEL;
+    const playerWon = gameState.winner === humanSymbol;
+    const nextLevel = nextRivalLevel(level, playerWon);
+    if (playerWon && level >= RIVAL_MAX_LEVEL) {
+      rivalMessage = t("rival.top");
+    } else if (!playerWon && level <= RIVAL_MIN_LEVEL) {
+      rivalMessage = t("rival.floor", { level: nextLevel });
+    } else if (nextLevel > level) {
+      rivalMessage = t("rival.up", { level: nextLevel });
+    } else {
+      rivalMessage = t("rival.down", { level: nextLevel });
+    }
+  }
+
   const canShareDaily =
     typeof navigator !== "undefined" && typeof navigator.share === "function";
   const showDailyShare =
@@ -614,7 +641,7 @@ function LocalGameSurface({
               ? gameState.aiDifficulty
               : undefined
           }
-          message={challengeMessage ?? gameState.turnNotice ?? ""}
+          message={challengeMessage ?? rivalMessage ?? gameState.turnNotice ?? ""}
           moveSelection={selectedIndex !== null ? "placed" : selectableIndices.length > 0 ? "picking" : null}
           onNewGame={handleReset}
           onExit={() => {

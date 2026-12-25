@@ -47,6 +47,11 @@ export const es: Record<StringKey, string> = {
   "difficulty.adaptive.level": "Rival {level}",
   "difficulty.adaptive.description": "Sube de nivel si ganas y baja si pierdes.",
 
+  "rival.up": "El Rival sube al nivel {level}",
+  "rival.down": "El Rival baja al nivel {level}",
+  "rival.top": "Has ganado al Rival en su nivel máximo",
+  "rival.floor": "El Rival sigue en el nivel {level}",
+
   "color.blue": "Azul",
   "color.green": "Verde",
   "color.yellow": "Amarillo",
