@@ -75,7 +75,7 @@ afterAll(() => {
 });
 
 describe("WarmupInvite", () => {
-  it("renders all four difficulty radios in a balanced 2x2 / 4-across grid and wires selection", () => {
+  it("renders every difficulty radio in the 2x2 / 4-across grid and wires selection", () => {
     const onDifficultyChange = vi.fn();
     const onStart = vi.fn();
 
@@ -91,12 +91,13 @@ describe("WarmupInvite", () => {
     const group = screen.getByRole("radiogroup");
     const radios = within(group).getAllByRole("radio");
 
-    expect(radios).toHaveLength(4);
+    expect(radios).toHaveLength(5);
     expect(radios.map((r) => r.getAttribute("aria-label"))).toEqual([
       getDifficultyLabel(AI_Difficulty.EASY),
       getDifficultyLabel(AI_Difficulty.NORMAL),
       getDifficultyLabel(AI_Difficulty.HARD),
       getDifficultyLabel(AI_Difficulty.MASTER),
+      getDifficultyLabel(AI_Difficulty.ADAPTIVE),
     ]);
 
     expect(group.className).toContain("grid-cols-2");
@@ -109,8 +110,8 @@ describe("WarmupInvite", () => {
       expect(radio.getAttribute("aria-checked")).toBe(isNormal ? "true" : "false");
     }
 
-    fireEvent.click(screen.getByRole("radio", { name: getDifficultyLabel(AI_Difficulty.MASTER) }));
+    fireEvent.click(screen.getByRole("radio", { name: getDifficultyLabel(AI_Difficulty.ADAPTIVE) }));
     expect(onDifficultyChange).toHaveBeenCalledTimes(1);
-    expect(onDifficultyChange).toHaveBeenCalledWith(AI_Difficulty.MASTER);
+    expect(onDifficultyChange).toHaveBeenCalledWith(AI_Difficulty.ADAPTIVE);
   });
 });
