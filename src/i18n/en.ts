@@ -48,6 +48,11 @@ export const en = {
   "difficulty.adaptive.level": "Rival {level}",
   "difficulty.adaptive.description": "Gets stronger when you win and easier when you lose.",
 
+  "rival.up": "Rival moves up to level {level}",
+  "rival.down": "Rival drops to level {level}",
+  "rival.top": "You beat the Rival at its top level",
+  "rival.floor": "Rival stays at level {level}",
+
   "color.blue": "Blue",
   "color.green": "Green",
   "color.yellow": "Yellow",
