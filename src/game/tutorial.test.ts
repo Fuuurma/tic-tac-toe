@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import fc from "fast-check";
 import {
   AI_Difficulty,
@@ -8,7 +8,14 @@ import {
   PlayerSymbol,
   SymbolShape,
 } from "./constants";
-import { getValidMoves, makeMove, type GameState } from "./logic";
+import {
+  applyMove,
+  getValidMoves,
+  isGameActive,
+  legalMoves,
+  makeMove,
+  type GameState,
+} from "./logic";
 import {
   createTutorialGame,
   findWinningMove,
@@ -16,6 +23,7 @@ import {
   lessonStage,
   tutorialAIMove,
 } from "./tutorial";
+import { immediateWins } from "./tactics";
 
 const profile = { displayName: "Maria", color: Color.GREEN, shape: SymbolShape.STAR };
 const HUMAN = PlayerSymbol.X;
@@ -28,6 +36,49 @@ const play = (cells: number[], from = createTutorialGame(profile)): GameState =>
     if (!next) throw new Error(`illegal move ${cell}`);
     return next;
   }, from);
+
+const referenceFindWinningMove = (
+  state: GameState,
+  symbol: PlayerSymbol,
+): number | null => {
+  if (!isGameActive(state)) return null;
+  const asIfOnTheMove: GameState = { ...state, currentPlayer: symbol };
+  for (const cell of getValidMoves(state.board)) {
+    if (makeMove(asIfOnTheMove, cell)?.winner === symbol) return cell;
+  }
+  return null;
+};
+
+const positionKey = (state: GameState): string =>
+  JSON.stringify([
+    state.board,
+    state.moves[HUMAN],
+    state.moves[AI],
+    state.currentPlayer,
+    state.winner,
+    state.gameStatus,
+    state.variant,
+    state.maxMoves,
+  ]);
+
+const vanishPositions = (): GameState[] => {
+  const seen = new Set<string>();
+  const positions: GameState[] = [];
+  const queue: GameState[] = [createTutorialGame(profile)];
+  for (let head = 0; head < queue.length; head += 1) {
+    const state = queue[head];
+    const key = positionKey(state);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    positions.push(state);
+    if (!isGameActive(state)) continue;
+    for (const move of legalMoves(state)) {
+      const next = applyMove(state, move, 0);
+      if (next) queue.push(next);
+    }
+  }
+  return positions;
+};
 
 describe("createTutorialGame", () => {
   it("seats the player first, with their own name, color and symbol", () => {
@@ -120,6 +171,50 @@ describe("findWinningMove", () => {
   it("returns null when nothing wins", () => {
     expect(findWinningMove(createTutorialGame(profile), HUMAN)).toBeNull();
   });
+});
+
+describe("findWinningMove parity over every reachable Vanish position", () => {
+  let positions: GameState[];
+
+  beforeAll(() => {
+    positions = vanishPositions();
+  }, 30_000);
+
+  it("reaches deep positions, including full ledgers for both sides", () => {
+    expect(positions.length).toBeGreaterThan(100_000);
+    const deepest = positions.reduce((max, state) => Math.max(max, state.moveCount), 0);
+    expect(deepest).toBeGreaterThanOrEqual(7);
+    expect(
+      positions.some(
+        (state) =>
+          state.moves[HUMAN].length === state.maxMoves &&
+          state.moves[AI].length === state.maxMoves,
+      ),
+    ).toBe(true);
+  });
+
+  it("returns the same cell as the pre-refactor scan for both sides", () => {
+    const mismatches: string[] = [];
+    for (const state of positions) {
+      for (const symbol of [HUMAN, AI]) {
+        const expected = referenceFindWinningMove(state, symbol);
+        const viaTutorial = findWinningMove(state, symbol);
+        const viaTactics =
+          immediateWins(state, symbol).find((move) => move.from === null)?.to ?? null;
+        for (const [label, actual] of [
+          ["findWinningMove", viaTutorial],
+          ["immediateWins", viaTactics],
+        ] as const) {
+          if (actual !== expected && mismatches.length < 10) {
+            mismatches.push(
+              `${label} board=${state.board.join("")} ${symbol}: got ${actual}, want ${expected}`,
+            );
+          }
+        }
+      }
+    }
+    expect(mismatches).toEqual([]);
+  }, 60_000);
 });
 
 describe("tutorialAIMove", () => {

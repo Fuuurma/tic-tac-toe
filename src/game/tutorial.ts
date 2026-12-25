@@ -15,6 +15,7 @@ import {
   makeMove,
   type GameState,
 } from "./logic";
+import { immediateWins } from "./tactics";
 import { t } from "@/i18n/dictionary";
 
 /**
@@ -92,12 +93,7 @@ export function lessonStage(state: GameState): LessonStage {
  * is not offered. Answers for a side that is not on the move.
  */
 export function findWinningMove(state: GameState, symbol: PlayerSymbol): number | null {
-  if (!isGameActive(state)) return null;
-  const asIfOnTheMove: GameState = { ...state, currentPlayer: symbol };
-  for (const cell of getValidMoves(state.board)) {
-    if (makeMove(asIfOnTheMove, cell)?.winner === symbol) return cell;
-  }
-  return null;
+  return immediateWins(state, symbol).find((move) => move.from === null)?.to ?? null;
 }
 
 /**

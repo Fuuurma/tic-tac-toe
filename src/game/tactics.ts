@@ -26,7 +26,7 @@ const asTurn = (state: GameState, symbol: PlayerSymbol): GameState => ({
   currentPlayer: symbol,
 });
 
-const immediateWins = (state: GameState, symbol: PlayerSymbol): Move[] => {
+export const immediateWins = (state: GameState, symbol: PlayerSymbol): Move[] => {
   if (!isGameActive(state)) return [];
   const turn = asTurn(state, symbol);
   return legalMovesFor(turn, symbol).filter((move) => {
