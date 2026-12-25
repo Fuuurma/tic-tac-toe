@@ -21,7 +21,6 @@ import {
   clearActiveSupporterPack,
   clearSelectedSupporterTheme,
   clearSupporterEntitlement,
-  grantSupporterCode,
   isPackUnlocked,
   readActiveSupporterPack,
   readSelectedSupporterTheme,
@@ -31,6 +30,7 @@ import {
   type SupporterEntitlement,
   type SupporterPackId,
 } from "@/lib/supporterPacks";
+import { redeemSupporterCode } from "@/lib/supporterRedemption";
 
 /**
  * App preferences: the settings that are not about who is playing.
@@ -88,7 +88,7 @@ export function PreferencesSheet({
   };
 
   const handleRedeemCode = () => {
-    const result = grantSupporterCode(codeInput);
+    const result = redeemSupporterCode(codeInput);
     if (!result.ok) {
       setCodeError("That code didn’t work. Check it and try again.");
       setCodeNotice(null);
@@ -98,10 +98,13 @@ export function PreferencesSheet({
     setEntitlement(next);
     setCodeInput("");
     setCodeError(null);
-    setCodeNotice("Supporter packs unlocked.");
-    if (!activePackId && result.packIds[0]) {
-      setActivePackId(result.packIds[0]);
-      writeActiveSupporterPack(result.packIds[0]);
+    const packName = SUPPORTER_PACKS.find(
+      (pack) => pack.id === result.packId,
+    )?.name;
+    setCodeNotice(`${packName ?? "Supporter pack"} unlocked.`);
+    if (!activePackId) {
+      setActivePackId(result.packId);
+      writeActiveSupporterPack(result.packId);
     }
   };
 
