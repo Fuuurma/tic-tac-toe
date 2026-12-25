@@ -14,7 +14,7 @@ import {
   type GameVariant,
   type PlayerType,
 } from "@/game/constants";
-import { turnDurationOf, type GameState } from "@/game/logic";
+import { isMoveHistory, turnDurationOf, type GameState } from "@/game/logic";
 import { isRivalLevel } from "@/game/rival";
 import { freezeRemaining, rebuildDeadline } from "@/game/turnClock";
 import { getBrowserSessionStorage } from "@/lib/storage";
@@ -175,6 +175,10 @@ const isActiveLocalGameState = (value: unknown): value is GameState => {
     value.moveCount < 1
   ) {
     return false;
+  }
+  if (value.moveHistory !== undefined) {
+    if (!isMoveHistory(value.moveHistory)) return false;
+    if (value.moveHistory.length !== value.moveCount) return false;
   }
   if (!isWinningCombination(value.winningCombination)) return false;
   if (

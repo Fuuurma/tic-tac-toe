@@ -22,6 +22,29 @@ export type Board = CellValue[];
 
 export type Move = { from: number | null; to: number };
 
+export const MOVE_HISTORY_CAPACITY = 200;
+
+const isHistoryCellIndex = (value: unknown): value is number =>
+  typeof value === "number" &&
+  Number.isInteger(value) &&
+  value >= 0 &&
+  value < GAME_RULES.BOARD_SIZE;
+
+const isMoveHistoryEntry = (value: unknown): value is Move => {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  const keys = Object.keys(value);
+  if (keys.length !== 2 || !("from" in value) || !("to" in value)) return false;
+  const move = value as { from: unknown; to: unknown };
+  if (!(move.from === null || isHistoryCellIndex(move.from))) return false;
+  if (!isHistoryCellIndex(move.to)) return false;
+  return move.from !== move.to;
+};
+
+export const isMoveHistory = (value: unknown): value is Move[] =>
+  Array.isArray(value) &&
+  value.length <= MOVE_HISTORY_CAPACITY &&
+  value.every(isMoveHistoryEntry);
+
 interface PlayerConfig {
   username: string;
   color: Color;
@@ -46,6 +69,7 @@ export interface GameState {
   nextToRemove: Record<PlayerSymbol, number | null>;
   maxMoves: number;
   moveCount: number;
+  moveHistory?: Move[];
   gameStatus: GameStatus;
   aiDifficulty?: AI_Difficulty;
   rivalLevel?: number;
@@ -92,6 +116,7 @@ export const freshGameState = (): GameState => ({
   nextToRemove: { [PlayerSymbol.X]: null, [PlayerSymbol.O]: null },
   maxMoves: GAME_RULES.MAX_MOVES_PER_PLAYER,
   moveCount: 0,
+  moveHistory: [],
   gameStatus: GameStatus.WAITING,
 });
 
@@ -296,7 +321,7 @@ export const makeMove = (
     ...state.moves,
     [symbol]: playerMoves,
   };
-  return finishTurn(state, board, moves, index, now);
+  return finishTurn(state, board, moves, index, { from: null, to: index }, now);
 };
 
 export const makeShift = (
@@ -316,7 +341,20 @@ export const makeShift = (
     ...state.moves,
     [symbol]: playerMoves,
   };
-  return finishTurn(state, board, moves, to, now);
+  return finishTurn(state, board, moves, to, { from, to }, now);
+};
+
+const nextMoveHistory = (state: GameState, ply: Move): Move[] | undefined => {
+  if (state.moveHistory !== undefined) {
+    if (
+      state.moveHistory.length !== state.moveCount ||
+      state.moveHistory.length >= MOVE_HISTORY_CAPACITY
+    ) {
+      return undefined;
+    }
+    return [...state.moveHistory, ply];
+  }
+  return state.moveCount === 0 ? [ply] : undefined;
 };
 
 const finishTurn = (
@@ -324,6 +362,7 @@ const finishTurn = (
   board: Board,
   moves: Record<PlayerSymbol, number[]>,
   lastMoveIndex: number,
+  ply: Move,
   now: number,
 ): GameState => {
   const symbol = state.currentPlayer;
@@ -359,6 +398,7 @@ const finishTurn = (
     currentPlayer: winner ? state.currentPlayer : getNextPlayerSymbol(symbol),
     lastMoveIndex,
     moveCount: state.moveCount + 1,
+    moveHistory: nextMoveHistory(state, ply),
     gameStatus: winner ? GameStatus.COMPLETED : GameStatus.ACTIVE,
     // F135: a finished game has no turn clock. The dead state is spelled
     // out rather than omitted — an absent turnTimeRemaining reads as the
