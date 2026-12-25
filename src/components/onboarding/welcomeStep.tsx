@@ -1,11 +1,11 @@
 import { Play } from "lucide-react";
 import { Color } from "@/game/constants";
 import { Button } from "@/components/ui/button";
-import { GameMark } from "@/components/lobby/gameMark";
 import { LanguageSwitcher } from "@/components/lobby/languageSwitcher";
 import { useStrings } from "@/i18n/language";
 import { ctaStyle } from "@/lib/ctaStyle";
 import { StepShell } from "./stepShell";
+import { VanishDemo } from "./vanishDemo";
 
 export function WelcomeStep({
   onStart,
@@ -50,7 +50,7 @@ export function WelcomeStep({
         </>
       }
     >
-      <GameMark />
+      <VanishDemo />
       <div className="flex flex-col gap-2.5">
         <h1 className="text-balance text-3xl font-extrabold tracking-tight">
           {t("ob.welcome.headline")}
