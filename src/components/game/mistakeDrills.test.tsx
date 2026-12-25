@@ -195,6 +195,7 @@ describe("LobbyForm mistake drill entry", () => {
     const onStart = vi.fn();
     render(<LobbyForm onStart={onStart} />);
 
+    fireEvent.click(screen.getByRole("button", { name: "More modes" }));
     const row = screen.getByRole("button", { name: "Practice missed wins (1)" });
     fireEvent.click(row);
     expect(screen.getByText("Drill 1 of 1")).toBeTruthy();
@@ -210,6 +211,7 @@ describe("LobbyForm mistake drill entry", () => {
 
   it("hides the row when the bank is empty", () => {
     render(<LobbyForm onStart={vi.fn()} />);
+    fireEvent.click(screen.getByRole("button", { name: "More modes" }));
     expect(
       screen.queryByRole("button", { name: /Practice missed wins/ }),
     ).toBeNull();

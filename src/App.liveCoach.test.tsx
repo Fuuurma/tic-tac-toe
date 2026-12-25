@@ -94,6 +94,7 @@ describe("live coach strip in local Vanish games", () => {
 
   it("keeps the Master Challenge strip without a duplicate Coach strip", () => {
     render(<App />);
+    fireEvent.click(screen.getByRole("button", { name: "More modes" }));
     fireEvent.click(screen.getByRole("button", { name: "Master Challenge" }));
 
     expect(screen.getByRole("button", { name: "Hint" })).toBeTruthy();

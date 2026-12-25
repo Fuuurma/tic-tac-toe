@@ -141,6 +141,7 @@ export const en = {
   "lobby.population.looking": " · {count} looking",
   "lobby.defaultAI": "AI",
   "lobby.defaultPlayer2": "Player 2",
+  "lobby.moreModes": "More modes",
 
   "gauntlet.title": "Gauntlet",
   "gauntlet.next": "{variant} · next: {tier}",

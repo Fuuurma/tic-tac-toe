@@ -158,8 +158,12 @@ opponent's on the right, "vs" between, each half opening its own form.
 Rules and clock are one summary row ("Slide · 10s", small "Rules & clock"
 label, chevron) that opens the Game options sheet — the tiles and their
 one-line descriptions earn their space there, not in the lobby stack.
-The Master Challenge is a single compact secondary row (crown, title,
-chevron), not a marketing card: the game HUD explains the puzzle.
+In vs Computer the stack leads with the gauntlet next-rung row and the
+Daily puzzle row; Master Challenge, Past puzzles, Puzzle Rush, Weekly
+Championship, Tournament and saved drills sit one tap deeper behind a
+single muted More modes disclosure that expands in place. The Master
+Challenge stays a compact secondary row (crown, title, chevron), not a
+marketing card: the game HUD explains the puzzle.
 
 ## Onboarding
 
@@ -229,8 +233,10 @@ zone. Primary actions live at the bottom edge with
   each surface brings its own `px-4` gutter and fills the height.
 - **Lobby**: no card on phones. Masthead on top, one matchup row, modes as
   the same 3-up radio desktop uses, one game-options row, the Start CTA
-  pinned at the bottom with its disabled reason under it. A first-time
-  Computer or Friend setup fits one 390x844 screen without scrolling.
+  pinned at the bottom with its disabled reason under it. In vs Computer
+  only the gauntlet and Daily puzzle rows stay visible; the other modes
+  wait behind one More modes disclosure. A first-time Computer or Friend
+  setup fits one 390x844 screen without scrolling.
 - **Forms are pages**: every overlay is `components/ui/sheet.tsx`. Phone
   `size="full"` is a full-height page that slides up, swipe-down on its
   header dismisses, the primary action sits in the sticky footer. Short

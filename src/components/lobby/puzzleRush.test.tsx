@@ -147,6 +147,7 @@ describe("LobbyForm Puzzle Rush entry", () => {
   it("opens Puzzle Rush from the vs Computer lobby without starting a game", () => {
     const onStart = vi.fn();
     render(<LobbyForm onStart={onStart} />);
+    fireEvent.click(screen.getByRole("button", { name: "More modes" }));
     fireEvent.click(screen.getByRole("button", { name: "Puzzle Rush" }));
     expect(screen.getByRole("button", { name: "Start rush" })).toBeTruthy();
     expect(onStart).not.toHaveBeenCalled();

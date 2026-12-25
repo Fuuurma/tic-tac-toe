@@ -60,6 +60,7 @@ import {
   Settings2,
   Crown,
   CalendarDays,
+  ChevronDown,
   ChevronRight,
   Compass,
   Share2,
@@ -303,6 +304,7 @@ export function LobbyForm({ roomInvite, initialOnlineSetup, onStart, onReplayTut
   const [compassOpen, setCompassOpen] = useState(false);
   const [drillsOpen, setDrillsOpen] = useState(false);
   const [drillCount, setDrillCount] = useState(() => readMistakeDrills().length);
+  const [moreModesOpen, setMoreModesOpen] = useState(false);
 
   const payload: LobbyFormPayload = useMemo(
     () => ({
@@ -370,6 +372,7 @@ export function LobbyForm({ roomInvite, initialOnlineSetup, onStart, onReplayTut
     offline,
   });
   const startReasonId = useId();
+  const moreModesPanelId = useId();
 
   const startPayload = useCallback(
     (next: LobbyFormPayload) => {
@@ -502,6 +505,10 @@ export function LobbyForm({ roomInvite, initialOnlineSetup, onStart, onReplayTut
 
   const aiDifficultyLabel = getDifficultyLabel(aiDifficulty);
 
+  if (gameMode !== GameModes.VS_COMPUTER && moreModesOpen) {
+    setMoreModesOpen(false);
+  }
+
   return (
     <form
       onSubmit={handleSubmit}
@@ -566,17 +573,6 @@ export function LobbyForm({ roomInvite, initialOnlineSetup, onStart, onReplayTut
           {gameMode === GameModes.VS_COMPUTER && (
             <>
               <GauntletRow variant={variant} onPlay={startGauntletRung} />
-              <button
-                type="button"
-                onClick={startChallenge}
-                className={cn(
-                  "glass-interactive flex w-full items-center gap-3 rounded-xl border border-black/10 px-4 py-2.5 text-left transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1 dark:border-white/10 max-sm:min-h-11",
-                )}
-              >
-                <Crown className="size-5 shrink-0 text-amber-500" aria-hidden="true" />
-                <span className="min-w-0 flex-1 text-sm font-semibold">{t("challenge.title")}</span>
-                <ChevronRight className="size-4 shrink-0 text-muted-foreground/70" aria-hidden="true" />
-              </button>
               <div className="flex flex-col gap-1.5">
                 <div className="flex items-stretch gap-2">
                   <button
@@ -618,52 +614,87 @@ export function LobbyForm({ roomInvite, initialOnlineSetup, onStart, onReplayTut
                   </p>
                 )}
               </div>
-              <DailyArchive />
               <button
                 type="button"
-                onClick={() => setRushOpen(true)}
+                aria-expanded={moreModesOpen}
+                aria-controls={moreModesPanelId}
+                onClick={() => setMoreModesOpen((open) => !open)}
                 className={cn(
                   "glass-interactive flex w-full items-center gap-3 rounded-xl border border-black/10 px-4 py-2.5 text-left transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1 dark:border-white/10 max-sm:min-h-11",
                 )}
               >
-                <Zap className="size-5 shrink-0 text-amber-500" aria-hidden="true" />
-                <span className="min-w-0 flex-1 text-sm font-semibold">{t("rush.title")}</span>
-                <ChevronRight className="size-4 shrink-0 text-muted-foreground/70" aria-hidden="true" />
-              </button>
-              <button
-                type="button"
-                onClick={() => setWeeklyOpen(true)}
-                className={cn(
-                  "glass-interactive flex w-full items-center gap-3 rounded-xl border border-black/10 px-4 py-2.5 text-left transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1 dark:border-white/10 max-sm:min-h-11",
-                )}
-              >
-                <Trophy className="size-5 shrink-0 text-amber-500" aria-hidden="true" />
-                <span className="min-w-0 flex-1 text-sm font-semibold">{t("weekly.title")}</span>
-                <ChevronRight className="size-4 shrink-0 text-muted-foreground/70" aria-hidden="true" />
-              </button>
-              <button
-                type="button"
-                onClick={() => setTournamentOpen(true)}
-                className={cn(
-                  "glass-interactive flex w-full items-center gap-3 rounded-xl border border-black/10 px-4 py-2.5 text-left transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1 dark:border-white/10 max-sm:min-h-11",
-                )}
-              >
-                <Swords className="size-5 shrink-0 text-amber-500" aria-hidden="true" />
-                <span className="min-w-0 flex-1 text-sm font-semibold">{t("tournament.title")}</span>
-                <ChevronRight className="size-4 shrink-0 text-muted-foreground/70" aria-hidden="true" />
-              </button>
-              {drillCount > 0 && (
-                <button
-                  type="button"
-                  onClick={() => setDrillsOpen(true)}
+                <span className="min-w-0 flex-1 text-sm font-semibold text-muted-foreground">
+                  {t("lobby.moreModes")}
+                </span>
+                <ChevronDown
                   className={cn(
-                    "glass-interactive flex w-full items-center gap-3 rounded-xl border border-black/10 px-4 py-2.5 text-left transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1 dark:border-white/10 max-sm:min-h-11",
+                    "size-4 shrink-0 text-muted-foreground/70 transition-transform",
+                    moreModesOpen && "rotate-180",
                   )}
-                >
-                  <Target className="size-5 shrink-0 text-amber-500" aria-hidden="true" />
-                  <span className="min-w-0 flex-1 text-sm font-semibold">{t("drills.lobbyTitle", { count: drillCount })}</span>
-                  <ChevronRight className="size-4 shrink-0 text-muted-foreground/70" aria-hidden="true" />
-                </button>
+                  aria-hidden="true"
+                />
+              </button>
+              {moreModesOpen && (
+                <div id={moreModesPanelId} className="flex flex-col gap-3 sm:gap-3.5">
+                  <button
+                    type="button"
+                    onClick={startChallenge}
+                    className={cn(
+                      "glass-interactive flex w-full items-center gap-3 rounded-xl border border-black/10 px-4 py-2.5 text-left transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1 dark:border-white/10 max-sm:min-h-11",
+                    )}
+                  >
+                    <Crown className="size-5 shrink-0 text-amber-500" aria-hidden="true" />
+                    <span className="min-w-0 flex-1 text-sm font-semibold">{t("challenge.title")}</span>
+                    <ChevronRight className="size-4 shrink-0 text-muted-foreground/70" aria-hidden="true" />
+                  </button>
+                  <DailyArchive />
+                  <button
+                    type="button"
+                    onClick={() => setRushOpen(true)}
+                    className={cn(
+                      "glass-interactive flex w-full items-center gap-3 rounded-xl border border-black/10 px-4 py-2.5 text-left transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1 dark:border-white/10 max-sm:min-h-11",
+                    )}
+                  >
+                    <Zap className="size-5 shrink-0 text-amber-500" aria-hidden="true" />
+                    <span className="min-w-0 flex-1 text-sm font-semibold">{t("rush.title")}</span>
+                    <ChevronRight className="size-4 shrink-0 text-muted-foreground/70" aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setWeeklyOpen(true)}
+                    className={cn(
+                      "glass-interactive flex w-full items-center gap-3 rounded-xl border border-black/10 px-4 py-2.5 text-left transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1 dark:border-white/10 max-sm:min-h-11",
+                    )}
+                  >
+                    <Trophy className="size-5 shrink-0 text-amber-500" aria-hidden="true" />
+                    <span className="min-w-0 flex-1 text-sm font-semibold">{t("weekly.title")}</span>
+                    <ChevronRight className="size-4 shrink-0 text-muted-foreground/70" aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setTournamentOpen(true)}
+                    className={cn(
+                      "glass-interactive flex w-full items-center gap-3 rounded-xl border border-black/10 px-4 py-2.5 text-left transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1 dark:border-white/10 max-sm:min-h-11",
+                    )}
+                  >
+                    <Swords className="size-5 shrink-0 text-amber-500" aria-hidden="true" />
+                    <span className="min-w-0 flex-1 text-sm font-semibold">{t("tournament.title")}</span>
+                    <ChevronRight className="size-4 shrink-0 text-muted-foreground/70" aria-hidden="true" />
+                  </button>
+                  {drillCount > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setDrillsOpen(true)}
+                      className={cn(
+                        "glass-interactive flex w-full items-center gap-3 rounded-xl border border-black/10 px-4 py-2.5 text-left transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1 dark:border-white/10 max-sm:min-h-11",
+                      )}
+                    >
+                      <Target className="size-5 shrink-0 text-amber-500" aria-hidden="true" />
+                      <span className="min-w-0 flex-1 text-sm font-semibold">{t("drills.lobbyTitle", { count: drillCount })}</span>
+                      <ChevronRight className="size-4 shrink-0 text-muted-foreground/70" aria-hidden="true" />
+                    </button>
+                  )}
+                </div>
               )}
             </>
           )}

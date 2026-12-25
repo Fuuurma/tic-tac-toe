@@ -222,6 +222,7 @@ describe("TournamentSurface", () => {
 
   it("opens from the lobby entry with the existing player names prefilled", () => {
     render(<LobbyForm onStart={vi.fn()} />);
+    fireEvent.click(screen.getByRole("button", { name: "More modes" }));
     fireEvent.click(screen.getByRole("button", { name: "Tournament" }));
 
     const dialog = screen.getByRole("dialog", { name: "Tournament" });

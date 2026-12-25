@@ -142,6 +142,7 @@ export const es: Record<StringKey, string> = {
   "lobby.population.looking": " · {count} buscando",
   "lobby.defaultAI": "IA",
   "lobby.defaultPlayer2": "Jugador 2",
+  "lobby.moreModes": "Más modos",
 
   "gauntlet.title": "Escalera",
   "gauntlet.next": "{variant} · siguiente: {tier}",

@@ -201,6 +201,7 @@ describe("daily puzzle solve record", () => {
 
   it("records no daily entry for a Master Challenge win", () => {
     render(<App />);
+    fireEvent.click(screen.getByRole("button", { name: "More modes" }));
     fireEvent.click(screen.getByRole("button", { name: "Master Challenge" }));
     fireEvent.click(screen.getByRole("button", { name: /Row 1 column 1, empty/ }));
     act(() => {

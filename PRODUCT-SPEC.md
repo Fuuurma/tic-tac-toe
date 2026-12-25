@@ -29,4 +29,4 @@ The preview becomes a release candidate once private rooms, Quick Match, and dis
 
 ## Simplify first
 
-Reuse the existing play modes, settings, and recovery actions. Keep secondary controls out of the board's way and keep guest play free of account setup. Prioritize helping players finish a round or recover from a failed connection before expanding the feature set.
+Reuse the existing play modes, settings, and recovery actions. Keep secondary controls out of the board's way and keep guest play free of account setup. In vs Computer the lobby keeps only the gauntlet and the daily puzzle in the visible stack and puts the other modes behind one More modes disclosure. Prioritize helping players finish a round or recover from a failed connection before expanding the feature set.

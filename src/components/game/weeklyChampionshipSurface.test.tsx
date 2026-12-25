@@ -204,6 +204,7 @@ describe("LobbyForm weekly championship entry", () => {
   it("opens the weekly championship from the vs Computer lobby without starting a game", () => {
     const onStart = vi.fn();
     render(<LobbyForm onStart={onStart} />);
+    fireEvent.click(screen.getByRole("button", { name: "More modes" }));
     fireEvent.click(screen.getByRole("button", { name: "Weekly Championship" }));
     expect(screen.getByRole("button", { name: "Start set" })).toBeTruthy();
     expect(onStart).not.toHaveBeenCalled();

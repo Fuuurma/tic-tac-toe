@@ -107,6 +107,7 @@ describe("LobbyForm daily puzzle", () => {
     expect(screen.getByRole("alert").textContent).toBe(expected);
     expect(onStart).not.toHaveBeenCalled();
 
+    fireEvent.click(screen.getByRole("button", { name: "More modes" }));
     fireEvent.click(screen.getByRole("button", { name: "Master Challenge" }));
     expect(screen.getByRole("alert").textContent).toBe(expected);
     expect(onStart).not.toHaveBeenCalled();

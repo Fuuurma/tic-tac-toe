@@ -5,6 +5,7 @@ test("master challenge: following the hint each turn solves the puzzle assisted"
 }) => {
   await page.goto("/");
   await page.getByRole("radio", { name: "vs Computer", exact: true }).click();
+  await page.getByRole("button", { name: "More modes" }).click();
   await page.getByRole("button", { name: /Master Challenge/ }).click();
   await expect(
     page.getByRole("group", { name: "Tic Tac Toe game board" }),
