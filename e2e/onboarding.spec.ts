@@ -170,3 +170,22 @@ test.describe("on a small phone", () => {
     await expect(page.getByRole("button", { name: "Row 3 column 3" })).toBeInViewport({ ratio: 1 });
   });
 });
+
+test("name validation keeps the appearance controls in place", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Get started" }).click();
+  const name = page.getByLabel("Your name");
+  const color = page.getByRole("button", { name: "Your color" });
+  await name.fill("Alex");
+  await expect(color).toBeVisible();
+  const before = await color.boundingBox();
+  await name.fill("A");
+  await expect(name).toHaveAccessibleDescription("Use at least 2 characters.");
+  await expect(page.getByRole("button", { name: "Continue" })).toBeDisabled();
+  expect(await color.boundingBox()).toEqual(before);
+  await name.fill("Alex");
+  await expect(page.getByRole("button", { name: "Continue" })).toBeEnabled();
+  expect(await color.boundingBox()).toEqual(before);
+});

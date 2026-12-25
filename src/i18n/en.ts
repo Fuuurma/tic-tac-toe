@@ -494,7 +494,7 @@ export const en = {
   "ob.welcome.start": "Get started",
   "ob.welcome.skip": "I know how to play",
   "ob.profile.title": "Set up your player",
-  "ob.profile.body": "This is how you will look on the board. You can change it any time in settings.",
+  "ob.profile.body": "You can change these choices later in Settings.",
   "ob.profile.name": "Your name",
   "ob.profile.suggestName": "Suggest another name",
   "ob.profile.nameHint": "Use at least 2 characters.",

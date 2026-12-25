@@ -495,7 +495,7 @@ export const es: Record<StringKey, string> = {
   "ob.welcome.start": "Empezar",
   "ob.welcome.skip": "Ya sé jugar",
   "ob.profile.title": "Crea tu jugador",
-  "ob.profile.body": "Así te verás en el tablero. Puedes cambiarlo cuando quieras en los ajustes.",
+  "ob.profile.body": "Puedes cambiarlo todo más tarde en Ajustes.",
   "ob.profile.name": "Tu nombre",
   "ob.profile.suggestName": "Sugerir otro nombre",
   "ob.profile.nameHint": "Usa al menos 2 caracteres.",

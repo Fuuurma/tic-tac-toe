@@ -1,5 +1,5 @@
 import { useId, useState } from "react";
-import { Dices, User } from "lucide-react";
+import { Dices } from "lucide-react";
 import {
   COLOR_BG_CLASSES,
   COLOR_MARK_TEXT,
@@ -64,14 +64,14 @@ export function ProfileStep({
         {t("ob.profile.body")}
       </p>
 
-      <div className="flex items-end gap-3">
+      <div className="flex items-start gap-3">
         {/* Remounts on every pick so the new look pops in: the preview is the
             feedback loop, not a static badge. */}
         <span
           key={`${color}-${shape}`}
           aria-hidden="true"
           className={cn(
-            "animate-pop-in grid size-16 shrink-0 place-items-center rounded-2xl shadow-lg",
+            "animate-pop-in mt-2.5 grid size-16 shrink-0 place-items-center rounded-2xl shadow-lg",
             COLOR_BG_CLASSES[color],
             COLOR_MARK_TEXT[color],
           )}
@@ -83,10 +83,6 @@ export function ProfileStep({
             {t("ob.profile.name")}
           </label>
           <div className="relative">
-            <User
-              aria-hidden="true"
-              className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
-            />
             <input
               id={nameId}
               type="text"
@@ -101,7 +97,7 @@ export function ProfileStep({
               aria-invalid={valid ? undefined : true}
               aria-describedby={valid ? undefined : hintId}
               className={cn(
-                "h-12 w-full rounded-lg border border-input bg-background/60 pl-9 pr-12 text-field outline-none transition-colors focus-visible:ring-2 focus-visible:ring-primary",
+                "h-12 w-full rounded-lg border border-input bg-background/60 pl-3 pr-12 text-field outline-none transition-colors focus-visible:ring-2 focus-visible:ring-primary",
                 !valid && "border-destructive focus-visible:ring-destructive",
               )}
             />
@@ -115,11 +111,9 @@ export function ProfileStep({
               <Dices className="size-4.5" aria-hidden="true" />
             </button>
           </div>
-          {!valid && (
-            <p id={hintId} role="alert" className="mt-1.5 text-sm leading-tight text-destructive">
-              {t("ob.profile.nameHint")}
-            </p>
-          )}
+          <div className="-mb-3 mt-1.5 min-h-[1lh] text-sm leading-tight text-destructive">
+            {!valid && <p id={hintId} role="alert">{t("ob.profile.nameHint")}</p>}
+          </div>
         </div>
       </div>
 
