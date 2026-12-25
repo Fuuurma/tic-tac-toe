@@ -1,0 +1,88 @@
+import {
+  PLAYER_CONFIG,
+  GameModes,
+  PlayerSymbol,
+  type GameVariant,
+} from "@/game/constants";
+import {
+  applyMove,
+  createInitialGameState,
+  isGameActive,
+  legalMoves,
+  type GameState,
+  type Move,
+} from "@/game/logic";
+import { decodeReplayCode, encodeReplayCode } from "@/lib/matchHistory";
+
+export interface MoveLink {
+  variant: GameVariant;
+  moves: Move[];
+  state: GameState;
+}
+
+const linkSeedState = (variant: GameVariant): GameState =>
+  createInitialGameState(
+    {
+      gameMode: GameModes.VS_FRIEND,
+      variant,
+      playerXName: PLAYER_CONFIG[PlayerSymbol.X].label,
+      playerOName: PLAYER_CONFIG[PlayerSymbol.O].label,
+      playerColor: PLAYER_CONFIG[PlayerSymbol.X].defaultColor,
+      opponentColor: PLAYER_CONFIG[PlayerSymbol.O].defaultColor,
+      humanSymbol: PlayerSymbol.X,
+      turnDurationMs: null,
+    },
+    0,
+  );
+
+const isSameMove = (a: Move, b: Move): boolean =>
+  a.from === b.from && a.to === b.to;
+
+export function encodeMoveLink(
+  variant: GameVariant,
+  moves: readonly Move[],
+): string {
+  return encodeReplayCode({ variant, moves: [...moves] });
+}
+
+export function buildPlayUrl(base: string, code: string): string {
+  const hashAt = base.indexOf("#");
+  const beforeHash = hashAt === -1 ? base : base.slice(0, hashAt);
+  const hash = hashAt === -1 ? "" : base.slice(hashAt);
+  const joiner = beforeHash.includes("?")
+    ? beforeHash.endsWith("?") || beforeHash.endsWith("&")
+      ? ""
+      : "&"
+    : "?";
+  return `${beforeHash}${joiner}play=${encodeURIComponent(code)}${hash}`;
+}
+
+export function decodeMoveLink(code: string): MoveLink | null {
+  try {
+    const decoded = decodeReplayCode(code);
+    if (decoded === null) return null;
+    let state = linkSeedState(decoded.variant);
+    for (const move of decoded.moves) {
+      if (!legalMoves(state).some((legal) => isSameMove(legal, move))) {
+        return null;
+      }
+      const next = applyMove(state, move, 0);
+      if (next === null) return null;
+      state = next;
+    }
+    if (!isGameActive(state)) return null;
+    return { variant: decoded.variant, moves: decoded.moves, state };
+  } catch {
+    return null;
+  }
+}
+
+export function moveLinkFromSearch(search: string): MoveLink | null {
+  try {
+    const raw = new URLSearchParams(search).get("play");
+    if (raw === null) return null;
+    return decodeMoveLink(raw);
+  } catch {
+    return null;
+  }
+}
