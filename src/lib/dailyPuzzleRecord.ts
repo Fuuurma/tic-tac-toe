@@ -1,35 +1,18 @@
 import { getOrCreateGuestIdentity } from "./identity";
 import { getBrowserStorage } from "./storage";
+import {
+  DAY_MS,
+  applyDailySolveFreeze,
+  formatIsoDate,
+  parseIsoDate,
+  parseStreakFreezeState,
+  serializeStreakFreezeState,
+  type StreakFreezeState,
+} from "./dailyStreakFreeze";
 
 const keyFor = (guestId: string) => `tic-tac-toe:daily-puzzle:${guestId}`;
-const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
-const DAY_MS = 86_400_000;
-
-const parseIsoDate = (isoDate: string): number | null => {
-  const match = ISO_DATE.exec(isoDate);
-  if (!match) return null;
-  const year = Number(match[1]);
-  const month = Number(match[2]);
-  const day = Number(match[3]);
-  const ms = Date.UTC(year, month - 1, day);
-  const date = new Date(ms);
-  if (
-    date.getUTCFullYear() !== year ||
-    date.getUTCMonth() !== month - 1 ||
-    date.getUTCDate() !== day
-  ) {
-    return null;
-  }
-  return ms;
-};
-
-const formatIsoDate = (ms: number): string => {
-  const date = new Date(ms);
-  const year = date.getUTCFullYear();
-  const month = String(date.getUTCMonth() + 1).padStart(2, "0");
-  const day = String(date.getUTCDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
-};
+const freezeKeyFor = (guestId: string) =>
+  `tic-tac-toe:daily-streak-freeze:${guestId}`;
 
 const readSolvedDates = (storage: Storage | null): Set<string> => {
   const raw = storage?.getItem(keyFor(getOrCreateGuestIdentity().guestId));
@@ -49,6 +32,11 @@ const readSolvedDates = (storage: Storage | null): Set<string> => {
   }
 };
 
+const readStreakFreezeState = (storage: Storage | null): StreakFreezeState =>
+  parseStreakFreezeState(
+    storage?.getItem(freezeKeyFor(getOrCreateGuestIdentity().guestId)) ?? null,
+  );
+
 export const recordDailySolve = (
   isoDate: string,
   storage: Storage | null = getBrowserStorage(),
@@ -56,10 +44,17 @@ export const recordDailySolve = (
   if (parseIsoDate(isoDate) === null) return;
   try {
     const dates = readSolvedDates(storage);
+    if (dates.has(isoDate)) return;
+    const freeze = applyDailySolveFreeze(dates, readStreakFreezeState(storage), isoDate);
     dates.add(isoDate);
+    const guestId = getOrCreateGuestIdentity().guestId;
     storage?.setItem(
-      keyFor(getOrCreateGuestIdentity().guestId),
+      keyFor(guestId),
       JSON.stringify([...dates].sort()),
+    );
+    storage?.setItem(
+      freezeKeyFor(guestId),
+      serializeStreakFreezeState(freeze.state),
     );
   } catch {
     return;
@@ -78,14 +73,37 @@ export const dailyStreak = (
   const today = parseIsoDate(todayIso);
   if (today === null) return 0;
   const dates = readSolvedDates(storage);
+  const covered = new Set(readStreakFreezeState(storage).covered);
+  const isStreakDay = (ms: number) => {
+    const iso = formatIsoDate(ms);
+    return dates.has(iso) || covered.has(iso);
+  };
   const yesterday = today - DAY_MS;
-  const anchor = dates.has(todayIso) ? today : dates.has(formatIsoDate(yesterday)) ? yesterday : null;
+  const anchor = isStreakDay(today) ? today : isStreakDay(yesterday) ? yesterday : null;
   if (anchor === null) return 0;
   let streak = 0;
   let cursor = anchor;
-  while (dates.has(formatIsoDate(cursor))) {
+  while (isStreakDay(cursor)) {
     streak += 1;
     cursor -= DAY_MS;
   }
   return streak;
+};
+
+export interface DailyFreezeSummary {
+  banked: number;
+  keptToday: boolean;
+}
+
+export const dailyFreezeSummary = (
+  todayIso: string,
+  storage: Storage | null = getBrowserStorage(),
+): DailyFreezeSummary => {
+  const today = parseIsoDate(todayIso);
+  if (today === null) return { banked: 0, keptToday: false };
+  const freeze = readStreakFreezeState(storage);
+  const keptToday =
+    readSolvedDates(storage).has(todayIso) &&
+    freeze.covered.includes(formatIsoDate(today - DAY_MS));
+  return { banked: freeze.banked, keptToday };
 };

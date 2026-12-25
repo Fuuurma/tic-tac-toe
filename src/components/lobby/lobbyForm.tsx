@@ -72,7 +72,7 @@ import {
 import { cn } from "@/lib/utils";
 import { dailyPuzzleMoves } from "@/game/dailyPuzzle";
 import { dailyPuzzleCode, dailyPuzzleShareUrl } from "@/lib/dailyPuzzleLink";
-import { dailyStreak, hasSolvedDaily } from "@/lib/dailyPuzzleRecord";
+import { dailyFreezeSummary, dailyStreak, hasSolvedDaily } from "@/lib/dailyPuzzleRecord";
 import { getOrCreateGuestIdentity, sanitizeDisplayName, saveDisplayName } from "@/lib/identity";
 import { loadPreferences, savePreferences } from "@/lib/preferences";
 import { readMistakeDrills } from "@/lib/mistakeDrills";
@@ -449,6 +449,7 @@ export function LobbyForm({ roomInvite, initialOnlineSetup, onStart, onReplayTut
   const todayIso = localIsoDate();
   const dailySolved = hasSolvedDaily(todayIso);
   const dailySolvedStreak = dailyStreak(todayIso);
+  const dailyFreeze = dailyFreezeSummary(todayIso);
   const [dailyShareCopied, setDailyShareCopied] = useState(false);
   const [dailyShareFailed, setDailyShareFailed] = useState(false);
 
@@ -601,6 +602,18 @@ export function LobbyForm({ roomInvite, initialOnlineSetup, onStart, onReplayTut
                 {dailySolved && (
                   <p className="px-1 text-sm text-muted-foreground sm:text-xs">
                     {t("daily.solved", { streak: dailySolvedStreak })}
+                  </p>
+                )}
+                {dailyFreeze.keptToday && (
+                  <p className="px-1 text-sm text-muted-foreground sm:text-xs">
+                    Streak kept
+                  </p>
+                )}
+                {!dailyFreeze.keptToday && dailyFreeze.banked > 0 && (
+                  <p className="px-1 text-sm text-muted-foreground sm:text-xs">
+                    {dailyFreeze.banked === 1
+                      ? "1 streak freeze ready"
+                      : `${dailyFreeze.banked} streak freezes ready`}
                   </p>
                 )}
                 {dailyShareCopied && (
