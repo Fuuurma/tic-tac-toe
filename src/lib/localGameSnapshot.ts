@@ -15,6 +15,7 @@ import {
   type PlayerType,
 } from "@/game/constants";
 import { turnDurationOf, type GameState } from "@/game/logic";
+import { isRivalLevel } from "@/game/rival";
 import { freezeRemaining, rebuildDeadline } from "@/game/turnClock";
 import { getBrowserSessionStorage } from "@/lib/storage";
 
@@ -213,6 +214,9 @@ const isActiveLocalGameState = (value: unknown): value is GameState => {
     return false;
   }
   if (value.aiDifficulty !== undefined && !isDifficulty(value.aiDifficulty)) {
+    return false;
+  }
+  if (value.rivalLevel !== undefined && !isRivalLevel(value.rivalLevel)) {
     return false;
   }
   if (value.forfeited !== undefined && typeof value.forfeited !== "boolean") {

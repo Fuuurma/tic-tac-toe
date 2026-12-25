@@ -16,6 +16,7 @@ import {
   type Move,
 } from "./logic";
 import { isSupportedPosition, lookupEntry } from "./solver";
+import { RIVAL_START_LEVEL, rivalMove } from "./rival";
 
 const WIN_SCORE = 100_000;
 const SEARCH_ABORTED = Symbol("search-aborted");
@@ -425,6 +426,17 @@ export const getAIMove = (
           randomizeTies: false,
         })
       );
+    case AI_Difficulty.ADAPTIVE: {
+      const level = state.rivalLevel ?? RIVAL_START_LEVEL;
+      const move = rivalMove(state, level);
+      if (move !== null) return move;
+      return level < 5
+        ? easyMove(state)
+        : pickBest(state, aiSymbol, {
+            depth: MINIMAX_DEPTH_NORMAL,
+            randomizeTies: true,
+          });
+    }
     default:
       return easyMove(state);
   }

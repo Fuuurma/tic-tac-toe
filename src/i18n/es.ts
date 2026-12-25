@@ -43,6 +43,9 @@ export const es: Record<StringKey, string> = {
   "difficulty.hard": "Difícil",
   "difficulty.master": "Maestro",
   "difficulty.master.description": "Juega perfecto. Suerte.",
+  "difficulty.adaptive": "Rival",
+  "difficulty.adaptive.level": "Rival {level}",
+  "difficulty.adaptive.description": "Sube de nivel si ganas y baja si pierdes.",
 
   "color.blue": "Azul",
   "color.green": "Verde",

@@ -373,6 +373,12 @@ export const breakdownRows = (
 
   const pushComputerRows = () => {
     for (const difficulty of Object.values(AI_Difficulty)) {
+      if (
+        difficulty === AI_Difficulty.ADAPTIVE &&
+        isEmpty(breakdownKey(GameModes.VS_COMPUTER, difficulty))
+      ) {
+        continue;
+      }
       push(GameModes.VS_COMPUTER, difficulty);
     }
     if (!isEmpty(CHALLENGE_BREAKDOWN_KEY)) push(GameModes.VS_COMPUTER, undefined, true);
