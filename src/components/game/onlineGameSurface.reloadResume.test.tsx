@@ -64,22 +64,26 @@ class ResizeObserverStub {
 vi.stubGlobal("ResizeObserver", ResizeObserverStub);
 
 function winningGame(): GameState {
-  return {
+  const state: GameState = {
     ...freshGameState(),
     gameMode: GameModes.ONLINE,
     gameStatus: GameStatus.COMPLETED,
     winner: PlayerSymbol.O,
     moveCount: 5,
   };
+  delete state.moveHistory;
+  return state;
 }
 
 function liveGame(): GameState {
-  return {
+  const state: GameState = {
     ...freshGameState(),
     gameMode: GameModes.ONLINE,
     gameStatus: GameStatus.ACTIVE,
     moveCount: 3,
   };
+  delete state.moveHistory;
+  return state;
 }
 
 function makePeer(

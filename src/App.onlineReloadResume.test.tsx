@@ -10,7 +10,7 @@ import {
   PlayerSymbol,
   SymbolShape,
 } from "@/game/constants";
-import { freshGameState } from "@/game/logic";
+import { freshGameState, type GameState } from "@/game/logic";
 import type { PeerRoomState } from "@/hooks/usePeerRoom";
 import {
   HOST_SNAPSHOT_STORAGE_KEY,
@@ -109,12 +109,16 @@ function makePeer(
       rematchIncoming: false,
       rematchOutgoing: false,
       leftBySelf: false,
-      gameState: {
-        ...freshGameState(),
-        gameMode: GameModes.ONLINE,
-        gameStatus: GameStatus.ACTIVE,
-        moveCount: 3,
-      },
+      gameState: (() => {
+        const state: GameState = {
+          ...freshGameState(),
+          gameMode: GameModes.ONLINE,
+          gameStatus: GameStatus.ACTIVE,
+          moveCount: 3,
+        };
+        delete state.moveHistory;
+        return state;
+      })(),
       ...stateOverrides,
     } as PeerRoomState,
     startAsHost: vi.fn(),
@@ -285,17 +289,21 @@ describe("reloading into an online room", () => {
 
 const hostSnapshotFixture = (
   gameStatus: GameStatus = GameStatus.ACTIVE,
-): HostSnapshot => ({
-  version: 1,
-  roomId: "ROOM42",
-  hostSymbol: PlayerSymbol.X,
-  gameState: {
+): HostSnapshot => {
+  const gameState: GameState = {
     ...freshGameState(),
     gameMode: GameModes.ONLINE,
     gameStatus,
     moveCount: 3,
-  },
-});
+  };
+  delete gameState.moveHistory;
+  return {
+    version: 1,
+    roomId: "ROOM42",
+    hostSymbol: PlayerSymbol.X,
+    gameState,
+  };
+};
 
 describe("host snapshot resume", () => {
   beforeEach(() => {

@@ -37,12 +37,14 @@ function realActiveGame(): GameState {
 }
 
 function wireGame(overrides: Partial<GameState> = {}): GameState {
-  return {
+  const state: GameState = {
     ...realActiveGame(),
     turnDeadlineAt: undefined,
     turnTimeRemaining: FROZEN_REMAINING,
     ...overrides,
   };
+  delete state.moveHistory;
+  return state;
 }
 
 function makeDeps(game: GameState) {

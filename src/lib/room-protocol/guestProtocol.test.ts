@@ -17,7 +17,7 @@ import { handleGuestMessage, type GuestProtocolDeps } from "./guestProtocol";
 // had zero handleGuestMessage coverage and shipped green.
 
 function baseGame(overrides: Partial<GameState> = {}): GameState {
-  return {
+  const state: GameState = {
     ...createInitialGameState({
       gameMode: GameModes.ONLINE,
       playerXName: "Host",
@@ -28,6 +28,8 @@ function baseGame(overrides: Partial<GameState> = {}): GameState {
     }),
     ...overrides,
   };
+  delete state.moveHistory;
+  return state;
 }
 
 /** Wire payloads never carry the host's absolute deadline — only the
