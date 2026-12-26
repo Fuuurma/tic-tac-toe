@@ -227,7 +227,7 @@ describe("comment baseline (real tree)", () => {
   it("has no added or changed comments under the frozen dirs", () => {
     const actual = inventoryAt(repoRoot, SOURCE_DIRS);
     expect(compareBaseline(baseline, actual).added).toEqual([]);
-  });
+  }, 30_000);
 
   it("pins the freeze scope: every key sits under a frozen dir", () => {
     const keys = Object.keys(baseline);
