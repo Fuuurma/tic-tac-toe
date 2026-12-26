@@ -16,7 +16,7 @@ import {
   PlayerSymbol,
   type GameVariant,
 } from "@/game/constants";
-import { buildTables, installSolution, solve } from "@/game/solver";
+import { buildTables, installSolution, solve, type SolverTables } from "@/game/solver";
 import { installWorkerMessage } from "@/lib/solverClient";
 import { AnalysisLabSurface } from "./analysisBoard";
 
@@ -54,14 +54,18 @@ const occupiedPlayCells = () =>
     .getAllByRole("button")
     .filter((button) => button.getAttribute("aria-label")?.includes("occupied"));
 
+let moveTables: SolverTables;
+
 beforeAll(() => {
   solve(GameVariants.VANISH);
+  moveTables = buildTables(GameVariants.MOVE).tables;
 });
 
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
   delete (navigator as { clipboard?: unknown }).clipboard;
+  delete (document as { execCommand?: unknown }).execCommand;
 });
 
 describe("AnalysisLabSurface setup mode", () => {
@@ -109,6 +113,32 @@ describe("AnalysisLabSurface setup mode", () => {
     expect(screen.getByText("Win for X in 13 plies.")).toBeTruthy();
   });
 
+  it("lets a capped setup keep the decoded side to move", () => {
+    render(
+      <AnalysisLabSurface
+        initialSetup={setup(GameVariants.VANISH, [0, 2, 6], [1, 3, 5], O)}
+      />,
+    );
+
+    expect(
+      screen.getByRole("radio", { name: "O to move" }).getAttribute("aria-checked"),
+    ).toBe("true");
+    expect(screen.getByText(/for O/)).toBeTruthy();
+  });
+
+  it("remove-last starts with the newest mark of the side that moved before an initial capped setup", () => {
+    render(
+      <AnalysisLabSurface
+        initialSetup={setup(GameVariants.MOVE, [0, 2, 6], [1, 3, 5], O)}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Remove last" }));
+
+    expect(setupCell(6).getAttribute("aria-label")).toBe("Row 3 column 1, empty");
+    expect(setupCell(5).getAttribute("aria-label")).toContain("occupied by O, queue order 3");
+  });
+
   it("updates the verdict live as the setup changes", () => {
     render(<AnalysisLabSurface />);
     expect(screen.getByText("Win for X in 13 plies.")).toBeTruthy();
@@ -117,6 +147,16 @@ describe("AnalysisLabSurface setup mode", () => {
     expect(
       screen.getByText("Undecided for O; no finite distance in plies."),
     ).toBeTruthy();
+  });
+
+  it("lets a fourth tap enter the queue and names the mark-cap violation", () => {
+    render(<AnalysisLabSurface />);
+
+    clickSetupCells(0, 1, 2, 3);
+
+    expect(setupCell(3).getAttribute("aria-label")).toContain("occupied by X, queue order 4");
+    expect(screen.getByText(/Too many marks:/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Play from here" })).toHaveProperty("disabled", true);
   });
 
   it("names validation failures in plain copy instead of breaking the board", () => {
@@ -161,7 +201,25 @@ describe("AnalysisLabSurface setup mode", () => {
     }
   });
 
-  it("uses the editor because the shared BoardCell cannot expose queue-order names", () => {
+  it("takes variant, side and setup-board copy through props", () => {
+    render(
+      <AnalysisLabSurface
+        strings={{
+          setupBoardLabel: "Position editor",
+          variantMove: "Relocate",
+          placeMarkOption: "Drop {side}",
+          sideToMoveOption: "{side} plays next",
+        }}
+      />,
+    );
+
+    expect(screen.getByRole("group", { name: "Position editor" })).toBeTruthy();
+    expect(screen.getByRole("radio", { name: "Relocate" })).toBeTruthy();
+    expect(screen.getByRole("radio", { name: "Drop O" })).toBeTruthy();
+    expect(screen.getByRole("radio", { name: "O plays next" })).toBeTruthy();
+  });
+
+  it("uses a setup editor because BoardCell owns its accessible name and exposes no queue-order badge hook", () => {
     render(<AnalysisLabSurface initialSetup={setup(GameVariants.VANISH, [0], [], O)} />);
     expect(setupCell(0).getAttribute("aria-label")).toContain("queue order 1");
   });
@@ -175,9 +233,8 @@ describe("AnalysisLabSurface solver verdict", () => {
     expect(setupCell(0)).toBeTruthy();
     expect(screen.getByText(/Solver tables are loading/)).toBeTruthy();
 
-    const tables = buildTables(GameVariants.MOVE).tables;
     act(() => {
-      installWorkerMessage(GameVariants.MOVE, tables);
+      installWorkerMessage(GameVariants.MOVE, moveTables);
     });
 
     expect(await screen.findByText(/for X/)).toBeTruthy();
@@ -222,8 +279,7 @@ describe("AnalysisLabSurface play mode", () => {
   });
 
   it("supports selecting and relocating a mark in a capped Move position", () => {
-    vi.spyOn(Math, "random").mockReturnValue(0);
-    installSolution(GameVariants.MOVE, buildTables(GameVariants.MOVE).tables);
+    installSolution(GameVariants.MOVE, moveTables);
     render(
       <AnalysisLabSurface
         initialSetup={setup(GameVariants.MOVE, [0, 1, 3], [2, 4, 7], X)}
@@ -237,7 +293,8 @@ describe("AnalysisLabSurface play mode", () => {
 
     expect(occupiedPlayCells().length).toBeGreaterThanOrEqual(5);
     expect(screen.getByText(/Your move as X/)).toBeTruthy();
-    expect(playCell(0).getAttribute("aria-label")).toContain("occupied by O");
+    expect(playCell(6).getAttribute("aria-label")).toContain("occupied by X");
+    expect(playCell(0).getAttribute("aria-label")).not.toContain("occupied by X");
   });
 
   it("shows the terminal result and resets to the locked setup", () => {
@@ -289,6 +346,32 @@ describe("AnalysisLabSurface copy link", () => {
       "https://lab.example/analysis?position=v1.V.0.1.X",
     );
     expect(await screen.findByText("Position link copied.")).toBeTruthy();
+  });
+
+  it("uses the textarea copy fallback before asking the player to copy manually", async () => {
+    const writeText = vi.fn().mockRejectedValue(new Error("denied"));
+    const execCommand = vi.fn().mockReturnValue(true);
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText },
+      configurable: true,
+    });
+    Object.defineProperty(document, "execCommand", {
+      value: execCommand,
+      configurable: true,
+    });
+    render(
+      <AnalysisLabSurface
+        initialSetup={setup(GameVariants.VANISH, [0], [1], X)}
+        shareOrigin="https://lab.example"
+        sharePathname="/analysis"
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Copy position link" }));
+
+    expect(await screen.findByText("Position link copied.")).toBeTruthy();
+    expect(execCommand).toHaveBeenCalledWith("copy");
+    expect(screen.queryByLabelText("Position link")).toBeNull();
   });
 
   it("exposes the link when the clipboard is unavailable or refuses", async () => {

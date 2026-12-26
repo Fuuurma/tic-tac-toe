@@ -9,7 +9,6 @@ import { getAIMove } from "@/game/ai";
 import {
   AI_Difficulty,
   COLOR_RGB,
-  Color,
   GAME_RULES,
   GameVariants,
   PLAYER_CONFIG,
@@ -27,7 +26,7 @@ import {
   type Move,
 } from "@/game/logic";
 import { useSolverReady } from "@/hooks/useSolverReady";
-import { useStrings } from "@/i18n/language";
+import { ctaStyle } from "@/lib/ctaStyle";
 import { pickerTileClass } from "@/lib/pickerClasses";
 import { positionShareUrl } from "@/lib/positionLink";
 import { handleRadioGroupKeyDown } from "@/lib/radioGroup";
@@ -37,48 +36,17 @@ import { Button } from "@/components/ui/button";
 import { Board } from "./board";
 import { SymbolShapeRenderer } from "./symbolShapeRenderer";
 
-interface AnalysisLabStrings {
-  title: string;
-  setupHint: string;
-  variantLabel: string;
-  placeMarkLabel: string;
-  sideToMoveLabel: string;
-  removeLast: string;
-  clear: string;
-  playFromHere: string;
-  copyPositionLink: string;
-  copied: string;
-  copyFailed: string;
-  linkLabel: string;
-  verdictLoading: string;
-  verdictUnsupported: string;
-  verdictInvalid: string;
-  verdictWin: string;
-  verdictLoss: string;
-  verdictUndecided: string;
-  noClock: string;
-  yourMove: string;
-  youWin: string;
-  masterWins: string;
-  resetToSetup: string;
-  editSetup: string;
-  badVariant: string;
-  badCell: string;
-  tooMany: string;
-  overlap: string;
-  parity: string;
-  sideMoveInvalid: string;
-  alreadyWon: string;
-  cellEmpty: string;
-  cellOccupied: string;
-  cellOccupiedNext: string;
-}
-
-const DEFAULT_STRINGS: AnalysisLabStrings = {
+const DEFAULT_STRINGS = {
   title: "Analysis Lab",
   setupHint:
     "Choose a rule and a mark, then tap empty cells in oldest-first order. Badge 1 is the oldest mark.",
+  setupBoardLabel: "Analysis setup board",
   variantLabel: "Rules",
+  variantVanish: "Vanish",
+  variantMove: "Move",
+  variantSlide: "Slide",
+  placeMarkOption: "Place {side}",
+  sideToMoveOption: "{side} to move",
   placeMarkLabel: "Place mark",
   sideToMoveLabel: "Side to move",
   removeLast: "Remove last",
@@ -113,6 +81,8 @@ const DEFAULT_STRINGS: AnalysisLabStrings = {
     "Row {row} column {col}, occupied by {side}, queue order {order}, next to vanish",
 };
 
+export type AnalysisLabStrings = Record<keyof typeof DEFAULT_STRINGS, string>;
+
 export interface AnalysisLabSurfaceProps {
   initialSetup?: AnalysisPositionSetup;
   shareOrigin?: string;
@@ -145,6 +115,29 @@ type CopyOutcome =
   | { status: "copied"; link: string }
   | { status: "failed"; link: string };
 
+const X = PlayerSymbol.X;
+const O = PlayerSymbol.O;
+const MARK_CAP = GAME_RULES.MAX_MOVES_PER_PLAYER;
+const PLAY_CTA_STYLE = ctaStyle(PLAYER_CONFIG[X].defaultColor);
+
+const copyViaTextarea = (link: string): boolean => {
+  const textarea = document.createElement("textarea");
+  try {
+    textarea.value = link;
+    textarea.setAttribute("readonly", "");
+    textarea.style.position = "fixed";
+    textarea.style.opacity = "0";
+    document.body.appendChild(textarea);
+    textarea.focus();
+    textarea.select();
+    return document.execCommand("copy");
+  } catch {
+    return false;
+  } finally {
+    textarea.remove();
+  }
+};
+
 const format = (
   template: string,
   vars: Record<string, string | number>,
@@ -157,8 +150,8 @@ const draftFromSetup = (initialSetup?: AnalysisPositionSetup): DraftState => ({
   variant: initialSetup?.variant ?? GameVariants.VANISH,
   xQueue: [...(initialSetup?.xQueue ?? [])],
   oQueue: [...(initialSetup?.oQueue ?? [])],
-  sideToMove: initialSetup?.sideToMove ?? PlayerSymbol.X,
-  placementSymbol: PlayerSymbol.X,
+  sideToMove: initialSetup?.sideToMove ?? X,
+  placementSymbol: X,
 });
 
 const setupFromDraft = (draft: DraftState): AnalysisPositionSetup => ({
@@ -169,11 +162,11 @@ const setupFromDraft = (draft: DraftState): AnalysisPositionSetup => ({
 });
 
 const requiredSideToMove = (xQueue: readonly number[], oQueue: readonly number[]): PlayerSymbol =>
-  xQueue.length === oQueue.length ? PlayerSymbol.X : PlayerSymbol.O;
+  xQueue.length === oQueue.length ? X : O;
 
 const bothAtCap = (xQueue: readonly number[], oQueue: readonly number[]): boolean =>
-  xQueue.length === GAME_RULES.MAX_MOVES_PER_PLAYER &&
-  oQueue.length === GAME_RULES.MAX_MOVES_PER_PLAYER;
+  xQueue.length === MARK_CAP &&
+  oQueue.length === MARK_CAP;
 
 const withRequiredSide = (draft: DraftState): DraftState =>
   bothAtCap(draft.xQueue, draft.oQueue)
@@ -184,20 +177,20 @@ const withRequiredSide = (draft: DraftState): DraftState =>
       };
 
 const initialTrail = (setup?: AnalysisPositionSetup): PlayerSymbol[] => {
-  const trail: PlayerSymbol[] = [];
+  const backwards: PlayerSymbol[] = [];
   let xLeft = setup?.xQueue.length ?? 0;
   let oLeft = setup?.oQueue.length ?? 0;
+  let mover = oppositeSymbol(setup?.sideToMove ?? X);
   while (xLeft > 0 || oLeft > 0) {
-    if (xLeft > 0) {
-      trail.push(PlayerSymbol.X);
-      xLeft -= 1;
-    }
-    if (oLeft > 0) {
-      trail.push(PlayerSymbol.O);
-      oLeft -= 1;
-    }
+    const takeX =
+      (mover === X && xLeft > 0) ||
+      ((mover !== O || oLeft === 0) && xLeft > 0);
+    backwards.push(takeX ? X : O);
+    if (takeX) xLeft -= 1;
+    else oLeft -= 1;
+    mover = oppositeSymbol(mover);
   }
-  return trail;
+  return backwards.reverse();
 };
 
 const VALIDATION_KEY: Record<AnalysisPositionRejection, keyof AnalysisLabStrings> = {
@@ -221,12 +214,12 @@ const queueDetails = (draft: DraftState): (SetupCellInfo | null)[] => {
         symbol,
         order: index + 1,
         nextToVanish:
-          evicts && index === 0 && queue.length === GAME_RULES.MAX_MOVES_PER_PLAYER,
+          evicts && index === 0 && queue.length === MARK_CAP,
       };
     });
   };
-  write(PlayerSymbol.X, draft.xQueue);
-  write(PlayerSymbol.O, draft.oQueue);
+  write(X, draft.xQueue);
+  write(O, draft.oQueue);
   return cells;
 };
 
@@ -269,81 +262,74 @@ function SetupBoard({
       <div className="no-touch-select relative mx-auto aspect-square w-full max-w-[var(--board-max)] glass-well rounded-2xl p-2.5 sm:p-3.5">
         <div
           role="group"
-          aria-label="Analysis setup board"
-          className="grid h-full w-full grid-rows-3 gap-1.5 sm:gap-2"
+          aria-label={strings.setupBoardLabel}
+          className="grid h-full w-full grid-cols-3 gap-1.5 sm:gap-2"
         >
-          {[0, 1, 2].map((row) => (
-            <div key={row} className="grid grid-cols-3 gap-1.5 sm:gap-2">
-              {[0, 1, 2].map((col) => {
-                const index = row * 3 + col;
-                const info = cells[index];
-                const rowLabel = row + 1;
-                const colLabel = col + 1;
-                const label = info
-                  ? format(info.nextToVanish ? strings.cellOccupiedNext : strings.cellOccupied, {
-                      row: rowLabel,
-                      col: colLabel,
-                      side: info.symbol,
-                      order: info.order,
-                    })
-                  : format(strings.cellEmpty, { row: rowLabel, col: colLabel });
-                const color = info?.symbol === PlayerSymbol.O ? Color.RED : Color.BLUE;
-                const shape = info ? PLAYER_CONFIG[info.symbol].defaultShape : undefined;
-                return (
-                  <button
-                    key={index}
-                    type="button"
-                    aria-label={label}
-                    aria-disabled={info !== null}
-                    onClick={() => onCellClick(index)}
-                    className={cn(
-                      "relative flex aspect-square items-center justify-center rounded-xl transition-all duration-200",
-                      "[&>*]:pointer-events-none",
-                      "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2",
-                      !info && "glass-cell cursor-pointer hover:border-[rgb(var(--player-color)/0.5)] hover:bg-[rgb(var(--player-color)/0.1)] motion-safe:active:scale-[0.97]",
-                      info && "cell-tint",
-                      info?.nextToVanish &&
-                        (info.symbol === PlayerSymbol.X
-                          ? "border-2 border-blue-500/70 shadow-lg shadow-blue-500/30 animate-wiggle"
-                          : "border-2 border-red-500/70 shadow-lg shadow-red-500/30 animate-wiggle"),
-                    )}
-                    style={
-                      info
-                        ? ({ "--cell-rgb": COLOR_RGB[color] } as CSSProperties)
-                        : undefined
-                    }
-                  >
-                    {info && shape && (
-                      <SymbolShapeRenderer
-                        shape={shape}
-                        strokeWidth={7}
-                        className={cn(
-                          "h-3/5 w-3/5 transition-all duration-300 ease-out animate-pop-in",
-                          info.nextToVanish && "animate-sos-blink",
-                          info.symbol === PlayerSymbol.X ? "text-mark-blue" : "text-mark-red",
-                        )}
-                      />
-                    )}
-                    {info && (
-                      <span
-                        aria-hidden="true"
-                        className={cn(
-                          "absolute right-1.5 top-1.5 flex size-5 items-center justify-center rounded-full border text-[11px] font-bold tabular-nums",
-                          info.nextToVanish
-                            ? info.symbol === PlayerSymbol.X
-                              ? "border-blue-500 bg-blue-500 text-white"
-                              : "border-red-500 bg-red-500 text-white"
-                            : "border-border bg-background/90 text-foreground",
-                        )}
-                      >
-                        {info.order}
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-          ))}
+          {[0, 1, 2, 3, 4, 5, 6, 7, 8].map((index) => {
+            const info = cells[index];
+            const row = Math.floor(index / 3) + 1;
+            const col = (index % 3) + 1;
+            const label = info
+              ? format(info.nextToVanish ? strings.cellOccupiedNext : strings.cellOccupied, {
+                  row,
+                  col,
+                  side: info.symbol,
+                  order: info.order,
+                })
+              : format(strings.cellEmpty, { row, col });
+            return (
+              <button
+                key={index}
+                type="button"
+                aria-label={label}
+                aria-disabled={info !== null}
+                onClick={() => onCellClick(index)}
+                className={cn(
+                  "relative flex aspect-square items-center justify-center rounded-xl transition-all duration-200",
+                  "[&>*]:pointer-events-none",
+                  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2",
+                  !info && "glass-cell cursor-pointer hover:border-[rgb(var(--player-color)/0.5)] hover:bg-[rgb(var(--player-color)/0.1)] motion-safe:active:scale-[0.97]",
+                  info && "cell-tint",
+                  info?.nextToVanish &&
+                    (info.symbol === X
+                      ? "border-2 border-blue-500/70 shadow-lg shadow-blue-500/30 animate-wiggle"
+                      : "border-2 border-red-500/70 shadow-lg shadow-red-500/30 animate-wiggle"),
+                )}
+                style={
+                  info
+                    ? ({ "--cell-rgb": COLOR_RGB[PLAYER_CONFIG[info.symbol].defaultColor] } as CSSProperties)
+                    : undefined
+                }
+              >
+                {info && (
+                  <>
+                    <SymbolShapeRenderer
+                      shape={PLAYER_CONFIG[info.symbol].defaultShape}
+                      strokeWidth={7}
+                      className={cn(
+                        "h-3/5 w-3/5 transition-all duration-300 ease-out animate-pop-in",
+                        info.nextToVanish && "animate-sos-blink",
+                        info.symbol === X ? "text-mark-blue" : "text-mark-red",
+                      )}
+                    />
+                    <span
+                      aria-hidden="true"
+                      className={cn(
+                        "absolute right-1.5 top-1.5 flex size-5 items-center justify-center rounded-full border text-[11px] font-bold tabular-nums",
+                        info.nextToVanish
+                          ? info.symbol === X
+                            ? "border-blue-500 bg-blue-500 text-white"
+                            : "border-red-500 bg-red-500 text-white"
+                          : "border-border bg-background/90 text-foreground",
+                      )}
+                    >
+                      {info.order}
+                    </span>
+                  </>
+                )}
+              </button>
+            );
+          })}
         </div>
       </div>
     </div>
@@ -406,13 +392,15 @@ export function AnalysisLabSurface({
   sharePathname = "/",
   strings: stringOverrides,
 }: AnalysisLabSurfaceProps) {
-  const { t } = useStrings();
   const strings = useMemo(
     () => ({ ...DEFAULT_STRINGS, ...stringOverrides }),
     [stringOverrides],
   );
-  const [draft, setDraft] = useState<DraftState>(() => draftFromSetup(initialSetup));
-  const [editTrail, setEditTrail] = useState<PlayerSymbol[]>(() => initialTrail(initialSetup));
+  const [editor, setEditor] = useState(() => ({
+    draft: draftFromSetup(initialSetup),
+    trail: initialTrail(initialSetup),
+  }));
+  const { draft, trail } = editor;
   const [mode, setMode] = useState<"setup" | "play">("setup");
   const [playRun, setPlayRun] = useState<PlayRun | null>(null);
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
@@ -447,7 +435,6 @@ export function AnalysisLabSurface({
     () => (solverReady && validState ? evaluateAnalysisPosition(validState) : null),
     [solverReady, validState],
   );
-
   const shareLink = useMemo(
     () =>
       validState
@@ -466,68 +453,73 @@ export function AnalysisLabSurface({
         : evaluation?.kind === "evaluated"
           ? evaluation.outcome === "win"
             ? format(strings.verdictWin, {
-                side: validState?.currentPlayer ?? PlayerSymbol.X,
+                side: validState?.currentPlayer ?? X,
                 plies: evaluation.plies,
               })
             : evaluation.outcome === "loss"
               ? format(strings.verdictLoss, {
-                  side: validState?.currentPlayer ?? PlayerSymbol.X,
+                  side: validState?.currentPlayer ?? X,
                   plies: evaluation.plies,
                 })
               : format(strings.verdictUndecided, {
-                  side: validState?.currentPlayer ?? PlayerSymbol.X,
+                  side: validState?.currentPlayer ?? X,
                 })
           : strings.verdictLoading;
 
-  const handleVariantChange = useCallback((variant: GameVariant) => {
-    setDraft((current) => ({ ...current, variant }));
+  const updateDraft = useCallback((update: (draft: DraftState) => DraftState) => {
+    setEditor((current) => ({ ...current, draft: update(current.draft) }));
   }, []);
+
+  const handleVariantChange = useCallback((variant: GameVariant) => {
+    updateDraft((current) => ({ ...current, variant }));
+  }, [updateDraft]);
 
   const handlePlacementSymbol = useCallback((symbol: PlayerSymbol) => {
-    setDraft((current) => ({ ...current, placementSymbol: symbol }));
-  }, []);
+    updateDraft((current) => ({ ...current, placementSymbol: symbol }));
+  }, [updateDraft]);
 
   const handleSideToMove = useCallback((symbol: PlayerSymbol) => {
-    setDraft((current) => ({ ...current, sideToMove: symbol }));
+    updateDraft((current) => ({ ...current, sideToMove: symbol }));
+  }, [updateDraft]);
+
+  const handleSetupCell = useCallback((index: number) => {
+    setEditor((current) => {
+      const draft = current.draft;
+      if (draft.xQueue.includes(index) || draft.oQueue.includes(index)) {
+        return current;
+      }
+      const next =
+        draft.placementSymbol === X
+          ? { ...draft, xQueue: [...draft.xQueue, index] }
+          : { ...draft, oQueue: [...draft.oQueue, index] };
+      return {
+        draft: withRequiredSide(next),
+        trail: [...current.trail, draft.placementSymbol],
+      };
+    });
   }, []);
 
-  const handleSetupCell = useCallback(
-    (index: number) => {
-      const occupied =
-        draft.xQueue.includes(index) || draft.oQueue.includes(index);
-      if (occupied) return;
-      const queue = draft.placementSymbol === PlayerSymbol.X ? draft.xQueue : draft.oQueue;
-      if (queue.length >= GAME_RULES.MAX_MOVES_PER_PLAYER) return;
-      setDraft((current) => {
-        const next =
-          current.placementSymbol === PlayerSymbol.X
-            ? { ...current, xQueue: [...current.xQueue, index] }
-            : { ...current, oQueue: [...current.oQueue, index] };
-        return withRequiredSide(next);
-      });
-      setEditTrail((current) => [...current, draft.placementSymbol]);
-    },
-    [draft],
-  );
-
   const removeLast = useCallback(() => {
-    const symbol = editTrail[editTrail.length - 1];
-    if (symbol === undefined) return;
-    setDraft((current) => {
+    setEditor((current) => {
+      const symbol = current.trail.at(-1);
+      if (symbol === undefined) return current;
+      const draft = current.draft;
       const next =
-        symbol === PlayerSymbol.X
-          ? { ...current, xQueue: current.xQueue.slice(0, -1) }
-          : { ...current, oQueue: current.oQueue.slice(0, -1) };
-      return withRequiredSide(next);
+        symbol === X
+          ? { ...draft, xQueue: draft.xQueue.slice(0, -1) }
+          : { ...draft, oQueue: draft.oQueue.slice(0, -1) };
+      return {
+        draft: withRequiredSide(next),
+        trail: current.trail.slice(0, -1),
+      };
     });
-    setEditTrail((current) => current.slice(0, -1));
-  }, [editTrail]);
+  }, []);
 
   const clear = useCallback(() => {
-    setDraft((current) =>
-      withRequiredSide({ ...current, xQueue: [], oQueue: [] }),
-    );
-    setEditTrail([]);
+    setEditor((current) => ({
+      draft: withRequiredSide({ ...current.draft, xQueue: [], oQueue: [] }),
+      trail: [],
+    }));
   }, []);
 
   const startPlay = useCallback(() => {
@@ -615,16 +607,18 @@ export function AnalysisLabSurface({
     try {
       const clipboard =
         typeof navigator === "undefined" ? undefined : navigator.clipboard;
-      if (!clipboard || typeof clipboard.writeText !== "function") {
-        setCopyOutcome({ status: "failed", link: shareLink });
-        return;
+      let copied = false;
+      if (clipboard && typeof clipboard.writeText === "function") {
+        try {
+          await clipboard.writeText(shareLink);
+          copied = true;
+        } catch {
+          copied = copyViaTextarea(shareLink);
+        }
+      } else {
+        copied = copyViaTextarea(shareLink);
       }
-      try {
-        await clipboard.writeText(shareLink);
-        setCopyOutcome({ status: "copied", link: shareLink });
-      } catch {
-        setCopyOutcome({ status: "failed", link: shareLink });
-      }
+      setCopyOutcome({ status: copied ? "copied" : "failed", link: shareLink });
     } finally {
       copyBusyRef.current = false;
     }
@@ -634,12 +628,12 @@ export function AnalysisLabSurface({
     copyOutcome !== null && copyOutcome.link === shareLink ? copyOutcome : null;
 
   const variantLabel = (variant: GameVariant): string => {
-    if (variant === GameVariants.MOVE) return t("variant.move");
-    if (variant === GameVariants.SLIDE) return t("variant.slide");
-    return t("variant.vanish");
+    if (variant === GameVariants.MOVE) return strings.variantMove;
+    if (variant === GameVariants.SLIDE) return strings.variantSlide;
+    return strings.variantVanish;
   };
 
-  const sideOptions = [PlayerSymbol.X, PlayerSymbol.O] as const;
+  const sideOptions = [X, O] as const;
   const playState = playRun?.state ?? null;
   const playMoves =
     playRun !== null && playState !== null && isGameActive(playState) &&
@@ -671,14 +665,14 @@ export function AnalysisLabSurface({
         : "";
   const playColors = playState
     ? {
-        [PlayerSymbol.X]: playState.players[PlayerSymbol.X].color,
-        [PlayerSymbol.O]: playState.players[PlayerSymbol.O].color,
+        [X]: playState.players[X].color,
+        [O]: playState.players[O].color,
       }
     : null;
   const playShapes = playState
     ? {
-        [PlayerSymbol.X]: playState.players[PlayerSymbol.X].shape,
-        [PlayerSymbol.O]: playState.players[PlayerSymbol.O].shape,
+        [X]: playState.players[X].shape,
+        [O]: playState.players[O].shape,
       }
     : null;
 
@@ -708,7 +702,7 @@ export function AnalysisLabSurface({
                 options={sideOptions}
                 active={draft.placementSymbol}
                 onChange={handlePlacementSymbol}
-                labelFor={(symbol) => `Place ${symbol}`}
+                labelFor={(symbol) => format(strings.placeMarkOption, { side: symbol })}
                 columns="grid-cols-2"
               />
               <RadioTiles
@@ -716,7 +710,7 @@ export function AnalysisLabSurface({
                 options={sideOptions}
                 active={draft.sideToMove}
                 onChange={handleSideToMove}
-                labelFor={(symbol) => `${symbol} to move`}
+                labelFor={(symbol) => format(strings.sideToMoveOption, { side: symbol })}
                 columns="grid-cols-2"
               />
             </div>
@@ -745,13 +739,13 @@ export function AnalysisLabSurface({
           <SetupBoard draft={draft} strings={strings} onCellClick={handleSetupCell} />
 
           <div className="mx-auto grid w-full max-w-md grid-cols-2 gap-2 max-sm:px-4">
-            <Button type="button" variant="outline" className="w-full" onClick={removeLast} disabled={editTrail.length === 0}>
+            <Button type="button" variant="outline" className="w-full" onClick={removeLast} disabled={trail.length === 0}>
               {strings.removeLast}
             </Button>
             <Button type="button" variant="outline" className="w-full" onClick={clear} disabled={draft.xQueue.length === 0 && draft.oQueue.length === 0}>
               {strings.clear}
             </Button>
-            <Button type="button" className="w-full" onClick={startPlay} disabled={!built.ok}>
+            <Button type="button" variant="glass" className="w-full font-bold" style={PLAY_CTA_STYLE} onClick={startPlay} disabled={!built.ok}>
               {strings.playFromHere}
             </Button>
             <Button type="button" variant="outline" className="w-full" onClick={copyLink} disabled={shareLink === null}>
@@ -801,7 +795,7 @@ export function AnalysisLabSurface({
           </div>
           <div className="mx-auto grid w-full max-w-md grid-cols-2 gap-2 max-sm:px-4">
             {terminal && (
-              <Button type="button" className="w-full" onClick={resetPlay}>
+              <Button type="button" variant="glass" className="w-full font-bold" style={PLAY_CTA_STYLE} onClick={resetPlay}>
                 {strings.resetToSetup}
               </Button>
             )}
