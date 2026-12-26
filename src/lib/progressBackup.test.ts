@@ -58,6 +58,7 @@ describe("progress backup constants", () => {
         "tic-tac-toe:host-snapshot",
         "tic-tac-toe:local-game-snapshot",
         "tic-tac-toe:online-session",
+        "tic-tac-toe:usage-queue:v1",
       ].sort(),
     );
   });
@@ -103,6 +104,19 @@ describe("createProgressBackup and parseProgressBackup", () => {
     });
     const parsed = parseProgressBackup(createProgressBackup(storage));
     expect(parsed?.entries).toEqual({ "tic-tac-toe:guestId": "guest:old-1" });
+  });
+
+  it("excludes the pending usage queue so queued events are never transferred", () => {
+    const { storage } = memoryStorage({
+      "tic-tac-toe:guestId": "guest:old-1",
+      "tic-tac-toe:usage-queue:v1": '["app_started","daily_puzzle_solved","app_started"]',
+      "tic-tac-toe:language": "es",
+    });
+    const parsed = parseProgressBackup(createProgressBackup(storage));
+    expect(parsed?.entries).toEqual({
+      "tic-tac-toe:guestId": "guest:old-1",
+      "tic-tac-toe:language": "es",
+    });
   });
 
   it("reports an empty guest id when none is stored", () => {

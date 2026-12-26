@@ -1,9 +1,12 @@
+import { USAGE_QUEUE_STORAGE_KEY } from "./usageCounter";
+
 export const PROGRESS_KEY_PREFIX = "tic-tac-toe:";
 
 export const TRANSIENT_PROGRESS_KEYS: readonly string[] = [
   "tic-tac-toe:online-session",
   "tic-tac-toe:host-snapshot",
   "tic-tac-toe:local-game-snapshot",
+  USAGE_QUEUE_STORAGE_KEY,
 ];
 
 export type ProgressBackup = {
