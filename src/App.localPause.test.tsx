@@ -88,3 +88,61 @@ describe("local turn clock while the tab is hidden", () => {
     ).toBeLessThan(9);
   });
 });
+
+function startUntimedFriendGame() {
+  window.localStorage.clear();
+  window.sessionStorage.clear();
+  window.localStorage.setItem(IDENTITY_STORAGE_KEYS.guestId, "guest:returning");
+  render(<App />);
+  fireEvent.click(screen.getByRole("radio", { name: /vs Friend/i }));
+  fireEvent.click(screen.getByRole("button", { name: "Game options" }));
+  fireEvent.click(screen.getByRole("radio", { name: "No clock" }));
+  fireEvent.keyDown(window, { key: "Escape" });
+  fireEvent.click(screen.getByRole("button", { name: "Start Game" }));
+}
+
+describe("optional move confirmation in untimed local play", () => {
+  it("previews a pointer move, cancels with Escape, then confirms one turn", () => {
+    startUntimedFriendGame();
+    fireEvent.click(screen.getByRole("switch", { name: "Confirm moves" }));
+
+    const cell = screen.getAllByRole("button", { name: /empty/i })[0];
+    fireEvent.pointerEnter(cell, { pointerType: "mouse" });
+    fireEvent.click(cell);
+
+    expect(screen.getByText("Move selected. Confirm to play it.")).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: /empty/i })).toHaveLength(8);
+
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(screen.queryByText("Move selected. Confirm to play it.")).toBeNull();
+    expect(screen.getAllByRole("button", { name: /empty/i })).toHaveLength(9);
+
+    const next = screen.getAllByRole("button", { name: /empty/i })[1];
+    fireEvent.click(next);
+    fireEvent.click(screen.getByRole("button", { name: "Play move" }));
+
+    expect(screen.getAllByRole("button", { name: /empty/i })).toHaveLength(8);
+    expect(screen.queryByText("Move selected. Confirm to play it.")).toBeNull();
+  });
+
+  it("confirms a digit-selected move and clears pending on new game", () => {
+    startUntimedFriendGame();
+    fireEvent.click(screen.getByRole("switch", { name: "Confirm moves" }));
+
+    fireEvent.keyDown(window, { key: "5" });
+    expect(screen.getByText("Move selected. Confirm to play it.")).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: /empty/i })).toHaveLength(8);
+
+    fireEvent.click(screen.getByRole("button", { name: "Play move" }));
+    expect(screen.getAllByRole("button", { name: /empty/i })).toHaveLength(8);
+
+    fireEvent.keyDown(window, { key: "1" });
+    expect(screen.getByText("Move selected. Confirm to play it.")).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Start a new game" }));
+    fireEvent.click(screen.getByRole("button", { name: "Restart" }));
+
+    expect(screen.queryByText("Move selected. Confirm to play it.")).toBeNull();
+    expect(screen.getAllByRole("button", { name: /empty/i })).toHaveLength(9);
+  });
+});
