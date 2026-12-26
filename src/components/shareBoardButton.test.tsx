@@ -1,0 +1,196 @@
+const { JSDOM } = await import("js" + "dom") as { JSDOM: new (html: string, options?: Record<string, unknown>) => { window: any } };
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { AI_Difficulty, Color, GameModes, GameVariants, PlayerSymbol, PlayerTypes } from "@/game/constants";
+import { applyMove, createInitialGameState, type GameState } from "@/game/logic";
+import { solve } from "@/game/solver";
+import { setLocale } from "@/i18n/language";
+
+const dom = new JSDOM("<!doctype html><html><body></body></html>", { url: "http://localhost/" });
+const g = globalThis as unknown as Record<string, unknown>;
+g.window = dom.window;
+g.document = dom.window.document;
+Object.defineProperty(g, "navigator", { value: dom.window.navigator, configurable: true, writable: true });
+g.HTMLElement = dom.window.HTMLElement;
+g.HTMLAnchorElement = dom.window.HTMLAnchorElement;
+g.HTMLButtonElement = dom.window.HTMLButtonElement;
+g.HTMLDivElement = dom.window.HTMLDivElement;
+g.HTMLInputElement = dom.window.HTMLInputElement;
+g.HTMLSpanElement = dom.window.HTMLSpanElement;
+g.Node = dom.window.Node;
+g.Text = dom.window.Text;
+g.DocumentFragment = dom.window.DocumentFragment;
+g.Event = dom.window.Event;
+g.MouseEvent = dom.window.MouseEvent;
+g.PointerEvent = dom.window.PointerEvent ?? dom.window.MouseEvent;
+g.KeyboardEvent = dom.window.KeyboardEvent;
+g.FocusEvent = dom.window.FocusEvent;
+g.CustomEvent = dom.window.CustomEvent;
+g.MutationObserver = dom.window.MutationObserver;
+g.getComputedStyle = dom.window.getComputedStyle.bind(dom.window);
+g.requestAnimationFrame = (cb: FrameRequestCallback) => setTimeout(() => cb(Date.now()), 0);
+g.cancelAnimationFrame = (id: number) => clearTimeout(id);
+g.IS_REACT_ACT_ENVIRONMENT = true;
+
+const { cleanup, fireEvent, render, screen, waitFor } = await import("@testing-library/react");
+const { ShareBoardButton } = await import("./shareBoardButton");
+
+solve(GameVariants.VANISH);
+
+const { shareCardBlob } = vi.hoisted(() => ({ shareCardBlob: vi.fn() }));
+vi.mock("@/lib/shareCard", () => ({ shareCardBlob }));
+
+const pngBlob = () => new Blob(["png"], { type: "image/png" });
+
+const setShare = (share: unknown) => {
+  Object.defineProperty(navigator, "share", {
+    value: share,
+    configurable: true,
+    writable: true,
+  });
+};
+
+const clicked = { anchor: null as HTMLAnchorElement | null };
+
+beforeEach(() => {
+  shareCardBlob.mockReset();
+  shareCardBlob.mockResolvedValue(pngBlob());
+  setShare(undefined);
+  clicked.anchor = null;
+  Object.defineProperty(URL, "createObjectURL", {
+    value: vi.fn(() => "blob:card"),
+    configurable: true,
+    writable: true,
+  });
+  Object.defineProperty(URL, "revokeObjectURL", {
+    value: vi.fn(),
+    configurable: true,
+    writable: true,
+  });
+  vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (
+    this: HTMLAnchorElement,
+  ) {
+    clicked.anchor = this;
+  });
+});
+
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+  setLocale("en");
+});
+
+const state = (): GameState => {
+  let current = createInitialGameState(
+    {
+      gameMode: GameModes.VS_COMPUTER,
+      variant: GameVariants.VANISH,
+      playerXName: "Human",
+      playerOName: "Master",
+      playerColor: Color.BLUE,
+      opponentColor: Color.RED,
+      humanSymbol: PlayerSymbol.X,
+      opponentType: PlayerTypes.COMPUTER,
+      aiDifficulty: AI_Difficulty.MASTER,
+      turnDurationMs: null,
+    },
+    0,
+  );
+  for (const cell of [1, 0, 3, 2]) {
+    const next = applyMove(current, { from: null, to: cell });
+    if (!next) throw new Error(`move to ${cell} rejected`);
+    current = next;
+  }
+  return current;
+};
+
+const renderButton = (
+  props?: Partial<{ state: GameState | null; headline: string; url: string }>,
+) => {
+  const resolvedState = props && "state" in props ? props.state : state();
+  return {
+    state: resolvedState,
+    ...render(
+      <ShareBoardButton
+        state={resolvedState}
+        headline={props?.headline ?? "Ada wins!"}
+        url={props?.url ?? "https://example.com/?puzzle=vABC"}
+      />,
+    ),
+  };
+};
+
+describe("ShareBoardButton", () => {
+  it("renders nothing without a state", () => {
+    const { container } = renderButton({ state: null });
+    expect(container.innerHTML).toBe("");
+  });
+
+  it("click triggers share/download path with a PNG file", async () => {
+    const share = vi.fn().mockResolvedValue(undefined);
+    setShare(share);
+    renderButton();
+    fireEvent.click(screen.getByRole("button", { name: "Share board" }));
+
+    await waitFor(() => expect(share).toHaveBeenCalledTimes(1));
+    const payload = share.mock.calls[0][0] as {
+      files: File[];
+      title: string;
+      text: string;
+      url: string;
+    };
+    expect(payload.files).toHaveLength(1);
+    expect(payload.files[0]).toBeInstanceOf(File);
+    expect(payload.files[0].type).toBe("image/png");
+    expect(payload.title).toBe("Tic Tac Toe Disappear");
+    expect(payload.text).toBe("Ada wins!");
+    expect(payload.url).toBe("https://example.com/?puzzle=vABC");
+    expect(shareCardBlob).toHaveBeenCalledWith(expect.objectContaining({ board: expect.any(Array) }), {
+      headline: "Ada wins!",
+      url: "https://example.com/?puzzle=vABC",
+      appName: "Tic Tac Toe Disappear",
+    });
+  });
+
+  it("downloads the card when the browser cannot share", async () => {
+    renderButton();
+    fireEvent.click(screen.getByRole("button", { name: "Download board" }));
+    await waitFor(() => expect(clicked.anchor).not.toBeNull());
+    expect(clicked.anchor?.download).toBe("tic-tac-toe-board.png");
+  });
+
+  it("AbortError from navigator.share leaves no failure status", async () => {
+    const share = vi.fn().mockRejectedValue(new DOMException("Share dismissed", "AbortError"));
+    setShare(share);
+    renderButton();
+    fireEvent.click(screen.getByRole("button", { name: "Share board" }));
+    await waitFor(() => expect(share).toHaveBeenCalledTimes(1));
+    expect(screen.queryByText("Couldn't share the board. Try downloading it instead.")).toBeNull();
+    expect(clicked.anchor).toBeNull();
+  });
+
+  it("a non-abort share failure shows the localized failure status", async () => {
+    shareCardBlob.mockRejectedValue(new Error("no canvas"));
+    renderButton();
+    fireEvent.click(screen.getByRole("button", { name: "Download board" }));
+    expect(
+      await screen.findByText("Couldn't share the board. Try downloading it instead."),
+    ).toBeTruthy();
+  });
+
+  it("busy-click guard prevents a second concurrent share", async () => {
+    let resolveBlob!: (blob: Blob) => void;
+    shareCardBlob.mockImplementation(
+      () =>
+        new Promise<Blob>((resolve) => {
+          resolveBlob = resolve;
+        }),
+    );
+    renderButton();
+    const button = screen.getByRole("button", { name: "Download board" });
+    fireEvent.click(button);
+    fireEvent.click(button);
+    expect(shareCardBlob).toHaveBeenCalledTimes(1);
+    resolveBlob(pngBlob());
+    await waitFor(() => expect(clicked.anchor).not.toBeNull());
+  });
+});
