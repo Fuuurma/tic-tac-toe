@@ -56,6 +56,10 @@ vi.stubGlobal("ResizeObserver", ResizeObserverStub);
 
 vi.mock("@/game/dailyPuzzle", () => ({ dailyPuzzleMoves: dailyPuzzleMock }));
 
+vi.mock("@/lib/shareCard", () => ({
+  shareCardBlob: vi.fn(async () => new Blob(["png"], { type: "image/png" })),
+}));
+
 vi.mock("@/game/ai", async (importOriginal) => {
   const mod = await importOriginal<typeof import("@/game/ai")>();
   return { ...mod, getAIMove: getAIMoveMock };
@@ -146,15 +150,27 @@ describe("daily puzzle solve record", () => {
       screen.getByText("Solved today's puzzle — streak: 2"),
     ).toBeTruthy();
 
-    fireEvent.click(screen.getByRole("button", { name: "Share" }));
+    for (const button of screen.getAllByRole("button", { name: "Share board" })) {
+      fireEvent.click(button);
+    }
     await act(async () => {});
-    expect(shareMock).toHaveBeenCalledTimes(1);
-    const payload = shareMock.mock.calls[0][0] as {
-      title: string;
-      text: string;
-      url: string;
-    };
+    expect(shareMock).toHaveBeenCalled();
+    const payload = shareMock.mock.calls
+      .map(
+        (call) =>
+          call[0] as {
+            files?: File[];
+            title: string;
+            text: string;
+            url: string;
+          },
+      )
+      .find((entry) => entry.title === "Tic Tac Toe — daily puzzle");
+    expect(payload).toBeDefined();
+    if (!payload) return;
     expect(payload.title).toBe("Tic Tac Toe — daily puzzle");
+    expect(payload.files).toHaveLength(1);
+    expect(payload.files?.[0].type).toBe("image/png");
     expect(payload.text).toContain(todayIso());
     expect(payload.text).toContain("2");
     const shareUrl = new URL(payload.url);

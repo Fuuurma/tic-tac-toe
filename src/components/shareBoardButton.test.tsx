@@ -6,6 +6,7 @@ import {
   AI_Difficulty,
   Color,
   GameModes,
+  GameStatus,
   GameVariants,
   PlayerSymbol,
   PlayerTypes,
@@ -60,6 +61,7 @@ afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
   delete (navigator as { share?: unknown }).share;
+  delete (navigator as { canShare?: unknown }).canShare;
   setLocale("en");
 });
 
@@ -88,7 +90,12 @@ const state = (): GameState => {
 };
 
 const renderButton = (
-  props?: Partial<{ state: GameState | null; headline: string; url: string }>,
+  props?: Partial<{
+    state: GameState | null;
+    headline: string;
+    url: string;
+    shareTitle: string;
+  }>,
 ) => {
   const resolvedState = props && "state" in props ? props.state : state();
   return {
@@ -98,6 +105,7 @@ const renderButton = (
         state={resolvedState}
         headline={props?.headline ?? "Ada wins!"}
         url={props?.url ?? "https://example.com/?puzzle=vABC"}
+        shareTitle={props?.shareTitle}
       />,
     ),
   };
@@ -107,6 +115,17 @@ describe("ShareBoardButton", () => {
   it("renders nothing without a state", () => {
     const { container } = renderButton({ state: null });
     expect(container.innerHTML).toBe("");
+  });
+
+  it("renders for a finished board the puzzle encoder rejects", () => {
+    const finished: GameState = {
+      ...state(),
+      winner: PlayerSymbol.X,
+      winningCombination: [0, 1, 2],
+      gameStatus: GameStatus.COMPLETED,
+    };
+    renderButton({ state: finished });
+    expect(screen.getByRole("button", { name: "Download board" })).toBeTruthy();
   });
 
   it("click triggers share/download path with a PNG file", async () => {
@@ -136,6 +155,51 @@ describe("ShareBoardButton", () => {
         appName: "Tic Tac Toe Disappear",
       },
     );
+  });
+
+  it("sends the supplied share title in the share payload", async () => {
+    const share = vi.fn().mockResolvedValue(undefined);
+    setShare(share);
+    renderButton({ shareTitle: "Tic Tac Toe — daily puzzle" });
+    fireEvent.click(screen.getByRole("button", { name: "Share board" }));
+
+    await waitFor(() => expect(share).toHaveBeenCalledTimes(1));
+    expect((share.mock.calls[0][0] as { title: string }).title).toBe(
+      "Tic Tac Toe — daily puzzle",
+    );
+  });
+
+  it("asks canShare about the PNG file before sharing", async () => {
+    const share = vi.fn().mockResolvedValue(undefined);
+    const canShare = vi.fn(() => true);
+    setShare(share);
+    Object.defineProperty(navigator, "canShare", {
+      value: canShare,
+      configurable: true,
+      writable: true,
+    });
+    renderButton();
+    fireEvent.click(screen.getByRole("button", { name: "Share board" }));
+
+    await waitFor(() => expect(share).toHaveBeenCalledTimes(1));
+    expect(canShare).toHaveBeenCalledWith({ files: [expect.any(File)] });
+  });
+
+  it("downloads instead of sharing when the browser refuses file shares", async () => {
+    const share = vi.fn().mockResolvedValue(undefined);
+    const canShare = vi.fn(() => false);
+    setShare(share);
+    Object.defineProperty(navigator, "canShare", {
+      value: canShare,
+      configurable: true,
+      writable: true,
+    });
+    renderButton();
+    fireEvent.click(screen.getByRole("button", { name: "Download board" }));
+
+    await waitFor(() => expect(clicked.anchor).not.toBeNull());
+    expect(share).not.toHaveBeenCalled();
+    expect(canShare).toHaveBeenCalledWith({ files: [expect.any(File)] });
   });
 
   it("downloads the card when the browser cannot share", async () => {

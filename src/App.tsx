@@ -1,5 +1,5 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from "react";
-import { Lightbulb, Loader2, Share2 } from "lucide-react";
+import { Lightbulb, Loader2 } from "lucide-react";
 import { ErrorBoundary } from "@/components/errorBoundary";
 import {
   AI_Difficulty,
@@ -35,8 +35,8 @@ import { CoachPanel } from "@/components/game/coachPanel";
 import { SolverReviewStrip } from "@/components/solverReview";
 import { HelpDrawer } from "@/components/game/helpDrawer";
 import { PlayersPanel } from "@/components/game/playersPanel";
-import { Button } from "@/components/ui/button";
 import { PreferencesSheet } from "@/components/lobby/preferencesSheet";
+import { ShareBoardButton } from "@/components/shareBoardButton";
 import {
   SettingsSheet,
   type OpponentSettings,
@@ -582,30 +582,6 @@ function LocalGameSurface({
     }
   }
 
-  const canShareDaily =
-    typeof navigator !== "undefined" && typeof navigator.share === "function";
-  const showDailyShare =
-    isDailyPuzzle && gameState.winner !== null && canShareDaily;
-  const onShareDaily = async () => {
-    if (dailyToday === null) return;
-    try {
-      await navigator.share({
-        title: t("daily.shareTitle"),
-        text: t("daily.shareText", {
-          date: dailyToday,
-          streak: dailyStreakCount,
-        }),
-        url: dailyPuzzleShareUrl(
-          dailyToday,
-          window.location.origin,
-          window.location.pathname,
-        ),
-      });
-    } catch {
-      return;
-    }
-  };
-
   const retryContext = useMemo(
     () => ({
       eligible:
@@ -659,18 +635,21 @@ function LocalGameSurface({
           }}
           paused={paused}
         />
-        {showDailyShare && (
+        {isDailyPuzzle && gameState.winner !== null && dailyToday !== null && (
           <div className="flex justify-center max-sm:order-4 max-sm:px-4 sm:mt-3">
-            <Button
-              type="button"
-              variant="glass"
-              size="sm"
-              onClick={onShareDaily}
-              className="w-full max-w-md max-sm:h-12 max-sm:text-sm sm:w-auto"
-            >
-              <Share2 className="size-3.5" aria-hidden="true" />
-              {t("online.share")}
-            </Button>
+            <ShareBoardButton
+              state={gameState}
+              headline={t("daily.shareText", {
+                date: dailyToday,
+                streak: dailyStreakCount,
+              })}
+              url={dailyPuzzleShareUrl(
+                dailyToday,
+                window.location.origin,
+                window.location.pathname,
+              )}
+              shareTitle={t("daily.shareTitle")}
+            />
           </div>
         )}
         <SolverReviewStrip
