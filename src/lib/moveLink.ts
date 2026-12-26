@@ -49,12 +49,35 @@ export function buildPlayUrl(base: string, code: string): string {
   const hashAt = base.indexOf("#");
   const beforeHash = hashAt === -1 ? base : base.slice(0, hashAt);
   const hash = hashAt === -1 ? "" : base.slice(hashAt);
-  const joiner = beforeHash.includes("?")
-    ? beforeHash.endsWith("?") || beforeHash.endsWith("&")
-      ? ""
-      : "&"
-    : "?";
-  return `${beforeHash}${joiner}play=${encodeURIComponent(code)}${hash}`;
+  const qAt = beforeHash.indexOf("?");
+  const query = qAt === -1 ? "" : beforeHash.slice(qAt + 1);
+  const hasPlay =
+    qAt !== -1 &&
+    query.split("&").some((part) => {
+      const eq = part.indexOf("=");
+      const key = eq === -1 ? part : part.slice(0, eq);
+      return key === "play";
+    });
+  if (!hasPlay) {
+    const joiner = beforeHash.includes("?")
+      ? beforeHash.endsWith("?") || beforeHash.endsWith("&")
+        ? ""
+        : "&"
+      : "?";
+    return `${beforeHash}${joiner}play=${encodeURIComponent(code)}${hash}`;
+  }
+  const path = beforeHash.slice(0, qAt);
+  const kept = query
+    .split("&")
+    .filter((part) => {
+      const eq = part.indexOf("=");
+      const key = eq === -1 ? part : part.slice(0, eq);
+      return key !== "play";
+    })
+    .join("&");
+  const play = `play=${encodeURIComponent(code)}`;
+  const nextQuery = kept === "" ? play : `${kept}&${play}`;
+  return `${path}?${nextQuery}${hash}`;
 }
 
 export function decodeMoveLink(code: string): MoveLink | null {
