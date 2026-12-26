@@ -3,7 +3,7 @@ import {
   GameModes,
   PlayerSymbol,
   type GameVariant,
-} from "@/game/constants";
+} from "../game/constants";
 import {
   applyMove,
   createInitialGameState,
@@ -11,8 +11,8 @@ import {
   legalMoves,
   type GameState,
   type Move,
-} from "@/game/logic";
-import { decodeReplayCode, encodeReplayCode } from "@/lib/matchHistory";
+} from "../game/logic";
+import { decodeReplayCode, encodeReplayCode } from "./replayCode";
 
 export interface MoveLink {
   variant: GameVariant;
