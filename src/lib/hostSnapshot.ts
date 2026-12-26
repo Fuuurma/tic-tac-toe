@@ -1,5 +1,5 @@
 import { GAME_RULES, GameStatus, PlayerSymbol } from "@/game/constants";
-import type { GameState } from "@/game/logic";
+import { isMoveHistory, type GameState } from "@/game/logic";
 import { ROOM_ID_PATTERN } from "@/lib/roomId";
 import { getBrowserSessionStorage } from "@/lib/storage";
 
@@ -58,6 +58,17 @@ const isHostSnapshot = (value: unknown): value is HostSnapshot => {
     return false;
   }
   if (!isGameStatusValue(state.gameStatus)) return false;
+  if (state.moveHistory !== undefined) {
+    if (
+      typeof state.moveCount !== "number" ||
+      !Number.isInteger(state.moveCount) ||
+      state.moveCount < 0 ||
+      !isMoveHistory(state.moveHistory) ||
+      state.moveHistory.length !== state.moveCount
+    ) {
+      return false;
+    }
+  }
   return hasBothPlayers(state.players);
 };
 

@@ -136,6 +136,52 @@ describe("localGameSnapshot", () => {
     expect(loaded?.gameState.moveCount).toBe(snapshot.gameState.moveCount);
   });
 
+  it("round-trips the exact ordered move history", () => {
+    const { storage } = fakeStorage();
+
+    saveLocalGameSnapshot(snapshotFixture(), storage);
+    const loaded = loadLocalGameSnapshot(localIsoDate(), storage);
+
+    expect(loaded?.gameState.moveHistory).toEqual([
+      { from: null, to: 0 },
+      { from: null, to: 4 },
+    ]);
+  });
+
+  it("loads a legacy snapshot whose game state has no move history", () => {
+    const { storage } = fakeStorage();
+    const gameState = activeState();
+    delete gameState.moveHistory;
+    seedRaw(storage, snapshotFixture({ gameState }));
+
+    const loaded = loadLocalGameSnapshot(localIsoDate(), storage);
+
+    expect(loaded).not.toBeNull();
+    expect(loaded?.gameState.moveHistory).toBeUndefined();
+  });
+
+  it("rejects a malformed or incomplete move history and clears it", () => {
+    const { storage } = fakeStorage();
+    const histories: unknown[] = [
+      null,
+      [null],
+      [{ from: null, to: 0 }],
+      [
+        { from: null, to: 0 },
+        { from: null, to: 9 },
+      ],
+    ];
+
+    for (const moveHistory of histories) {
+      seedRaw(storage, {
+        ...snapshotFixture(),
+        gameState: { ...activeState(), moveHistory },
+      });
+      expect(loadLocalGameSnapshot(localIsoDate(), storage)).toBeNull();
+      expect(storage.getItem(LOCAL_GAME_SNAPSHOT_STORAGE_KEY)).toBeNull();
+    }
+  });
+
   it("freezes the turn clock and strips the absolute deadline on save", () => {
     const { storage } = fakeStorage();
     const now = 1_000_000;

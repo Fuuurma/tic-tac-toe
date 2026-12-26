@@ -14,7 +14,7 @@ import {
   isTurnDurationOption,
   AI_Difficulty,
 } from "@/game/constants";
-import { turnDurationOf, type GameState } from "@/game/logic";
+import { isMoveHistory, MOVE_HISTORY_CAPACITY, turnDurationOf, type GameState } from "@/game/logic";
 import { isReaction, type Reaction } from "@/lib/social";
 
 /**
@@ -462,6 +462,15 @@ const isGameState = (value: unknown): value is GameState => {
 
   if (!isIntegerInRange(state.moveCount, 0, PEER_MAX_MOVE_COUNT)) {
     return false;
+  }
+
+  if (state.moveHistory !== undefined) {
+    if (!isMoveHistory(state.moveHistory)) return false;
+    if (state.moveCount <= MOVE_HISTORY_CAPACITY) {
+      if (state.moveHistory.length !== state.moveCount) return false;
+    } else if (state.moveHistory.length !== 0) {
+      return false;
+    }
   }
 
   if (!isGameStatus(state.gameStatus)) return false;

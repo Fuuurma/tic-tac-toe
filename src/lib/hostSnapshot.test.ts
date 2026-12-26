@@ -93,6 +93,52 @@ describe("hostSnapshot", () => {
     expect(loaded?.gameState.board).not.toEqual(Array(9).fill(null));
   });
 
+  it("round-trips the exact ordered move history", () => {
+    const { storage } = fakeStorage();
+
+    saveHostSnapshot(snapshotFixture(), storage);
+    const loaded = loadHostSnapshot(storage);
+
+    expect(loaded?.gameState.moveHistory).toEqual([
+      { from: null, to: 0 },
+      { from: null, to: 4 },
+    ]);
+  });
+
+  it("loads a legacy snapshot whose game state has no move history", () => {
+    const { storage } = fakeStorage();
+    const snapshot = snapshotFixture();
+    delete snapshot.gameState.moveHistory;
+    seedRaw(storage, snapshot);
+
+    const loaded = loadHostSnapshot(storage);
+
+    expect(loaded).not.toBeNull();
+    expect(loaded?.gameState.moveHistory).toBeUndefined();
+  });
+
+  it("rejects a malformed or incomplete move history", () => {
+    const { storage } = fakeStorage();
+    const histories: unknown[] = [
+      null,
+      [null],
+      [{ from: null, to: 0 }],
+      [
+        { from: null, to: 0 },
+        { from: null, to: 9 },
+      ],
+    ];
+
+    for (const moveHistory of histories) {
+      const snapshot = snapshotFixture();
+      seedRaw(storage, {
+        ...snapshot,
+        gameState: { ...snapshot.gameState, moveHistory },
+      });
+      expect(loadHostSnapshot(storage)).toBeNull();
+    }
+  });
+
   it("returns null when nothing was saved", () => {
     const { storage } = fakeStorage();
     expect(loadHostSnapshot(storage)).toBeNull();
