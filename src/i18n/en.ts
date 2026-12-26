@@ -416,6 +416,10 @@ export const en = {
   "challengeShare.copied": "Challenge link copied.",
   "challengeShare.failed": "Couldn't copy the link. Select it below.",
   "challengeShare.linkLabel": "Challenge link",
+  "share.title": "Tic Tac Toe Disappear",
+  "share.button": "Share board",
+  "share.download": "Download board",
+  "share.failed": "Couldn't share the board. Try downloading it instead.",
   "compass.title": "Opening Compass",
   "compass.heading": "First-move verdicts",
   "compass.intro":
