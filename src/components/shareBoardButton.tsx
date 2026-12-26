@@ -12,6 +12,7 @@ interface ShareBoardButtonProps {
   state: GameState | null | undefined;
   headline: string;
   url: string;
+  shareTitle?: string;
 }
 
 const isAbort = (error: unknown): boolean =>
@@ -19,6 +20,18 @@ const isAbort = (error: unknown): boolean =>
   error !== null &&
   "name" in error &&
   (error as { name?: unknown }).name === "AbortError";
+
+const filesShareSupported = (file: File): boolean => {
+  if (typeof navigator === "undefined" || typeof navigator.share !== "function") {
+    return false;
+  }
+  if (typeof navigator.canShare !== "function") return true;
+  try {
+    return navigator.canShare({ files: [file] });
+  } catch {
+    return false;
+  }
+};
 
 const downloadCard = (blob: Blob): void => {
   const objectUrl = URL.createObjectURL(blob);
@@ -31,15 +44,14 @@ const downloadCard = (blob: Blob): void => {
   URL.revokeObjectURL(objectUrl);
 };
 
-export function ShareBoardButton({ state, headline, url }: ShareBoardButtonProps) {
+export function ShareBoardButton({ state, headline, url, shareTitle }: ShareBoardButtonProps) {
   useStrings();
   const [failed, setFailed] = useState(false);
   const busyRef = useRef(false);
-  const canShare =
-    typeof navigator !== "undefined" && typeof navigator.share === "function";
   const code = state ? encodePuzzle(state) : null;
 
-  if (!state || code === null) return null;
+  if (!state || (code === null && state.winner === null)) return null;
+  const canShare = filesShareSupported(new File([], FILE_NAME, { type: "image/png" }));
 
   const handleClick = async () => {
     if (busyRef.current) return;
@@ -51,11 +63,12 @@ export function ShareBoardButton({ state, headline, url }: ShareBoardButtonProps
         url,
         appName: t("share.title"),
       });
-      if (canShare) {
+      const file = new File([blob], FILE_NAME, { type: "image/png" });
+      if (filesShareSupported(file)) {
         try {
           await navigator.share({
-            files: [new File([blob], FILE_NAME, { type: "image/png" })],
-            title: t("share.title"),
+            files: [file],
+            title: shareTitle ?? t("share.title"),
             text: headline,
             url,
           });
