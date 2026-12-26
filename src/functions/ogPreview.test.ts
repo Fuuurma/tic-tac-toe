@@ -1,0 +1,386 @@
+import { describe, expect, it, vi } from "vitest";
+import { onRequest } from "../../functions/_middleware";
+import {
+  AI_Difficulty,
+  Color,
+  GameModes,
+  GameVariants,
+  PlayerSymbol,
+  PlayerTypes,
+  type GameVariant,
+} from "@/game/constants";
+import {
+  applyMove,
+  createInitialGameState,
+  type GameState,
+  type Move,
+} from "@/game/logic";
+import { decodePuzzle, encodePuzzle } from "@/game/puzzleCode";
+import { buildTables } from "@/game/solver";
+import { en } from "@/i18n/en";
+import { encodeMoveLink, decodeMoveLink } from "@/lib/moveLink";
+import { encodeAnalysisPosition } from "@/lib/positionLink";
+import {
+  ogVanishBitIsWin,
+  ogWinBitIndex,
+  rewriteSharePreviewHtml,
+  sharePreviewFor,
+} from "@/lib/sharePreview";
+
+const FIXTURE_HTML = [
+  "<!doctype html>",
+  '<html lang="en"><head>',
+  '<meta property="og:title" content="Tic Tac Toe Disappear" />',
+  '<meta property="og:description" content="Static description" />',
+  '<meta name="twitter:card" content="summary" />',
+  '<meta name="twitter:title" content="Tic Tac Toe Disappear" />',
+  '<meta name="twitter:description" content="Static description" />',
+  "<title>Tic Tac Toe Disappear</title>",
+  "</head><body><div id=\"root\"></div></body></html>",
+].join("\n");
+
+const ogTitleOf = (html: string): string | null =>
+  html.match(/property="og:title" content="([^"]*)"/)?.[1] ?? null;
+
+const ogDescriptionOf = (html: string): string | null =>
+  html.match(/property="og:description" content="([^"]*)"/)?.[1] ?? null;
+
+interface HandlerRun {
+  response: Response;
+  asset: Response;
+  nextSpy: ReturnType<typeof vi.spyOn>;
+}
+
+const runHandler = async (
+  url: string,
+  body = FIXTURE_HTML,
+  headers: Record<string, string> = {
+    "content-type": "text/html; charset=utf-8",
+    "cache-control": "no-cache, no-store, must-revalidate",
+  },
+): Promise<HandlerRun> => {
+  const asset = new Response(body, { headers });
+  const context = {
+    request: new Request(url),
+    next: async () => asset,
+  };
+  const nextSpy = vi.spyOn(context, "next");
+  const response = await onRequest(context);
+  return { response, asset, nextSpy };
+};
+
+const place = (to: number): Move => ({ from: null, to });
+
+const playCells = (
+  cells: readonly number[],
+  challenge = false,
+): GameState => {
+  let state = createInitialGameState(
+    {
+      gameMode: GameModes.VS_COMPUTER,
+      variant: GameVariants.VANISH,
+      challenge: challenge ? true : undefined,
+      playerXName: "Human",
+      playerOName: "Master",
+      playerColor: Color.BLUE,
+      opponentColor: Color.RED,
+      humanSymbol: PlayerSymbol.X,
+      opponentType: PlayerTypes.COMPUTER,
+      aiDifficulty: AI_Difficulty.MASTER,
+      turnDurationMs: null,
+    },
+    0,
+  );
+  for (const cell of cells) {
+    const next = applyMove(state, { from: null, to: cell });
+    if (!next) throw new Error(`move to ${cell} rejected`);
+    state = next;
+  }
+  return state;
+};
+
+const puzzleCodeFor = (
+  cells: readonly number[],
+  challenge = false,
+): string => {
+  const code = encodePuzzle(playCells(cells, challenge));
+  if (code === null) throw new Error("fixture puzzle did not encode");
+  return code;
+};
+
+const WINNING_MOVES: Move[] = [place(0), place(3), place(1), place(4), place(2)];
+const OPENING_MOVES: Move[] = [place(0), place(4), place(8), place(2), place(6)];
+
+describe("ogPreview handler pass-through", () => {
+  it("returns the untouched asset for the root URL without params", async () => {
+    const { response, asset, nextSpy } = await runHandler("https://example.test/");
+    expect(response).toBe(asset);
+    expect(nextSpy).toHaveBeenCalledTimes(1);
+    expect(await response.text()).toBe(FIXTURE_HTML);
+    expect(response.headers.get("cache-control")).toBe(
+      "no-cache, no-store, must-revalidate",
+    );
+  });
+
+  it("returns the untouched asset for unknown paths even with valid params", async () => {
+    const { response, asset } = await runHandler(
+      "https://example.test/some/route?variant=MOVE",
+    );
+    expect(response).toBe(asset);
+    expect(await response.text()).toBe(FIXTURE_HTML);
+  });
+
+  it("returns the untouched asset for non-HTML responses", async () => {
+    const { response, asset } = await runHandler(
+      "https://example.test/?variant=MOVE",
+      '{"ok":true}',
+      { "content-type": "application/json" },
+    );
+    expect(response).toBe(asset);
+  });
+});
+
+describe("ogPreview per-link rewrites", () => {
+  it("names the side to move and forced win for a puzzle link", async () => {
+    const code = puzzleCodeFor([1, 0, 3, 2]);
+    const { response } = await runHandler(
+      `https://example.test/?puzzle=${encodeURIComponent(code)}`,
+    );
+    const body = await response.text();
+    expect(ogTitleOf(body)).toBe("Puzzle: X to move can force a win");
+    expect(ogDescriptionOf(body)).toContain("forced win");
+    expect(body).toContain('name="twitter:title" content="Puzzle: X to move can force a win"');
+    expect(response.headers.get("cache-control")).toBe(
+      "no-cache, no-store, must-revalidate",
+    );
+    expect(response.headers.get("content-length")).toBeNull();
+  });
+
+  it("names the side to move for an O-to-move puzzle link", async () => {
+    const code = puzzleCodeFor([1, 0, 3]);
+    const { response } = await runHandler(
+      `https://example.test/?puzzle=${encodeURIComponent(code)}`,
+    );
+    expect(ogTitleOf(await response.text())).toBe(
+      "Puzzle: O to move can force a win",
+    );
+  });
+
+  it("leaves a structurally valid but undecided puzzle code untouched", async () => {
+    expect(decodePuzzle("vgA___1I")).toBeNull();
+    const { response, asset } = await runHandler(
+      "https://example.test/?puzzle=vgA___1I",
+    );
+    expect(response).toBe(asset);
+    expect(await response.text()).toBe(FIXTURE_HTML);
+  });
+
+  it("names variant and side to move for an analysis position link", async () => {
+    const labels: Record<GameVariant, string> = {
+      [GameVariants.VANISH]: en["variant.vanish"],
+      [GameVariants.MOVE]: en["variant.move"],
+      [GameVariants.SLIDE]: en["variant.slide"],
+    };
+    for (const variant of Object.values(GameVariants)) {
+      const code = encodeAnalysisPosition({
+        variant,
+        xQueue: [0, 2, 6],
+        oQueue: [1, 3, 5],
+        sideToMove: PlayerSymbol.X,
+      })!;
+      const { response } = await runHandler(
+        `https://example.test/?position=${encodeURIComponent(code)}`,
+      );
+      const body = await response.text();
+      expect(ogTitleOf(body), variant).toBe(
+        `Analysis position: ${labels[variant]} variant, X to move`,
+      );
+      expect(ogDescriptionOf(body), variant).toContain(labels[variant]);
+    }
+  });
+
+  it("names variant and side to move for a correspondence play link", async () => {
+    const code = encodeMoveLink(GameVariants.MOVE, OPENING_MOVES);
+    const { response } = await runHandler(
+      `https://example.test/?play=${encodeURIComponent(code)}`,
+    );
+    const body = await response.text();
+    expect(ogTitleOf(body)).toBe(
+      `Correspondence game: ${en["variant.move"]} variant, O to move`,
+    );
+    expect(ogDescriptionOf(body)).toContain("5 moves played");
+  });
+
+  it("leaves a finished game untouched for play links", async () => {
+    const code = encodeMoveLink(GameVariants.VANISH, WINNING_MOVES);
+    expect(decodeMoveLink(code)).toBeNull();
+    const { response, asset } = await runHandler(
+      `https://example.test/?play=${encodeURIComponent(code)}`,
+    );
+    expect(response).toBe(asset);
+  });
+
+  it("names the winner for a replay link of a finished game", async () => {
+    const code = encodeMoveLink(GameVariants.VANISH, WINNING_MOVES);
+    const { response } = await runHandler(
+      `https://example.test/?replay=${encodeURIComponent(code)}`,
+    );
+    const body = await response.text();
+    expect(ogTitleOf(body)).toBe(`Replay: ${en["variant.vanish"]} game, X won`);
+    expect(ogDescriptionOf(body)).toContain("X won");
+  });
+
+  it("names an unfinished replay link without a winner", async () => {
+    const code = encodeMoveLink(GameVariants.SLIDE, OPENING_MOVES);
+    const { response } = await runHandler(
+      `https://example.test/?replay=${encodeURIComponent(code)}`,
+    );
+    const body = await response.text();
+    expect(ogTitleOf(body)).toBe(`Replay: ${en["variant.slide"]} game`);
+    expect(ogDescriptionOf(body)).toContain("unfinished");
+  });
+
+  it("names the variant for a variant link on /index.html", async () => {
+    const { response } = await runHandler(
+      "https://example.test/index.html?variant=SLIDE",
+    );
+    const body = await response.text();
+    expect(ogTitleOf(body)).toBe(
+      `${en["variant.slide"]} variant — Tic Tac Toe Disappear`,
+    );
+    expect(ogDescriptionOf(body)).toContain(en["variant.slide.desc"]);
+  });
+
+  it("inserts og meta when the served HTML has none", async () => {
+    const bare = "<!doctype html><html><head><title>x</title></head><body></body></html>";
+    const { response } = await runHandler(
+      "https://example.test/?variant=MOVE",
+      bare,
+    );
+    const body = await response.text();
+    expect(ogTitleOf(body)).toBe(
+      `${en["variant.move"]} variant — Tic Tac Toe Disappear`,
+    );
+  });
+});
+
+describe("ogPreview hostile and oversized params", () => {
+  const HOSTILE = '"><script>alert(1)</script>';
+  const OVERSIZED = "A".repeat(5000);
+
+  it("passes hostile values through untouched for every family", async () => {
+    for (const param of ["puzzle", "position", "play", "replay", "variant"]) {
+      const url = `https://example.test/?${param}=${encodeURIComponent(HOSTILE)}`;
+      const { response, asset } = await runHandler(url);
+      expect(response, param).toBe(asset);
+      const body = await response.text();
+      expect(body, param).not.toContain("alert(1)");
+      expect(body, param).toBe(FIXTURE_HTML);
+    }
+  });
+
+  it("ignores oversized values instead of echoing them", async () => {
+    for (const param of ["puzzle", "position", "play", "replay", "variant"]) {
+      const { response, asset } = await runHandler(
+        `https://example.test/?${param}=${OVERSIZED}`,
+      );
+      expect(response, param).toBe(asset);
+    }
+  });
+
+  it("never reflects a hostile sibling param into a rewritten page", async () => {
+    const code = encodeAnalysisPosition({
+      variant: GameVariants.VANISH,
+      xQueue: [0, 2, 6],
+      oQueue: [1, 3, 5],
+      sideToMove: PlayerSymbol.X,
+    })!;
+    const url = `https://example.test/?position=${encodeURIComponent(code)}&variant=${encodeURIComponent(HOSTILE)}`;
+    const { response } = await runHandler(url);
+    const body = await response.text();
+    expect(ogTitleOf(body)).toContain("Analysis position");
+    expect(body).not.toContain("alert(1)");
+    expect(body).not.toContain(HOSTILE);
+  });
+
+  it("escapes attribute-breaking content in rewritten meta", () => {
+    const rewritten = rewriteSharePreviewHtml(FIXTURE_HTML, {
+      title: '"><script>alert(1)</script>',
+      description: "a & b 'c'",
+    });
+    expect(rewritten).not.toContain('"><script>');
+    expect(rewritten).toContain("&quot;&gt;&lt;script&gt;");
+    expect(rewritten).toContain("a &amp; b &#39;c&#39;");
+  });
+
+  it("gives a present-but-undecodable puzzle precedence over other params", async () => {
+    const { response, asset } = await runHandler(
+      "https://example.test/?puzzle=vgA___1I&variant=MOVE",
+    );
+    expect(response).toBe(asset);
+  });
+
+  it("gives a decodable puzzle precedence over a position link", () => {
+    const puzzle = puzzleCodeFor([1, 0, 3, 2]);
+    const position = encodeAnalysisPosition({
+      variant: GameVariants.SLIDE,
+      xQueue: [0, 2, 6],
+      oQueue: [1, 3, 5],
+      sideToMove: PlayerSymbol.X,
+    })!;
+    const preview = sharePreviewFor(
+      new URL(
+        `https://example.test/?puzzle=${encodeURIComponent(puzzle)}&position=${encodeURIComponent(position)}`,
+      ),
+    );
+    expect(preview?.title).toBe("Puzzle: X to move can force a win");
+  });
+});
+
+describe("ogPreview puzzle codec equivalence", () => {
+  it("matches decodePuzzle acceptance on mutated puzzle codes", () => {
+    const validCodes = [
+      puzzleCodeFor([1, 0, 3, 2]),
+      puzzleCodeFor([1, 0, 3]),
+      puzzleCodeFor([1, 0, 3, 2], true),
+    ];
+    const alphabet = ["A", "z", "0", "-", "_", "9"];
+    let accepted = 0;
+    for (const valid of validCodes) {
+      const validPreview = sharePreviewFor(
+        new URL(`https://example.test/?puzzle=${encodeURIComponent(valid)}`),
+      );
+      expect(validPreview !== null, valid).toBe(true);
+      expect(decodePuzzle(valid), valid).not.toBeNull();
+      accepted += 1;
+      for (let i = 0; i < valid.length; i += 1) {
+        for (const replacement of alphabet) {
+          if (valid[i] === replacement) continue;
+          const mutated = valid.slice(0, i) + replacement + valid.slice(i + 1);
+          const preview = sharePreviewFor(
+            new URL(`https://example.test/?puzzle=${encodeURIComponent(mutated)}`),
+          );
+          const codecAccepts = decodePuzzle(mutated) !== null;
+          expect(preview !== null, mutated).toBe(codecAccepts);
+        }
+      }
+    }
+    expect(accepted).toBe(validCodes.length);
+  });
+
+  it("precomputed win bits match the VANISH solver tables on every state", () => {
+    const built = buildTables(GameVariants.VANISH);
+    let mismatches = 0;
+    for (let i = 0; i < built.stateCount; i += 1) {
+      const state = built.states[i];
+      const bitIndex = ogWinBitIndex(
+        state.sideToMove,
+        state.xLedger,
+        state.oLedger,
+      );
+      const expectedWin = built.tables.outcome[i] === 1;
+      if (ogVanishBitIsWin(bitIndex) !== expectedWin) mismatches += 1;
+    }
+    expect(mismatches).toBe(0);
+  });
+});
