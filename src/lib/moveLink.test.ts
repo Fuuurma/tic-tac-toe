@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { decodeReplayCode } from "./matchHistory";
+import { decodeReplayCode } from "./replayCode";
 import {
   buildPlayUrl,
   decodeMoveLink,

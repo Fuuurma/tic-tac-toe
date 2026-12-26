@@ -2,13 +2,13 @@ import {
   buildAnalysisPosition,
   type AnalysisPositionRejection,
   type AnalysisPositionSetup,
-} from "@/game/analysisPosition";
+} from "../game/analysisPosition";
 import {
   GameVariants,
   PlayerSymbol,
   type GameVariant,
-} from "@/game/constants";
-import type { GameState } from "@/game/logic";
+} from "../game/constants";
+import type { GameState } from "../game/logic";
 
 export type PositionLinkRejection =
   | "empty"
