@@ -1,5 +1,7 @@
 import { useCallback, useId, useMemo, useState } from "react";
-import { TURN_DURATION_MS,
+import {
+  COPY_FLASH_MS,
+  TURN_DURATION_MS,
   AI_Difficulty,
   AVAILABLE_COLORS,
   COLOR_RGB,
@@ -60,9 +62,12 @@ import {
   Settings2,
   Crown,
   CalendarDays,
+  Check,
   ChevronDown,
   ChevronRight,
   Compass,
+  Link2,
+  RefreshCw,
   Share2,
   Trophy,
   Target,
@@ -187,6 +192,12 @@ const initialOnlineAction = (invite: RoomInvite): TurnAction =>
 const quickMatchBlockReason = (): string | null =>
   !ONLINE_UNAVAILABLE && !MATCHMAKING_CONFIGURED ? t("lobby.quickUnavailable") : null;
 
+const inviteShareUrl = (roomId: string): string | null => {
+  const code = normalizeRoomId(roomId);
+  if (!code || typeof window === "undefined") return null;
+  return `${window.location.origin}/?room=${encodeURIComponent(code)}`;
+};
+
 // Online availability is decided up front, on the selectors, never on
 // Start. A production build with no VITE_MATCHMAKING_URL cannot reach
 // the relay either, so Quick, Create, and Join are all dead: the Online
@@ -219,6 +230,7 @@ const lobbyStartGate = ({
   onlineRoomId,
   quickMatchReason,
   offline,
+  serverDown,
 }: {
   payload: LobbyFormPayload;
   isValid: boolean;
@@ -227,18 +239,22 @@ const lobbyStartGate = ({
   onlineRoomId: string;
   quickMatchReason: string | null;
   offline: boolean;
+  serverDown: boolean;
 }) => {
   const onlineUnavailable =
     gameMode === GameModes.ONLINE &&
     (ONLINE_UNAVAILABLE ||
       offline ||
+      serverDown ||
       (onlineAction === "quick" && !MATCHMAKING_CONFIGURED));
   const startDisabled = !isValid || onlineUnavailable;
   const onlineBlockReason = ONLINE_UNAVAILABLE
     ? t("lobby.backendMissing")
     : offline
       ? t("lobby.onlineOffline")
-      : quickMatchReason;
+      : serverDown
+        ? t("lobby.onlineDown")
+        : quickMatchReason;
   const startTitle = onlineUnavailable ? (onlineBlockReason ?? undefined) : undefined;
   // The room-code field already shows its own error inline; repeating it
   // under the button would say the same thing twice on one screen.
@@ -282,6 +298,7 @@ export function LobbyForm({ roomInvite, initialOnlineSetup, onStart, onReplayTut
     playerCount,
     serverDown,
     online,
+    refresh,
   } = useLobbyPlayers(invite, onlineDraft);
   const {
     onlineRoomId,
@@ -370,6 +387,7 @@ export function LobbyForm({ roomInvite, initialOnlineSetup, onStart, onReplayTut
     onlineRoomId,
     quickMatchReason,
     offline,
+    serverDown,
   });
   const startReasonId = useId();
   const moreModesPanelId = useId();
@@ -735,6 +753,14 @@ export function LobbyForm({ roomInvite, initialOnlineSetup, onStart, onReplayTut
           startReason={startReason}
           onlineUnavailable={onlineUnavailable}
           autoFocusStart={autoFocusStart}
+          startRecovery={
+            invite.present && gameMode === GameModes.ONLINE && (serverDown || offline) ? (
+              <InviteRecoveryActions
+                inviteUrl={inviteShareUrl(onlineRoomId)}
+                onRetry={refresh}
+              />
+            ) : undefined
+          }
         />
       </Card>
 
@@ -838,7 +864,7 @@ function useLobbyPlayers(invite: RoomInvite, onlineDraft: OnlineSetupDraft | nul
   // lobby is up (not only in Online mode): answering "is anyone playing?"
   // before Quick Match is pressed is the whole point, and a missing relay
   // must read as unreachable on arrival instead of silently enabled tiles.
-  const { count: playerCount, serverDown, online } = usePlayerCount(true, undefined, true);
+  const { count: playerCount, serverDown, online, refresh } = usePlayerCount(true, undefined, true);
 
   const opponentType: PlayerType =
     gameMode === GameModes.VS_COMPUTER ? PlayerTypes.COMPUTER : PlayerTypes.HUMAN;
@@ -919,7 +945,7 @@ function useLobbyPlayers(invite: RoomInvite, onlineDraft: OnlineSetupDraft | nul
   // there is no cascade (the set-state-in-effect lint rule bans the
   // effect form of exactly this). Mirrors handleGameModeChange's Computer
   // branch: opponent returns to the AI trio.
-  if (serverDown && !ONLINE_UNAVAILABLE && gameMode === GameModes.ONLINE) {
+  if (serverDown && !ONLINE_UNAVAILABLE && !invite.present && gameMode === GameModes.ONLINE) {
     setGameMode(GameModes.VS_COMPUTER);
     setOpponentColor(oppositeColor(color));
     setOpponentName(t("lobby.defaultAI"));
@@ -947,6 +973,7 @@ function useLobbyPlayers(invite: RoomInvite, onlineDraft: OnlineSetupDraft | nul
     playerCount,
     serverDown,
     online,
+    refresh,
   };
 }
 
@@ -1125,6 +1152,66 @@ function OnlineMatchSection({
   );
 }
 
+function InviteRecoveryActions({
+  inviteUrl,
+  onRetry,
+}: {
+  inviteUrl: string | null;
+  onRetry: () => void;
+}) {
+  const [copied, setCopied] = useState(false);
+  const [copyFailed, setCopyFailed] = useState(false);
+
+  const copyInvite = async () => {
+    if (!inviteUrl) return;
+    setCopied(false);
+    setCopyFailed(false);
+    try {
+      await navigator.clipboard.writeText(inviteUrl);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), COPY_FLASH_MS);
+    } catch {
+      setCopyFailed(true);
+    }
+  };
+
+  return (
+    <div className="flex flex-col gap-1.5">
+      <div className="flex flex-wrap justify-center gap-2">
+        <Button
+          type="button"
+          size="sm"
+          variant="glass"
+          onClick={onRetry}
+        >
+          <RefreshCw className="size-3.5" aria-hidden="true" />
+          {t("online.tryAgain")}
+        </Button>
+        {inviteUrl && (
+          <Button
+            type="button"
+            size="sm"
+            variant="glass"
+            onClick={() => void copyInvite()}
+          >
+            {copied ? (
+              <Check className="size-3.5 text-emerald-500" aria-hidden="true" />
+            ) : (
+              <Link2 className="size-3.5" aria-hidden="true" />
+            )}
+            {copied ? t("queue.copiedShort") : t("online.copyLink")}
+          </Button>
+        )}
+      </div>
+      {copyFailed && (
+        <p role="alert" className="text-center text-sm text-destructive sm:text-xs">
+          {t("queue.copyFailed")}
+        </p>
+      )}
+    </div>
+  );
+}
+
 function LobbyCardFooter({
   color,
   gameMode,
@@ -1135,6 +1222,7 @@ function LobbyCardFooter({
   startReason,
   onlineUnavailable,
   autoFocusStart,
+  startRecovery,
 }: {
   color: Color;
   gameMode: GameMode;
@@ -1145,6 +1233,7 @@ function LobbyCardFooter({
   startReason: string | null;
   onlineUnavailable: boolean;
   autoFocusStart?: boolean;
+  startRecovery?: React.ReactNode;
 }) {
   return (
     <CardFooter
@@ -1212,6 +1301,7 @@ function LobbyCardFooter({
           {startReason}
         </p>
       )}
+      {startRecovery}
     </CardFooter>
   );
 }

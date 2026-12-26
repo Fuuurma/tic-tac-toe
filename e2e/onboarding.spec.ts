@@ -134,10 +134,85 @@ test("a returning player never sees it", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Get started" })).toHaveCount(0);
 });
 
+const MATCHMAKING_API = "**/api/matchmaking/**";
+const ROOM_RELAY = "**/room/**";
+const CORS = {
+  "access-control-allow-origin": "*",
+  "access-control-allow-headers": "content-type",
+  "access-control-allow-methods": "GET,POST,OPTIONS",
+};
+
+async function stubMatchmaking(page: Page, healthy: boolean) {
+  let matchmakingCalls = 0;
+  await page.route(MATCHMAKING_API, async (route) => {
+    const request = route.request();
+    if (request.method() === "OPTIONS") {
+      await route.fulfill({ status: 204, headers: CORS });
+      return;
+    }
+    matchmakingCalls += 1;
+    if (!healthy) {
+      await route.abort();
+      return;
+    }
+    const path = new URL(request.url()).pathname;
+    if (path.endsWith("/health")) {
+      await route.fulfill({
+        status: 200,
+        headers: { ...CORS, "content-type": "application/json" },
+        body: JSON.stringify({ ok: true, game: "tictactoe", waiting: 1, matches: 0 }),
+      });
+      return;
+    }
+    await route.fulfill({ status: 404, headers: CORS });
+  });
+  return () => matchmakingCalls;
+}
+
 test("an invited friend goes straight to their room", async ({ page }) => {
+  await stubMatchmaking(page, true);
+  let roomDialed: string | null = null;
+  await page.routeWebSocket(ROOM_RELAY, (ws) => {
+    roomDialed = ws.url();
+  });
   await page.goto("/?room=friday-game");
+
   await expect(page.getByLabel(/^Room code/)).toHaveValue("friday-game");
+  await expect(
+    page.getByRole("radio", { name: "Join", exact: true }),
+  ).toHaveAttribute("aria-checked", "true");
+  const joinRoom = page.getByRole("button", { name: "Join Room" });
+  await expect(joinRoom).toBeEnabled();
   await expect(page.getByRole("button", { name: "Get started" })).toHaveCount(0);
+
+  await joinRoom.click();
+  await expect.poll(() => roomDialed).toContain("/room/friday-game");
+});
+
+test("an invited friend keeps the room recoverable while matchmaking is offline", async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  const matchmakingCalls = await stubMatchmaking(page, false);
+  await page.goto("/?room=friday-game");
+
+  await expect(page.getByLabel(/^Room code/)).toHaveValue("friday-game");
+  await expect(page.getByRole("button", { name: "Join Room" })).toBeDisabled();
+  await expect(
+    page.getByText("Online mode isn't available. Try again later."),
+  ).toBeVisible();
+  await expect(page.getByRole("button", { name: "Get started" })).toHaveCount(0);
+
+  const callsBefore = matchmakingCalls();
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect.poll(() => matchmakingCalls()).toBeGreaterThan(callsBefore);
+
+  await page.getByRole("button", { name: "Copy invite link" }).click();
+  await expect(page.getByRole("button", { name: "Copied" })).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toContain(
+    "room=friday-game",
+  );
 });
 
 test("the practice round can be replayed from Settings without touching the setup", async ({ page }) => {
