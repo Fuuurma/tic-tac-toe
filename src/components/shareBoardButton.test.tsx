@@ -1,40 +1,19 @@
-const { JSDOM } = await import("js" + "dom") as { JSDOM: new (html: string, options?: Record<string, unknown>) => { window: any } };
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { AI_Difficulty, Color, GameModes, GameVariants, PlayerSymbol, PlayerTypes } from "@/game/constants";
+"@vitest-environment jsdom";
+
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  AI_Difficulty,
+  Color,
+  GameModes,
+  GameVariants,
+  PlayerSymbol,
+  PlayerTypes,
+} from "@/game/constants";
 import { applyMove, createInitialGameState, type GameState } from "@/game/logic";
 import { solve } from "@/game/solver";
 import { setLocale } from "@/i18n/language";
-
-const dom = new JSDOM("<!doctype html><html><body></body></html>", { url: "http://localhost/" });
-const g = globalThis as unknown as Record<string, unknown>;
-g.window = dom.window;
-g.document = dom.window.document;
-Object.defineProperty(g, "navigator", { value: dom.window.navigator, configurable: true, writable: true });
-g.HTMLElement = dom.window.HTMLElement;
-g.HTMLAnchorElement = dom.window.HTMLAnchorElement;
-g.HTMLButtonElement = dom.window.HTMLButtonElement;
-g.HTMLDivElement = dom.window.HTMLDivElement;
-g.HTMLInputElement = dom.window.HTMLInputElement;
-g.HTMLSpanElement = dom.window.HTMLSpanElement;
-g.Node = dom.window.Node;
-g.Text = dom.window.Text;
-g.DocumentFragment = dom.window.DocumentFragment;
-g.Event = dom.window.Event;
-g.MouseEvent = dom.window.MouseEvent;
-g.PointerEvent = dom.window.PointerEvent ?? dom.window.MouseEvent;
-g.KeyboardEvent = dom.window.KeyboardEvent;
-g.FocusEvent = dom.window.FocusEvent;
-g.CustomEvent = dom.window.CustomEvent;
-g.MutationObserver = dom.window.MutationObserver;
-g.getComputedStyle = dom.window.getComputedStyle.bind(dom.window);
-g.requestAnimationFrame = (cb: FrameRequestCallback) => setTimeout(() => cb(Date.now()), 0);
-g.cancelAnimationFrame = (id: number) => clearTimeout(id);
-g.IS_REACT_ACT_ENVIRONMENT = true;
-
-const { cleanup, fireEvent, render, screen, waitFor } = await import("@testing-library/react");
-const { ShareBoardButton } = await import("./shareBoardButton");
-
-solve(GameVariants.VANISH);
+import { ShareBoardButton } from "./shareBoardButton";
 
 const { shareCardBlob } = vi.hoisted(() => ({ shareCardBlob: vi.fn() }));
 vi.mock("@/lib/shareCard", () => ({ shareCardBlob }));
@@ -50,6 +29,10 @@ const setShare = (share: unknown) => {
 };
 
 const clicked = { anchor: null as HTMLAnchorElement | null };
+
+beforeAll(() => {
+  solve(GameVariants.VANISH);
+});
 
 beforeEach(() => {
   shareCardBlob.mockReset();
@@ -76,6 +59,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
+  delete (navigator as { share?: unknown }).share;
   setLocale("en");
 });
 
@@ -144,11 +128,14 @@ describe("ShareBoardButton", () => {
     expect(payload.title).toBe("Tic Tac Toe Disappear");
     expect(payload.text).toBe("Ada wins!");
     expect(payload.url).toBe("https://example.com/?puzzle=vABC");
-    expect(shareCardBlob).toHaveBeenCalledWith(expect.objectContaining({ board: expect.any(Array) }), {
-      headline: "Ada wins!",
-      url: "https://example.com/?puzzle=vABC",
-      appName: "Tic Tac Toe Disappear",
-    });
+    expect(shareCardBlob).toHaveBeenCalledWith(
+      expect.objectContaining({ board: expect.any(Array) }),
+      {
+        headline: "Ada wins!",
+        url: "https://example.com/?puzzle=vABC",
+        appName: "Tic Tac Toe Disappear",
+      },
+    );
   });
 
   it("downloads the card when the browser cannot share", async () => {

@@ -97,7 +97,7 @@ const drawMark = (
   const scale = (cell.w * MARK_SCALE) / 100;
   const originX = cell.x + cell.w / 2 - 50 * scale;
   const originY = cell.y + cell.h / 2 - 50 * scale;
-  const stroke = MARK_UNITS * scale;
+  const stroke = MARK_UNITS * geometry.weight * scale;
   const casing = CASING_LIGHT[player.color];
 
   for (const path of geometry.paths) {
