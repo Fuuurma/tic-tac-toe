@@ -34,7 +34,7 @@ export function GameModeSelector({
   const [explained, setExplained] = useState<GameMode | null>(null);
   const explainedReason = explained ? disabledModes?.[explained] : undefined;
   return (
-    <div className="flex flex-col gap-1.5">
+    <div className="relative flex flex-col gap-1.5">
       <div
         role="radiogroup"
         aria-label={t("mode.group")}
@@ -107,7 +107,7 @@ export function GameModeSelector({
         <div
           id={reasonId}
           role="status"
-          className="px-2 pt-1 text-center text-xs leading-snug text-muted-foreground"
+          className="pointer-events-none absolute inset-x-0 top-full z-10 mt-1.5 rounded-lg border border-border/60 bg-card/95 px-3 py-1.5 text-center text-xs leading-snug text-muted-foreground shadow-sm"
         >
           {explainedReason}
         </div>
