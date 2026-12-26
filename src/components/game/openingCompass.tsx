@@ -333,7 +333,7 @@ export function OpeningCompass({
                   data-trap={trap}
                   aria-label={[
                     cellPosition(reply.cell),
-                    symmetryOf(reply.cell),
+                    symmetryLabel(symmetryOf(reply.cell)),
                     outcomeLabel(reply.outcome),
                     pliesText,
                     reply.isOptimal ? labels.optimal : null,
