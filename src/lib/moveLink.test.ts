@@ -116,6 +116,21 @@ describe("buildPlayUrl", () => {
     expect(link?.variant).toBe(GameVariants.VANISH);
     expect(link?.moves).toEqual(VANISH_OPENING);
   });
+
+  it("replaces a stale play param so the new code wins", () => {
+    const stale = encodeMoveLink(GameVariants.SLIDE, SLIDE_RELOCATION);
+    const fresh = encodeMoveLink(GameVariants.VANISH, VANISH_OPENING);
+    const url = buildPlayUrl(
+      `https://example.com/?play=${stale}&x=1&room=abc`,
+      fresh,
+    );
+    const link = moveLinkFromSearch(new URL(url).search);
+    expect(link?.variant).toBe(GameVariants.VANISH);
+    expect(link?.moves).toEqual(VANISH_OPENING);
+    const params = new URL(url).searchParams;
+    expect(params.get("x")).toBe("1");
+    expect(params.get("room")).toBe("abc");
+  });
 });
 
 describe("decodeMoveLink", () => {
