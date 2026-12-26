@@ -150,6 +150,25 @@ describe("OpeningCompass reply drill-down", () => {
     fireEvent.click(screen.getByRole("radio", { name: "Move" }));
     expect(screen.queryByTestId("reply-panel")).toBeNull();
   });
+
+  it("uses localized symmetry labels in reply row accessible names", () => {
+    render(
+      <OpeningCompass
+        labels={{ edge: "Flank", corner: "Vertex", center: "Middle" }}
+      />,
+    );
+    fireEvent.click(screen.getByTestId("opening-cell-0"));
+    const panel = screen.getByTestId("reply-panel");
+    expect(
+      within(panel).getByTestId("reply-1").getAttribute("aria-label"),
+    ).toContain("Flank");
+    expect(
+      within(panel).getByTestId("reply-2").getAttribute("aria-label"),
+    ).toContain("Vertex");
+    expect(
+      within(panel).getByTestId("reply-4").getAttribute("aria-label"),
+    ).toContain("Middle");
+  });
 });
 
 describe("OpeningCompass mastery and selection callbacks", () => {
