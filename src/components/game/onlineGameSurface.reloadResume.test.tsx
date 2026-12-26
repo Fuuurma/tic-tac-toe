@@ -3,11 +3,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { OnlineGameSurface } from "./onlineGameSurface";
-import { freshGameState, type GameState } from "@/game/logic";
+import {
+  createInitialGameState,
+  freshGameState,
+  makeMove,
+  type GameState,
+} from "@/game/logic";
 import {
   Color,
   GameModes,
-  GameStatus,
   PlayerSymbol,
   SymbolShape,
 } from "@/game/constants";
@@ -63,23 +67,28 @@ class ResizeObserverStub {
 }
 vi.stubGlobal("ResizeObserver", ResizeObserverStub);
 
-function winningGame(): GameState {
-  return {
-    ...freshGameState(),
+function playedOnlineGame(cells: readonly number[]): GameState {
+  let state = createInitialGameState({
     gameMode: GameModes.ONLINE,
-    gameStatus: GameStatus.COMPLETED,
-    winner: PlayerSymbol.O,
-    moveCount: 5,
-  };
+    playerXName: "Host",
+    playerOName: "Guest",
+    playerColor: Color.BLUE,
+    opponentColor: Color.RED,
+  });
+  for (const cell of cells) {
+    const next = makeMove(state, cell);
+    if (!next) throw new Error("fixture move rejected");
+    state = next;
+  }
+  return state;
+}
+
+function winningGame(): GameState {
+  return playedOnlineGame([4, 0, 5, 1, 7, 2]);
 }
 
 function liveGame(): GameState {
-  return {
-    ...freshGameState(),
-    gameMode: GameModes.ONLINE,
-    gameStatus: GameStatus.ACTIVE,
-    moveCount: 3,
-  };
+  return playedOnlineGame([0, 4, 8]);
 }
 
 function makePeer(

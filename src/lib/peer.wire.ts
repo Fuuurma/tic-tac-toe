@@ -14,7 +14,12 @@ import {
   isTurnDurationOption,
   AI_Difficulty,
 } from "@/game/constants";
-import { isMoveHistory, MOVE_HISTORY_CAPACITY, turnDurationOf, type GameState } from "@/game/logic";
+import {
+  isMoveHistory,
+  MOVE_HISTORY_CAPACITY,
+  turnDurationOf,
+  type GameState,
+} from "@/game/logic";
 import { isReaction, type Reaction } from "@/lib/social";
 
 /**
