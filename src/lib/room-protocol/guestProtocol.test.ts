@@ -17,7 +17,7 @@ import { handleGuestMessage, type GuestProtocolDeps } from "./guestProtocol";
 // had zero handleGuestMessage coverage and shipped green.
 
 function baseGame(overrides: Partial<GameState> = {}): GameState {
-  return {
+  const state: GameState = {
     ...createInitialGameState({
       gameMode: GameModes.ONLINE,
       playerXName: "Host",
@@ -28,6 +28,10 @@ function baseGame(overrides: Partial<GameState> = {}): GameState {
     }),
     ...overrides,
   };
+  if (overrides.moveHistory === undefined && state.moveCount !== 0) {
+    delete state.moveHistory;
+  }
+  return state;
 }
 
 /** Wire payloads never carry the host's absolute deadline — only the
@@ -89,6 +93,10 @@ function liveGame(overrides: Partial<GameState> = {}): GameState {
     board: [PlayerSymbol.X, null, null, null, PlayerSymbol.O, null, null, null, null],
     moves: { X: [0], O: [4] },
     moveCount: 2,
+    moveHistory: [
+      { from: null, to: 0 },
+      { from: null, to: 4 },
+    ],
     turnDeadlineAt: Date.now() + 8_000,
     ...overrides,
   });
@@ -195,6 +203,13 @@ describe("handleGuestMessage state_snapshot", () => {
       ],
       moves: { X: [0, 1, 2], O: [3, 4] },
       moveCount: 5,
+      moveHistory: [
+        { from: null, to: 0 },
+        { from: null, to: 3 },
+        { from: null, to: 1 },
+        { from: null, to: 4 },
+        { from: null, to: 2 },
+      ],
       lastMoveIndex: 2,
     });
     // Pin the fixture to the wire contract: if validation ever rejects

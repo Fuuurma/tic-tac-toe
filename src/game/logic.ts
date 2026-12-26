@@ -40,10 +40,13 @@ const isMoveHistoryEntry = (value: unknown): value is Move => {
   return move.from !== move.to;
 };
 
-export const isMoveHistory = (value: unknown): value is Move[] =>
-  Array.isArray(value) &&
-  value.length <= MOVE_HISTORY_CAPACITY &&
-  value.every(isMoveHistoryEntry);
+export const isMoveHistory = (value: unknown): value is Move[] => {
+  if (!Array.isArray(value) || value.length > MOVE_HISTORY_CAPACITY) return false;
+  for (let index = 0; index < value.length; index += 1) {
+    if (!isMoveHistoryEntry(value[index])) return false;
+  }
+  return true;
+};
 
 interface PlayerConfig {
   username: string;

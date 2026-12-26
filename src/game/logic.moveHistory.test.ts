@@ -121,6 +121,27 @@ describe("moveHistory provenance", () => {
     expect(state.moveCount).toBe(initialMoves.length);
   });
 
+  it("represents seeded relocation origins in application order", () => {
+    const initialMoves: Move[] = [
+      { from: null, to: 4 },
+      { from: null, to: 2 },
+      { from: null, to: 8 },
+      { from: null, to: 3 },
+      { from: null, to: 1 },
+      { from: null, to: 5 },
+      { from: 8, to: 6 },
+    ];
+
+    const state = createInitialGameState({
+      ...baseInput,
+      variant: GameVariants.MOVE,
+      initialMoves,
+    });
+
+    expect(state.moveHistory).toEqual(initialMoves);
+    expect(state.moveCount).toBe(initialMoves.length);
+  });
+
   it("does not invent a partial history for a legacy mid-game state", () => {
     const legacy = play(active(), [0, 4]);
     delete legacy.moveHistory;
@@ -163,5 +184,10 @@ describe("moveHistory provenance", () => {
 
     expect(crossing?.moveCount).toBe(201);
     expect(crossing?.moveHistory).toBeUndefined();
+
+    if (!crossing) throw new Error("capacity crossing rejected");
+    const afterCrossing = makeMove(crossing, 2);
+    expect(afterCrossing?.moveCount).toBe(202);
+    expect(afterCrossing?.moveHistory).toBeUndefined();
   });
 });

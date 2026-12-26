@@ -10,7 +10,11 @@ import {
   PlayerSymbol,
   SymbolShape,
 } from "@/game/constants";
-import { freshGameState } from "@/game/logic";
+import {
+  createInitialGameState,
+  makeMove,
+  type GameState,
+} from "@/game/logic";
 import type { PeerRoomState } from "@/hooks/usePeerRoom";
 import {
   HOST_SNAPSHOT_STORAGE_KEY,
@@ -93,6 +97,22 @@ vi.stubGlobal("ResizeObserver", ResizeObserverStub);
 
 const { default: App } = await import("./App");
 
+const playedOnlineGame = (cells: readonly number[] = [0, 4, 8]): GameState => {
+  let state = createInitialGameState({
+    gameMode: GameModes.ONLINE,
+    playerXName: "Host",
+    playerOName: "Guest",
+    playerColor: Color.BLUE,
+    opponentColor: Color.RED,
+  });
+  for (const cell of cells) {
+    const next = makeMove(state, cell);
+    if (!next) throw new Error("fixture move rejected");
+    state = next;
+  }
+  return state;
+};
+
 function makePeer(
   role: "host" | "guest",
   stateOverrides: Partial<PeerRoomState> = {},
@@ -109,12 +129,7 @@ function makePeer(
       rematchIncoming: false,
       rematchOutgoing: false,
       leftBySelf: false,
-      gameState: {
-        ...freshGameState(),
-        gameMode: GameModes.ONLINE,
-        gameStatus: GameStatus.ACTIVE,
-        moveCount: 3,
-      },
+      gameState: playedOnlineGame(),
       ...stateOverrides,
     } as PeerRoomState,
     startAsHost: vi.fn(),
@@ -290,10 +305,10 @@ const hostSnapshotFixture = (
   roomId: "ROOM42",
   hostSymbol: PlayerSymbol.X,
   gameState: {
-    ...freshGameState(),
-    gameMode: GameModes.ONLINE,
+    ...playedOnlineGame(
+      gameStatus === GameStatus.COMPLETED ? [4, 0, 5, 1, 7, 2] : [0, 4, 8],
+    ),
     gameStatus,
-    moveCount: 3,
   },
 });
 

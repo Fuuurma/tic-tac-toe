@@ -168,6 +168,7 @@ describe("guestProtocol ordered pause resync frames", () => {
     );
     const wire = wireGame({
       moveCount: 0,
+      moveHistory: [],
       moves: { X: [], O: [] },
       board: Array(9).fill(null),
       lastMoveIndex: null,

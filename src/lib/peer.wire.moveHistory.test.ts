@@ -111,6 +111,12 @@ describe("moveHistory on the wire", () => {
     }
   });
 
+  it("rejects a sparse history", () => {
+    const state = play(onlineState(), [0]);
+
+    expect(isPeerMessage(update(withHistory(state, new Array(1))))).toBe(false);
+  });
+
   it("rejects out-of-range and non-integer cells", () => {
     const state = play(onlineState(), [0]);
     const entries: unknown[] = [
