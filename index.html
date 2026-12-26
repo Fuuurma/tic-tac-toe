@@ -19,11 +19,27 @@
     <meta name="twitter:card" content="summary" />
     <meta name="twitter:title" content="Tic Tac Toe Disappear" />
     <meta name="twitter:description" content="Play the strategic three-piece variant against AI, a local friend, or an online opponent." />
+    <style>
+      .boot { min-height: 100dvh; display: grid; place-content: center; justify-items: center; gap: 1.25rem; background: #f8fafb; color: #1c2b33; }
+      [data-theme="dark"] .boot { background: #152028; color: #eef3f6; }
+      .boot p { margin: 0; font: 800 1.75rem/1.1 "Source Sans 3 Variable", system-ui, sans-serif; letter-spacing: -0.02em; text-align: center; }
+      .boot svg { width: 9rem; height: 9rem; }
+    </style>
     <title>Tic Tac Toe Disappear</title>
   </head>
   <body class="bg-background text-foreground">
     <a href="#main-content" class="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:rounded-lg focus:bg-primary focus:px-4 focus:py-2 focus:text-sm focus:text-primary-foreground">Skip to main content</a>
-    <div id="root"></div>
+    <div id="root">
+      <div class="boot">
+        <svg viewBox="0 0 96 96" fill="none" stroke-width="5" stroke-linecap="round" aria-hidden="true">
+          <path d="M34 6v84M62 6v84M6 34h84M6 62h84" stroke="currentColor" stroke-opacity=".18" stroke-width="3" />
+          <path d="m12 12 12 12m0-12L12 24M42 42l12 12m0-12L42 54" stroke="#007df3" />
+          <circle cx="76" cy="18" r="7" stroke="#f53131" />
+          <circle cx="18" cy="76" r="7" stroke="#f53131" stroke-opacity=".3" />
+        </svg>
+        <p translate="no">Tic Tac Toe Disappear</p>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
