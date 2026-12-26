@@ -661,4 +661,11 @@ export const es: Record<StringKey, string> = {
   "lang.toggle": "Cambiar idioma",
   "lang.english": "English",
   "lang.spanish": "Español",
+
+  "moveConfirm.toggle": "Confirmar jugadas",
+  "moveConfirm.toggleHint": "Previsualiza la jugada antes de hacerla.",
+  "moveConfirm.title": "Confirmar jugada",
+  "moveConfirm.confirm": "Hacer jugada",
+  "moveConfirm.cancel": "Cancelar",
+  "moveConfirm.pending": "Jugada seleccionada. Confírmala para hacerla.",
 };

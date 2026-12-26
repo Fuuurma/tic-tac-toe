@@ -659,6 +659,13 @@ export const en = {
   "lang.toggle": "Switch language",
   "lang.english": "English",
   "lang.spanish": "Español",
+
+  "moveConfirm.toggle": "Confirm moves",
+  "moveConfirm.toggleHint": "Preview a move before it’s played.",
+  "moveConfirm.title": "Confirm move",
+  "moveConfirm.confirm": "Play move",
+  "moveConfirm.cancel": "Cancel",
+  "moveConfirm.pending": "Move selected. Confirm to play it.",
 } as const;
 
 export type StringKey = keyof typeof en;
