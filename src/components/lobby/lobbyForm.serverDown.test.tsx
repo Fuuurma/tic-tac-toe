@@ -94,14 +94,77 @@ describe("LobbyForm with an unreachable relay", () => {
     expect(screen.getByText(DOWN_REASON)).toBeTruthy();
   });
 
-  it("falls back to Computer on an invite link once down is proven", async () => {
+  it("keeps an invite's Join setup paused with its code once down is proven", async () => {
     render(<LobbyForm roomInvite={roomInvite("friday-game")} onStart={vi.fn()} />);
 
     const online = screen.getByRole("radio", { name: "Online" });
     await waitFor(() => expect(online.getAttribute("aria-disabled")).toBe("true"));
+
     expect(
-      (screen.getByRole("button", { name: "Start Game" }) as HTMLButtonElement).disabled,
-    ).toBe(false);
+      (screen.getByRole("textbox", { name: /Room code/ }) as HTMLInputElement)
+        .value,
+    ).toBe("friday-game");
+    expect(
+      (screen.getByRole("button", { name: "Join Room" }) as HTMLButtonElement)
+        .disabled,
+    ).toBe(true);
+    expect(screen.getAllByText(DOWN_REASON).length).toBeGreaterThan(0);
+    expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: "Copy invite link" }),
+    ).toBeTruthy();
+  });
+
+  it("copies the invite link so the room stays recoverable", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText },
+      configurable: true,
+    });
+    render(<LobbyForm roomInvite={roomInvite("friday-game")} onStart={vi.fn()} />);
+
+    await waitFor(() =>
+      expect(
+        screen.getByRole("radio", { name: "Online" }).getAttribute("aria-disabled"),
+      ).toBe("true"),
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Copy invite link" }));
+
+    await waitFor(() =>
+      expect(writeText).toHaveBeenCalledWith(
+        expect.stringContaining("room=friday-game"),
+      ),
+    );
+    expect(await screen.findByRole("button", { name: "Copied" })).toBeTruthy();
+  });
+
+  it("re-enables the invite's Join once a retry reaches the relay", async () => {
+    render(<LobbyForm roomInvite={roomInvite("friday-game")} onStart={vi.fn()} />);
+
+    await waitFor(() =>
+      expect(
+        screen.getByRole("radio", { name: "Online" }).getAttribute("aria-disabled"),
+      ).toBe("true"),
+    );
+
+    vi.mocked(fetchMatchmakingHealth).mockResolvedValue({
+      game: "ttt",
+      waiting: 1,
+      matches: 0,
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+
+    await waitFor(() =>
+      expect(
+        (screen.getByRole("button", { name: "Join Room" }) as HTMLButtonElement)
+          .disabled,
+      ).toBe(false),
+    );
+    expect(
+      (screen.getByRole("textbox", { name: /Room code/ }) as HTMLInputElement)
+        .value,
+    ).toBe("friday-game");
   });
 });
 
