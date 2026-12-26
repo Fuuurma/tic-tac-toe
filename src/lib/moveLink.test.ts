@@ -131,6 +131,33 @@ describe("buildPlayUrl", () => {
     expect(params.get("x")).toBe("1");
     expect(params.get("room")).toBe("abc");
   });
+
+  it("replaces play params whose keys are percent-encoded", () => {
+    const stale = encodeMoveLink(GameVariants.SLIDE, SLIDE_RELOCATION);
+    const fresh = encodeMoveLink(GameVariants.VANISH, VANISH_OPENING);
+    for (const key of ["%70lay", "p%6Cay", "pla%79", "%70%6C%61%79"]) {
+      const url = buildPlayUrl(`https://example.com/?${key}=${stale}&x=1`, fresh);
+      const link = moveLinkFromSearch(new URL(url).search);
+      expect(link?.variant, key).toBe(GameVariants.VANISH);
+      expect(link?.moves, key).toEqual(VANISH_OPENING);
+      expect(new URL(url).searchParams.get("x"), key).toBe("1");
+    }
+  });
+
+  it("replaces every stale play param however its key is encoded", () => {
+    const stale = encodeMoveLink(GameVariants.SLIDE, SLIDE_RELOCATION);
+    const fresh = encodeMoveLink(GameVariants.VANISH, VANISH_OPENING);
+    const url = buildPlayUrl(
+      `https://example.com/?play=${stale}&%70lay=${stale}&replay=keep#frag`,
+      fresh,
+    );
+    const link = moveLinkFromSearch(new URL(url).search);
+    expect(link?.variant).toBe(GameVariants.VANISH);
+    expect(link?.moves).toEqual(VANISH_OPENING);
+    const params = new URL(url).searchParams;
+    expect(params.get("replay")).toBe("keep");
+    expect(url.endsWith("#frag")).toBe(true);
+  });
 });
 
 describe("decodeMoveLink", () => {

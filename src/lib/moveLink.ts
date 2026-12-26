@@ -45,19 +45,17 @@ export function encodeMoveLink(
   return encodeReplayCode({ variant, moves: [...moves] });
 }
 
+const isPlayParam = (part: string): boolean =>
+  new URLSearchParams(part).has("play");
+
 export function buildPlayUrl(base: string, code: string): string {
   const hashAt = base.indexOf("#");
   const beforeHash = hashAt === -1 ? base : base.slice(0, hashAt);
   const hash = hashAt === -1 ? "" : base.slice(hashAt);
   const qAt = beforeHash.indexOf("?");
   const query = qAt === -1 ? "" : beforeHash.slice(qAt + 1);
-  const hasPlay =
-    qAt !== -1 &&
-    query.split("&").some((part) => {
-      const eq = part.indexOf("=");
-      const key = eq === -1 ? part : part.slice(0, eq);
-      return key === "play";
-    });
+  const parts = query.split("&");
+  const hasPlay = qAt !== -1 && parts.some(isPlayParam);
   if (!hasPlay) {
     const joiner = beforeHash.includes("?")
       ? beforeHash.endsWith("?") || beforeHash.endsWith("&")
@@ -67,14 +65,7 @@ export function buildPlayUrl(base: string, code: string): string {
     return `${beforeHash}${joiner}play=${encodeURIComponent(code)}${hash}`;
   }
   const path = beforeHash.slice(0, qAt);
-  const kept = query
-    .split("&")
-    .filter((part) => {
-      const eq = part.indexOf("=");
-      const key = eq === -1 ? part : part.slice(0, eq);
-      return key !== "play";
-    })
-    .join("&");
+  const kept = parts.filter((part) => !isPlayParam(part)).join("&");
   const play = `play=${encodeURIComponent(code)}`;
   const nextQuery = kept === "" ? play : `${kept}&${play}`;
   return `${path}?${nextQuery}${hash}`;
