@@ -137,6 +137,17 @@ describe("moveHistory on the wire", () => {
     expect(isPeerMessage(update(withHistory(state, moveHistory)))).toBe(false);
   });
 
+  it("rejects a present non-empty history when moveCount exceeds capacity", () => {
+    const base = play(onlineState(), [0]);
+
+    for (const moveCount of [201, 1000]) {
+      const state: GameState = { ...base, moveCount };
+      expect(
+        isPeerMessage(update(withHistory(state, [{ from: null, to: 0 }]))),
+      ).toBe(false);
+    }
+  });
+
   it("accepts a bounded 200-ply history when it matches moveCount", () => {
     const base = play(onlineState(), [0, 4]);
     const state: GameState = { ...base, moveCount: 200 };
