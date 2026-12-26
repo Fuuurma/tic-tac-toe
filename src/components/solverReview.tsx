@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { X } from "lucide-react";
 import { GAME_RULES, GameModes, GameStatus, GameVariants, PlayerSymbol, PlayerTypes } from "@/game/constants";
 import { makeMove, variantOf, type GameState } from "@/game/logic";
+import { encodePuzzle } from "@/game/puzzleCode";
 import { reviewGame, type ReviewGrade } from "@/game/review";
 import { missedWin } from "@/game/retryWin";
 import { t, useStrings } from "@/i18n/language";
@@ -9,6 +10,7 @@ import type { StringKey } from "@/i18n/en";
 import { addMistakeDrills, extractMissedWinCodes } from "@/lib/mistakeDrills";
 import { getBrowserSessionStorage } from "@/lib/storage";
 import { ChallengeShareButton } from "./challengeShareButton";
+import { ShareBoardButton } from "./shareBoardButton";
 import { GradeReview } from "./game/gradeReview";
 import { RetryWin } from "./game/retryWin";
 
@@ -222,6 +224,14 @@ export function SolverReviewStrip({
 
   if (!review?.supported || dismissed) return null;
 
+  const challengeCode = turningPoint ? encodePuzzle(turningPoint) : null;
+  const shareUrl = challengeCode ? `${window.location.origin}?puzzle=${challengeCode}` : "";
+  const shareHeadline = gameState.winner
+    ? t("game.winsHeadline", {
+        name: gameState.players[gameState.winner].username || t("game.playerFallback"),
+      })
+    : t("game.draw");
+
   const decisive = review.biggestSwing;
   const verdict = decisive
     ? t("review.decisive", {
@@ -264,6 +274,7 @@ export function SolverReviewStrip({
             />
           )}
           <ChallengeShareButton state={turningPoint} />
+          <ShareBoardButton state={turningPoint} headline={shareHeadline} url={shareUrl} />
         </div>
         <button
           type="button"

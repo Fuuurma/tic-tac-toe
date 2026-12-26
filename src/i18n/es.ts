@@ -417,6 +417,10 @@ export const es: Record<StringKey, string> = {
   "challengeShare.copied": "Enlace del puzle copiado.",
   "challengeShare.failed": "No se pudo copiar el enlace. Selecciónalo abajo.",
   "challengeShare.linkLabel": "Enlace al puzle",
+  "share.title": "Tic Tac Toe Disappear",
+  "share.button": "Compartir tablero",
+  "share.download": "Descargar tablero",
+  "share.failed": "No se pudo compartir el tablero. Prueba a descargarlo.",
   "compass.title": "Brújula de aperturas",
   "compass.heading": "Veredictos de primera jugada",
   "compass.intro":
