@@ -2,7 +2,8 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import { GameModes, GameVariants, PlayerTypes } from "@/game/constants";
+import { AI_Difficulty, GameModes, GameVariants, PlayerTypes } from "@/game/constants";
+import { roomInvite } from "@/lib/roomId";
 import { LobbyForm } from "./lobbyForm";
 
 if (!HTMLDialogElement.prototype.showModal) {
@@ -100,6 +101,131 @@ describe("LobbyForm opponent type follows the game mode", () => {
         opponentName: "Rex",
       }),
     );
+  });
+});
+
+describe("LobbyForm phone journey actions", () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+  });
+
+  it("presents Play now, Play a friend and Daily puzzle in journey order before custom setup", () => {
+    render(<LobbyForm onStart={vi.fn()} />);
+
+    const playNow = screen.getByRole("button", { name: "Play now" });
+    const playFriend = screen.getByRole("button", { name: "Play a friend" });
+    const daily = screen.getByRole("button", { name: "Daily puzzle" });
+    const customSetup = screen.getByRole("button", { name: "Custom setup" });
+
+    expect(playNow.compareDocumentPosition(playFriend) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(playFriend.compareDocumentPosition(daily) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(daily.compareDocumentPosition(customSetup) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(customSetup.getAttribute("aria-expanded")).toBe("false");
+
+    fireEvent.click(customSetup);
+    expect(customSetup.getAttribute("aria-expanded")).toBe("true");
+  });
+
+  it("starts the saved local computer game in one tap from Play now", () => {
+    window.localStorage.setItem(
+      "tic-tac-toe:preferences",
+      JSON.stringify({
+        variant: GameVariants.MOVE,
+        aiDifficulty: AI_Difficulty.HARD,
+        turnDurationMs: 10000,
+      }),
+    );
+    const onStart = vi.fn();
+    render(<LobbyForm onStart={onStart} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Play now" }));
+
+    expect(onStart).toHaveBeenCalledTimes(1);
+    expect(onStart).toHaveBeenCalledWith(
+      expect.objectContaining({
+        gameMode: GameModes.VS_COMPUTER,
+        opponentType: PlayerTypes.COMPUTER,
+        variant: GameVariants.MOVE,
+        aiDifficulty: AI_Difficulty.HARD,
+        turnDurationMs: 10000,
+      }),
+    );
+  });
+
+  it("offers Same device and Create invite behind Play a friend", () => {
+    render(<LobbyForm onStart={vi.fn()} />);
+
+    expect(screen.queryByRole("button", { name: "Same device" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Play a friend" }));
+
+    expect(screen.getByRole("button", { name: "Same device" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Create invite" })).toBeTruthy();
+  });
+
+  it("starts the saved local friend game from Same device", () => {
+    window.localStorage.setItem(
+      "tic-tac-toe:preferences",
+      JSON.stringify({ opponentName: "Rex" }),
+    );
+    const onStart = vi.fn();
+    render(<LobbyForm onStart={onStart} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Play a friend" }));
+    fireEvent.click(screen.getByRole("button", { name: "Same device" }));
+
+    expect(onStart).toHaveBeenCalledTimes(1);
+    expect(onStart).toHaveBeenCalledWith(
+      expect.objectContaining({
+        gameMode: GameModes.VS_FRIEND,
+        opponentType: PlayerTypes.HUMAN,
+        opponentName: "Rex",
+      }),
+    );
+  });
+
+  it("falls back to Player 2 for Same device when no valid opponent name is saved", () => {
+    const onStart = vi.fn();
+    render(<LobbyForm onStart={onStart} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Play a friend" }));
+    fireEvent.click(screen.getByRole("button", { name: "Same device" }));
+
+    expect(onStart).toHaveBeenCalledWith(
+      expect.objectContaining({
+        gameMode: GameModes.VS_FRIEND,
+        opponentType: PlayerTypes.HUMAN,
+        opponentName: "Player 2",
+      }),
+    );
+  });
+
+  it("starts an online create room from Create invite", () => {
+    const onStart = vi.fn();
+    render(<LobbyForm onStart={onStart} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Play a friend" }));
+    fireEvent.click(screen.getByRole("button", { name: "Create invite" }));
+
+    expect(onStart).toHaveBeenCalledTimes(1);
+    expect(onStart).toHaveBeenCalledWith(
+      expect.objectContaining({
+        gameMode: GameModes.ONLINE,
+        onlineAction: "create",
+        opponentType: PlayerTypes.HUMAN,
+        onlineRoomId: "",
+      }),
+    );
+  });
+
+  it("never degrades a room invite into the generic journeys", () => {
+    render(<LobbyForm roomInvite={roomInvite("friday-game")} onStart={vi.fn()} />);
+
+    expect(screen.queryByRole("button", { name: "Play now" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Play a friend" })).toBeNull();
+    expect(
+      (screen.getByRole("textbox", { name: /Room code/ }) as HTMLInputElement).value,
+    ).toBe("friday-game");
+    expect(screen.getByRole("button", { name: "Join Room" })).toBeTruthy();
   });
 });
 

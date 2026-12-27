@@ -45,6 +45,8 @@ import {
   type OpponentSettings,
 } from "./playerSettingsSheet";
 import { GameOptionsSheet, GameOptionsSummary } from "./gameOptionsSheet";
+import { PhoneJourneyActions } from "./phoneJourneyActions";
+import { FriendPlayChoice } from "./friendPlayChoice";
 import { PuzzleRushSheet } from "./puzzleRush";
 import { OpeningCompassSheet } from "./openingCompassSheet";
 import { WeeklyChampionshipSheet } from "@/components/game/weeklyChampionshipSurface";
@@ -326,6 +328,8 @@ export function LobbyForm({ roomInvite, initialOnlineSetup, onStart, onReplayTut
   const [drillsOpen, setDrillsOpen] = useState(false);
   const [drillCount, setDrillCount] = useState(() => readMistakeDrills().length);
   const [moreModesOpen, setMoreModesOpen] = useState(false);
+  const [phoneCustomSetupOpen, setPhoneCustomSetupOpen] = useState(false);
+  const [friendChoiceOpen, setFriendChoiceOpen] = useState(false);
 
   const payload: LobbyFormPayload = useMemo(
     () => ({
@@ -395,6 +399,15 @@ export function LobbyForm({ roomInvite, initialOnlineSetup, onStart, onReplayTut
   });
   const startReasonId = useId();
   const moreModesPanelId = useId();
+  const customSetupPanelId = useId();
+  const showPhoneSetup = invite.present || phoneCustomSetupOpen;
+  const createInviteReason = ONLINE_UNAVAILABLE
+    ? t("lobby.backendMissing")
+    : offline
+      ? t("lobby.onlineOffline")
+      : serverDown
+        ? t("lobby.onlineDown")
+        : null;
 
   const startPayload = useCallback(
     (next: LobbyFormPayload) => {
@@ -413,6 +426,43 @@ export function LobbyForm({ roomInvite, initialOnlineSetup, onStart, onReplayTut
   );
 
   const startGame = useCallback(() => startPayload(payload), [startPayload, payload]);
+
+  const startPlayNow = useCallback(() => {
+    startPayload({
+      ...payload,
+      gameMode: GameModes.VS_COMPUTER,
+      opponentType: PlayerTypes.COMPUTER,
+      variant,
+      turnDurationMs,
+    });
+  }, [startPayload, payload, variant, turnDurationMs]);
+
+  const startSameDevice = useCallback(() => {
+    const saved = loadPreferences().opponentName;
+    startPayload({
+      ...payload,
+      gameMode: GameModes.VS_FRIEND,
+      opponentType: PlayerTypes.HUMAN,
+      opponentName:
+        saved && sanitizeDisplayName(saved) === saved
+          ? saved
+          : t("lobby.defaultPlayer2"),
+      variant,
+      turnDurationMs,
+    });
+  }, [startPayload, payload, variant, turnDurationMs]);
+
+  const startCreateInvite = useCallback(() => {
+    startPayload({
+      ...payload,
+      gameMode: GameModes.ONLINE,
+      onlineAction: "create",
+      opponentType: PlayerTypes.HUMAN,
+      onlineRoomId: "",
+      variant,
+      turnDurationMs: turnDurationMs ?? TURN_DURATION_MS,
+    });
+  }, [startPayload, payload, variant, turnDurationMs]);
 
   const startGauntletRung = useCallback(
     (tier: AI_DifficultyType) => {
@@ -584,18 +634,42 @@ export function LobbyForm({ roomInvite, initialOnlineSetup, onStart, onReplayTut
             }}
           />
 
-          <GameModeSelector
-            selectedMode={gameMode}
-            onModeChange={handleGameModeChange}
-            disabledModes={disabledModes}
-          />
+          {!invite.present && (
+            <PhoneJourneyActions
+              onPlayNow={startPlayNow}
+              friendChoiceOpen={friendChoiceOpen}
+              onToggleFriendChoice={() =>
+                setFriendChoiceOpen((open) => !open)
+              }
+              friendChoice={
+                <FriendPlayChoice
+                  onSameDevice={startSameDevice}
+                  onCreateInvite={startCreateInvite}
+                  createInviteReason={createInviteReason}
+                />
+              }
+            />
+          )}
+
+          <div
+            id={customSetupPanelId}
+            className={cn(!showPhoneSetup && "max-sm:hidden")}
+          >
+            <GameModeSelector
+              selectedMode={gameMode}
+              onModeChange={handleGameModeChange}
+              disabledModes={disabledModes}
+            />
+          </div>
 
           {(gameMode !== GameModes.ONLINE || onlineAction === "create") && (
-            <GameOptionsSummary
-              variantLabel={variantLabel(variant)}
-              turnDurationMs={turnDurationMs}
-              onOpen={() => setOptionsOpen(true)}
-            />
+            <div className={cn(!showPhoneSetup && "max-sm:hidden")}>
+              <GameOptionsSummary
+                variantLabel={variantLabel(variant)}
+                turnDurationMs={turnDurationMs}
+                onOpen={() => setOptionsOpen(true)}
+              />
+            </div>
           )}
 
           {gameMode === GameModes.VS_COMPUTER && (
@@ -663,6 +737,7 @@ export function LobbyForm({ roomInvite, initialOnlineSetup, onStart, onReplayTut
                 onClick={() => setMoreModesOpen((open) => !open)}
                 className={cn(
                   "glass-interactive flex w-full items-center gap-3 rounded-xl border border-black/10 px-4 py-2.5 text-left transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1 dark:border-white/10 max-sm:min-h-11",
+                  !showPhoneSetup && "max-sm:hidden",
                 )}
               >
                 <span className="min-w-0 flex-1 text-sm font-semibold text-muted-foreground">
@@ -677,7 +752,13 @@ export function LobbyForm({ roomInvite, initialOnlineSetup, onStart, onReplayTut
                 />
               </button>
               {moreModesOpen && (
-                <div id={moreModesPanelId} className="flex flex-col gap-3 sm:gap-3.5">
+                <div
+                  id={moreModesPanelId}
+                  className={cn(
+                    "flex flex-col gap-3 sm:gap-3.5",
+                    !showPhoneSetup && "max-sm:hidden",
+                  )}
+                >
                   <GauntletRow variant={variant} onPlay={startGauntletRung} />
                   <button
                     type="button"
@@ -756,17 +837,38 @@ export function LobbyForm({ roomInvite, initialOnlineSetup, onStart, onReplayTut
             </>
           )}
 
+          {!invite.present && (
+            <button
+              type="button"
+              aria-expanded={phoneCustomSetupOpen}
+              aria-controls={customSetupPanelId}
+              onClick={() => setPhoneCustomSetupOpen((open) => !open)}
+              className="flex min-h-11 w-full items-center justify-center gap-1.5 px-4 text-sm font-medium text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1 sm:hidden"
+            >
+              <span>{t("lobby.customSetup")}</span>
+              <ChevronDown
+                className={cn(
+                  "size-4 shrink-0 transition-transform",
+                  phoneCustomSetupOpen && "rotate-180",
+                )}
+                aria-hidden="true"
+              />
+            </button>
+          )}
+
           {gameMode === GameModes.ONLINE && (
-            <OnlineMatchSection
-              playerCount={online ? playerCount : null}
-              onlineAction={onlineAction}
-              explainedAction={explainedAction}
-              onChooseAction={chooseOnlineAction}
-              deadReason={actionDeadReason}
-              onlineRoomId={onlineRoomId}
-              onRoomIdChange={setOnlineRoomId}
-              roomFieldError={roomFieldError}
-            />
+            <div className={cn(!showPhoneSetup && "max-sm:hidden")}>
+              <OnlineMatchSection
+                playerCount={online ? playerCount : null}
+                onlineAction={onlineAction}
+                explainedAction={explainedAction}
+                onChooseAction={chooseOnlineAction}
+                deadReason={actionDeadReason}
+                onlineRoomId={onlineRoomId}
+                onRoomIdChange={setOnlineRoomId}
+                roomFieldError={roomFieldError}
+              />
+            </div>
           )}
 
           </div>
@@ -780,6 +882,7 @@ export function LobbyForm({ roomInvite, initialOnlineSetup, onStart, onReplayTut
           startReasonId={startReasonId}
           startReason={startReason}
           onlineUnavailable={onlineUnavailable}
+          hideOnPhone={!showPhoneSetup}
           autoFocusStart={autoFocusStart}
           startRecovery={
             invite.present && gameMode === GameModes.ONLINE && (serverDown || offline) ? (
@@ -1244,6 +1347,7 @@ function LobbyCardFooter({
   startReasonId,
   startReason,
   onlineUnavailable,
+  hideOnPhone,
   autoFocusStart,
   startRecovery,
 }: {
@@ -1255,6 +1359,7 @@ function LobbyCardFooter({
   startReasonId: string;
   startReason: string | null;
   onlineUnavailable: boolean;
+  hideOnPhone: boolean;
   autoFocusStart?: boolean;
   startRecovery?: React.ReactNode;
 }) {
@@ -1277,6 +1382,7 @@ function LobbyCardFooter({
         "landscape-short:border-t landscape-short:border-border/60",
         "landscape-short:bg-background/80 landscape-short:backdrop-blur-md",
         "landscape-short:pb-[max(1.25rem,var(--inset-bottom))]",
+        hideOnPhone && "max-sm:hidden",
       )}
     >
       <Button

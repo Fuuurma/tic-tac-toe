@@ -150,6 +150,11 @@ export const es: Record<StringKey, string> = {
   "lobby.defaultAI": "IA",
   "lobby.defaultPlayer2": "Jugador 2",
   "lobby.moreModes": "Más modos",
+  "lobby.playNow": "Jugar ahora",
+  "lobby.playFriend": "Jugar con un amigo",
+  "lobby.sameDevice": "Mismo dispositivo",
+  "lobby.createInvite": "Crear invitación",
+  "lobby.customSetup": "Personalizar",
 
   "gauntlet.title": "Escalera",
   "gauntlet.next": "{variant} · siguiente: {tier}",

@@ -89,6 +89,18 @@ describe("LobbyForm daily puzzle", () => {
     expect(payload.turnDurationMs).not.toBeNull();
   });
 
+  it("keeps the daily share control beside the daily journey row", () => {
+    render(<LobbyForm onStart={vi.fn()} />);
+
+    const playFriend = screen.getByRole("button", { name: "Play a friend" });
+    const daily = screen.getByRole("button", { name: "Daily puzzle" });
+    const share = screen.getByRole("button", { name: "Share today's puzzle" });
+
+    expect(playFriend.compareDocumentPosition(daily) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(share).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: "Daily puzzle" })).toHaveLength(1);
+  });
+
   it("surfaces the same name error as the Master Challenge row", () => {
     const onStart = vi.fn();
     render(<LobbyForm onStart={onStart} />);

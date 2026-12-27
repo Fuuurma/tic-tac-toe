@@ -149,6 +149,11 @@ export const en = {
   "lobby.defaultAI": "AI",
   "lobby.defaultPlayer2": "Player 2",
   "lobby.moreModes": "More modes",
+  "lobby.playNow": "Play now",
+  "lobby.playFriend": "Play a friend",
+  "lobby.sameDevice": "Same device",
+  "lobby.createInvite": "Create invite",
+  "lobby.customSetup": "Custom setup",
 
   "gauntlet.title": "Gauntlet",
   "gauntlet.next": "{variant} · next: {tier}",

@@ -79,6 +79,19 @@ describe("LobbyForm more modes disclosure", () => {
     }
   });
 
+  it("keeps More modes reachable behind the Custom setup control", () => {
+    render(<LobbyForm onStart={vi.fn()} />);
+
+    const customSetup = screen.getByRole("button", { name: "Custom setup" });
+    expect(customSetup.getAttribute("aria-expanded")).toBe("false");
+
+    fireEvent.click(customSetup);
+    expect(customSetup.getAttribute("aria-expanded")).toBe("true");
+
+    fireEvent.click(moreModesTrigger());
+    expect(screen.getByRole("button", { name: /gauntlet/i })).toBeTruthy();
+  });
+
   it("collapses again after a vs Friend round trip", () => {
     render(<LobbyForm onStart={vi.fn()} />);
     fireEvent.click(moreModesTrigger());

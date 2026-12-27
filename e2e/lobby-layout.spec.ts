@@ -2,19 +2,19 @@ import { expect, test } from "./fixtures";
 
 test.use({ viewport: { width: 390, height: 844 } });
 
-test("phone lobby fits one screen: daily puzzle, More modes and Start are all in the viewport", async ({
+test("phone lobby is a three-journey screen: Play now, Play a friend, Daily puzzle", async ({
   page,
 }) => {
   await page.goto("/");
-  await expect(page.getByRole("radio", { name: "vs Computer", exact: true })).toBeVisible();
 
-  const viewportHeight = 844;
-  const pinned = [
+  const journeys = [
+    ["play now", page.getByRole("button", { name: "Play now" })],
+    ["play a friend", page.getByRole("button", { name: "Play a friend" })],
     ["daily puzzle", page.getByRole("button", { name: "Daily puzzle" })],
-    ["more modes", page.getByRole("button", { name: "More modes" })],
-    ["start", page.getByRole("button", { name: "Start Game" })],
   ] as const;
-  for (const [name, locator] of pinned) {
+
+  let previousBottom = 0;
+  for (const [name, locator] of journeys) {
     await expect(locator).toBeVisible();
     const box = await locator.boundingBox();
     expect(box, `${name} has a layout box`).not.toBeNull();
@@ -23,8 +23,37 @@ test("phone lobby fits one screen: daily puzzle, More modes and Start are all in
     expect(
       box!.y + box!.height,
       `${name} bottom edge is inside the viewport without scrolling`,
-    ).toBeLessThanOrEqual(viewportHeight);
+    ).toBeLessThanOrEqual(844);
+    expect(box!.y, `${name} follows the previous journey`).toBeGreaterThanOrEqual(
+      previousBottom,
+    );
+    previousBottom = box!.y + box!.height;
   }
+
+  await expect(page.getByRole("button", { name: "Share today's puzzle" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Custom setup" })).toBeVisible();
+
+  await expect(
+    page.getByRole("radio", { name: "vs Computer", exact: true }),
+  ).toBeHidden();
+  await expect(page.getByRole("button", { name: "Game options" })).toBeHidden();
+  await expect(page.getByRole("button", { name: "More modes" })).toBeHidden();
+  await expect(page.getByRole("button", { name: "Start Game" })).toBeHidden();
+
+  await page.getByRole("button", { name: "Play a friend" }).click();
+  await expect(page.getByRole("button", { name: "Same device" })).toBeVisible();
+  await expect(
+    page
+      .getByRole("button", { name: "Create invite" })
+      .or(page.getByText(/isn't available|offline/)),
+  ).toBeVisible();
+
+  await page.getByRole("button", { name: "Custom setup" }).click();
+  await expect(
+    page.getByRole("radio", { name: "vs Computer", exact: true }),
+  ).toBeVisible();
+  await expect(page.getByRole("button", { name: "More modes" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Start Game" })).toBeVisible();
 
   await page.getByRole("button", { name: "More modes" }).click();
   await expect(page.getByRole("button", { name: /gauntlet/i })).toBeVisible();
@@ -39,12 +68,19 @@ test("phone lobby fits one screen: daily puzzle, More modes and Start are all in
   ).toBeGreaterThanOrEqual(44);
 });
 
-test("phone lobby fits one screen for vs Friend too", async ({ page }) => {
+test("phone custom setup keeps the vs Friend start flow working", async ({ page }) => {
   await page.goto("/");
+  await page.getByRole("button", { name: "Custom setup" }).click();
   await page.getByRole("radio", { name: "vs Friend", exact: true }).click();
   const start = page.getByRole("button", { name: "Start Game" });
   await expect(start).toBeVisible();
   const box = await start.boundingBox();
   expect(box).not.toBeNull();
   expect(box!.y + box!.height).toBeLessThanOrEqual(844);
+});
+
+test("phone Play now starts the saved computer game in one tap", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Play now" }).click();
+  await expect(page.getByRole("group", { name: "Tic Tac Toe game board" })).toBeVisible();
 });

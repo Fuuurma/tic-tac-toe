@@ -151,19 +151,29 @@ lockup: the X knocks a gap out of the O, which fades toward the wordmark
 like the word. Never concentric (an X in a ring reads as a close button).
 No literal mini-board: it read as clip art.
 `public/favicon.svg` is the same mark.
-No uppercase eyebrow. Modes are a 3-up radio, not three equal glass
-marketing cards. Start CTA tints to the player's color.
+No uppercase eyebrow. On desktop modes are a 3-up radio, not three equal
+glass marketing cards, and the Start CTA tints to the player's color. On a
+phone the default lobby is instead a three-journey screen (see Mobile):
+Play now, Play a friend and Daily puzzle own the full-width glass rows, and
+all setup recedes behind one muted text-level Custom setup control that is
+never styled as a fourth journey row. A `?room=` invite keeps the join flow
+expanded on phones instead of the journeys.
 Who plays is one row, not two cards: your mark and name on the left, the
 opponent's on the right, "vs" between, each half opening its own form.
 Rules and clock are one summary row ("Slide · 10s", small "Rules & clock"
 label, chevron) that opens the Game options sheet — the tiles and their
 one-line descriptions earn their space there, not in the lobby stack.
-In vs Computer the stack leads with the gauntlet next-rung row and the
-Daily puzzle row; Master Challenge, Past puzzles, Puzzle Rush, Weekly
-Championship, Tournament and saved drills sit one tap deeper behind a
-single muted More modes disclosure that expands in place. The Master
+In vs Computer on desktop the stack leads with the gauntlet next-rung row
+and the Daily puzzle row; Master Challenge, Past puzzles, Puzzle Rush,
+Weekly Championship, Tournament and saved drills sit one tap deeper behind
+a single muted More modes disclosure that expands in place. The Master
 Challenge stays a compact secondary row (crown, title, chevron), not a
-marketing card: the game HUD explains the puzzle.
+marketing card: the game HUD explains the puzzle. On phones all of that,
+plus the mode radio, the Rules & clock summary and the Quick/Create/Join
+selector, waits behind Custom setup; Play a friend opens one focused
+choice with Same device and Create invite, and Create invite explains the
+existing offline or unavailable reason instead of offering a dead action
+when online play cannot run.
 
 ## Onboarding
 
@@ -231,12 +241,20 @@ zone. Primary actions live at the bottom edge with
 
 - **Shell**: full-bleed. `#main-content` pads only the safe-area insets;
   each surface brings its own `px-4` gutter and fills the height.
-- **Lobby**: no card on phones. Masthead on top, one matchup row, modes as
-  the same 3-up radio desktop uses, one game-options row, the Start CTA
-  pinned at the bottom with its disabled reason under it. In vs Computer
-  only the gauntlet and Daily puzzle rows stay visible; the other modes
-  wait behind one More modes disclosure. A first-time Computer or Friend
-  setup fits one 390x844 screen without scrolling.
+- **Lobby**: no card on phones. Masthead on top, one matchup row, then
+  exactly three full-width glass journey rows: Play now (the saved local
+  vs Computer game in one tap, no footer Start needed), Play a friend
+  (one focused choice: Same device, or Create invite with the existing
+  reason shown when online play is unavailable), and Daily puzzle with
+  its share control beside it. The mode radio, Rules & clock summary,
+  Quick/Create/Join selector and More modes row are not always-on rows:
+  they collapse behind one muted text-level Custom setup control, and
+  opening it reveals the existing setup stack with the footer Start
+  restored. Keyboard order reaches the three journeys before Custom
+  setup. A `?room=` invite keeps the join flow expanded with Join Room
+  as the primary action. The default screen fits one 390x844 viewport
+  without scrolling. At `sm` and wider the desktop lobby above is
+  unchanged.
 - **Forms are pages**: every overlay is `components/ui/sheet.tsx`. Phone
   `size="full"` is a full-height page that slides up, swipe-down on its
   header dismisses, the primary action sits in the sticky footer. Short

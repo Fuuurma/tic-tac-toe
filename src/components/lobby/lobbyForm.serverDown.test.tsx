@@ -71,6 +71,33 @@ describe("LobbyForm opened while the device is offline", () => {
   });
 });
 
+describe("LobbyForm phone friend choice while the relay is down", () => {
+  it("explains why Create invite is unavailable instead of offering it", async () => {
+    render(<LobbyForm onStart={vi.fn()} />);
+
+    await waitFor(() =>
+      expect(screen.getByRole("radio", { name: "Online" }).getAttribute("aria-disabled")).toBe("true"),
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Play a friend" }));
+
+    expect(screen.getByRole("button", { name: "Same device" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Create invite" })).toBeNull();
+    expect(screen.getByText(DOWN_REASON)).toBeTruthy();
+  });
+
+  it("keeps the generic journeys hidden behind an invite", async () => {
+    render(<LobbyForm roomInvite={roomInvite("friday-game")} onStart={vi.fn()} />);
+
+    await waitFor(() =>
+      expect(screen.getByRole("radio", { name: "Online" }).getAttribute("aria-disabled")).toBe("true"),
+    );
+
+    expect(screen.queryByRole("button", { name: "Play now" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Play a friend" })).toBeNull();
+  });
+});
+
 describe("LobbyForm with an unreachable relay", () => {
   it("starts enabled while reachability is unknown", () => {
     render(<LobbyForm onStart={vi.fn()} />);
