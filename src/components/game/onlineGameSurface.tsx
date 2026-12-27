@@ -759,7 +759,13 @@ function OnlineGameArea({
       />
 
       <div className="flex min-h-0 flex-1 flex-col justify-center max-sm:order-5">
-        <SeriesScore series={peer.state.series} role={peer.state.role} />
+        <SeriesScore
+          series={peer.state.series}
+          role={peer.state.role}
+          gameState={peer.state.gameState}
+          hostSymbol={peer.state.hostSymbol}
+          guestSymbol={peer.state.guestSymbol}
+        />
         <Board
           board={peer.state.gameState.board}
           colors={boardColors}

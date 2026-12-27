@@ -17,6 +17,7 @@ import {
   SYNC_REPLY_COOLDOWN_MS,
   type HostProtocolDeps,
 } from "./hostProtocol";
+import { leavePeerRoom } from "@/hooks/usePeerRoom";
 
 describe("recordSeriesRound", () => {
   it("increments only hostWins for a host win", () => {
@@ -211,6 +212,81 @@ describe("handleGuestMessage series tally", () => {
 
     expect(getRoom().series).toEqual({ hostWins: 1, guestWins: 1 });
   });
+
+  it("records the finished round from a snapshot after a missed gameStart", () => {
+    const { deps, getRoom } = makeGuestDeps(completedGuestGame());
+    deps.syncPendingRef.current = true;
+
+    handleGuestMessage(deps, {
+      type: "state_snapshot",
+      gameState: activeGame(),
+      symbol: PlayerSymbol.X,
+    });
+
+    expect(getRoom().series).toEqual({ hostWins: 1, guestWins: 0 });
+  });
+
+  it("records the finished round from a gameUpdate after a missed gameStart", () => {
+    const { deps, getRoom } = makeGuestDeps(
+      completedGuestGame({ winner: PlayerSymbol.O }),
+    );
+
+    handleGuestMessage(deps, {
+      type: "gameUpdate",
+      gameState: activeGame(),
+    });
+
+    expect(getRoom().series).toEqual({ hostWins: 0, guestWins: 1 });
+  });
+
+  it("records the finished round from a joined frame after a missed gameStart", () => {
+    const { deps, getRoom } = makeGuestDeps(completedGuestGame());
+
+    handleGuestMessage(deps, {
+      type: "joined",
+      symbol: PlayerSymbol.X,
+      color: Color.BLUE,
+      gameState: activeGame(),
+    });
+
+    expect(getRoom().series).toEqual({ hostWins: 1, guestWins: 0 });
+  });
+
+  it("counts a repeated frame for the same new game only once", () => {
+    const { deps, getRoom } = makeGuestDeps(completedGuestGame());
+
+    handleGuestMessage(deps, {
+      type: "gameStart",
+      symbol: PlayerSymbol.X,
+      gameState: activeGame(),
+    });
+    handleGuestMessage(deps, {
+      type: "gameUpdate",
+      gameState: activeGame(),
+    });
+    handleGuestMessage(deps, {
+      type: "gameStart",
+      symbol: PlayerSymbol.X,
+      gameState: activeGame(),
+    });
+
+    expect(getRoom().series).toEqual({ hostWins: 1, guestWins: 0 });
+  });
+
+  it("does not record a round whose optimistic winning move the host rejected", () => {
+    const { deps, getRoom } = makeGuestDeps(
+      completedGuestGame({ winner: PlayerSymbol.O }),
+    );
+    deps.pendingGuestStateRef.current = activeGame();
+
+    handleGuestMessage(deps, {
+      type: "gameUpdate",
+      gameState: activeGame(),
+    });
+
+    expect(getRoom().series).toBeUndefined();
+    expect(getRoom().messageKey).toBe("peer.moveRejected");
+  });
 });
 
 function makeHostDeps(game: GameState) {
@@ -272,5 +348,59 @@ describe("host rematch series tally", () => {
     handleHostMessage(deps, { type: "rematchAccept" });
 
     expect(getRoom().series).toBeUndefined();
+  });
+});
+
+describe("host and guest series tallies", () => {
+  it("agree after two rounds with swapped symbols", () => {
+    const guest = makeGuestDeps(completedGuestGame({ winner: PlayerSymbol.X }));
+    const host = makeHostDeps(completedHostGame(PlayerSymbol.X));
+
+    handleGuestMessage(guest.deps, {
+      type: "gameStart",
+      symbol: PlayerSymbol.X,
+      gameState: activeGame(),
+    });
+    handleHostMessage(host.deps, { type: "rematchAccept" });
+
+    expect(guest.getRoom().series).toEqual({ hostWins: 1, guestWins: 0 });
+    expect(host.getRoom().series).toEqual(guest.getRoom().series);
+
+    guest.deps.stateRef.current = completedGuestGame({ winner: PlayerSymbol.X });
+    handleGuestMessage(guest.deps, {
+      type: "gameStart",
+      symbol: PlayerSymbol.O,
+      gameState: activeGame(),
+    });
+
+    host.deps.stateRef.current = completedHostGame(PlayerSymbol.X);
+    host.deps.hostSymbolRef.current = PlayerSymbol.O;
+    host.deps.rematchPendingRef.current = true;
+    handleHostMessage(host.deps, { type: "rematchAccept" });
+
+    expect(guest.getRoom().series).toEqual({ hostWins: 1, guestWins: 1 });
+    expect(host.getRoom().series).toEqual(guest.getRoom().series);
+  });
+
+  it("resets when the local player leaves the room", () => {
+    let roomState = {
+      series: { hostWins: 2, guestWins: 1 },
+    } as PeerRoomState;
+
+    leavePeerRoom({
+      setReaction: vi.fn(),
+      teardown: vi.fn(),
+      pausedRef: { current: true },
+      setPausedState: vi.fn(),
+      hostPausedRef: { current: true },
+      setHostPausedState: vi.fn(),
+      resetRoomScopedRefs: vi.fn(),
+      setState: (updater) => {
+        roomState =
+          typeof updater === "function" ? updater(roomState) : updater;
+      },
+    });
+
+    expect(roomState.series).toEqual(EMPTY_SERIES);
   });
 });

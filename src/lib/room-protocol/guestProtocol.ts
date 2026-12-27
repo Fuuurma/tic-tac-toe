@@ -116,13 +116,13 @@ export function handleGuestMessage(deps: GuestProtocolDeps, message: PeerMessage
       const previousGameStatus = stateRef.current.gameStatus;
       const previousWinner = stateRef.current.winner;
       const previousGuestSymbol = guestSymbolRef.current;
-      const isRematchGameStart =
-        message.type === "gameStart" &&
-        previousGameStatus === GameStatus.COMPLETED &&
-        previousGuestSymbol !== null;
       const pending = pendingGuestStateRef.current;
       const moveRejected =
         pending !== null && pending.moveCount === message.gameState.moveCount;
+      const startsNextRound =
+        previousGameStatus === GameStatus.COMPLETED &&
+        isGameActive(message.gameState) &&
+        !moveRejected;
       const assignedSymbol = "symbol" in message ? message.symbol : undefined;
       const timeoutName =
         message.type === "gameUpdate" ? message.timeoutName : undefined;
@@ -147,13 +147,14 @@ export function handleGuestMessage(deps: GuestProtocolDeps, message: PeerMessage
       }
       setState((prev) => {
         const localSymbol = assignedSymbol ?? prev.guestSymbol;
+        const guestSymbolBeforeRound = previousGuestSymbol ?? prev.guestSymbol;
         return {
           ...prev,
-          ...(isRematchGameStart
+          ...(startsNextRound && guestSymbolBeforeRound !== null
             ? {
                 series: recordSeriesRound(prev.series, {
-                  hostSymbol: oppositeSymbol(previousGuestSymbol),
-                  guestSymbol: previousGuestSymbol,
+                  hostSymbol: oppositeSymbol(guestSymbolBeforeRound),
+                  guestSymbol: guestSymbolBeforeRound,
                   winner: previousWinner,
                 }),
               }
