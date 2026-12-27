@@ -11,22 +11,12 @@ export type SupporterPackKind = "marks" | "themes";
 export type SupporterPack = {
   id: SupporterPackId;
   kind: SupporterPackKind;
-  name: string;
-  description: string;
 };
 
 export const SUPPORTER_PACKS: readonly SupporterPack[] = [
   {
-    id: "premium-marks",
-    kind: "marks",
-    name: "Premium marks",
-    description: "Extra mark shapes for every board.",
-  },
-  {
     id: "premium-themes",
     kind: "themes",
-    name: "Premium themes",
-    description: "Extra board color themes.",
   },
 ];
 

@@ -1,11 +1,12 @@
 import { useState, type ReactNode } from "react";
-import { Check, ChevronRight, Download, Lock, Settings2, Unlock } from "lucide-react";
+import { ChevronRight, Download, Lock, Settings2, Unlock } from "lucide-react";
 import { Sheet } from "@/components/ui/sheet";
 import { Confirm } from "@/components/game/confirm";
 import { LanguageSwitcher } from "./languageSwitcher";
 import { SoundToggle } from "./soundToggle";
 import { ThemeSegmented } from "./themeToggle";
 import { t, useStrings } from "@/i18n/language";
+import type { StringKey } from "@/i18n/en";
 import { resetStats } from "@/hooks/useGameStats";
 import {
   isIosPlatform,
@@ -17,20 +18,22 @@ import { ProgressTransferSheet } from "./progressTransferSheet";
 import { PALETTE_THEMES, type PaletteThemeId } from "@/game/palette";
 import { cn } from "@/lib/utils";
 import {
-  SUPPORTER_PACKS,
   clearActiveSupporterPack,
   clearSelectedSupporterTheme,
   clearSupporterEntitlement,
   isPackUnlocked,
-  readActiveSupporterPack,
   readSelectedSupporterTheme,
   readSupporterEntitlement,
-  writeActiveSupporterPack,
   writeSelectedSupporterTheme,
   type SupporterEntitlement,
-  type SupporterPackId,
 } from "@/lib/supporterPacks";
 import { redeemSupporterCode } from "@/lib/supporterRedemption";
+
+const THEME_LABEL_KEYS: Record<PaletteThemeId, StringKey> = {
+  classic: "settings.supporterThemeClassic",
+  sunset: "settings.supporterThemeSunset",
+  ocean: "settings.supporterThemeOcean",
+};
 
 /**
  * App preferences: the settings that are not about who is playing.
@@ -72,15 +75,13 @@ export function PreferencesSheet({
   const [entitlement, setEntitlement] = useState<SupporterEntitlement>(() =>
     readSupporterEntitlement(),
   );
-  const [activePackId, setActivePackId] = useState<SupporterPackId | null>(() =>
-    readActiveSupporterPack(),
-  );
   const [selectedTheme, setSelectedTheme] = useState<PaletteThemeId>(() =>
     readSelectedSupporterTheme(),
   );
   const [codeInput, setCodeInput] = useState("");
-  const [codeError, setCodeError] = useState<string | null>(null);
-  const [codeNotice, setCodeNotice] = useState<string | null>(null);
+  const [codeError, setCodeError] = useState<StringKey | null>(null);
+  const [codeNotice, setCodeNotice] = useState<StringKey | null>(null);
+  const themesUnlocked = isPackUnlocked(entitlement, "premium-themes");
 
   const handleResetConfirm = () => {
     resetStats();
@@ -90,7 +91,7 @@ export function PreferencesSheet({
   const handleRedeemCode = () => {
     const result = redeemSupporterCode(codeInput);
     if (!result.ok) {
-      setCodeError("That code didn’t work. Check it and try again.");
+      setCodeError("settings.supporterError");
       setCodeNotice(null);
       return;
     }
@@ -98,14 +99,7 @@ export function PreferencesSheet({
     setEntitlement(next);
     setCodeInput("");
     setCodeError(null);
-    const packName = SUPPORTER_PACKS.find(
-      (pack) => pack.id === result.packId,
-    )?.name;
-    setCodeNotice(`${packName ?? "Supporter pack"} unlocked.`);
-    if (!activePackId) {
-      setActivePackId(result.packId);
-      writeActiveSupporterPack(result.packId);
-    }
+    setCodeNotice("settings.supporterNotice");
   };
 
   const handleRemoveEntitlement = () => {
@@ -114,20 +108,13 @@ export function PreferencesSheet({
     clearActiveSupporterPack();
     setEntitlement(readSupporterEntitlement());
     setSelectedTheme("classic");
-    setActivePackId(null);
     setCodeError(null);
-    setCodeNotice("Supporter packs removed.");
-  };
-
-  const handleSelectPack = (packId: SupporterPackId) => {
-    if (!isPackUnlocked(entitlement, packId)) return;
-    setActivePackId(packId);
-    writeActiveSupporterPack(packId);
+    setCodeNotice("settings.supporterRemoved");
   };
 
   const handleSelectTheme = (themeId: PaletteThemeId) => {
     const theme = PALETTE_THEMES[themeId];
-    if (theme.premium && !isPackUnlocked(entitlement, "premium-themes")) return;
+    if (theme.premium && !themesUnlocked) return;
     setSelectedTheme(themeId);
     writeSelectedSupporterTheme(themeId);
   };
@@ -171,80 +158,69 @@ export function PreferencesSheet({
                 onClick={() => setShowTransfer(true)}
               />
             </Group>
-            <Group label="Supporter packs">
+            <Group label={t("settings.supporterTitle")}>
               <p className="m-0 mb-2 text-xs leading-relaxed text-muted-foreground">
-                Cosmetic packs for your board. Free defaults stay available for everyone.
+                {t("settings.supporterIntro")}
               </p>
-              {SUPPORTER_PACKS.map((pack) => {
-                const unlocked = isPackUnlocked(entitlement, pack.id);
-                const selected = activePackId === pack.id;
-                return (
-                  <button
-                    key={pack.id}
-                    type="button"
-                    data-pack-id={pack.id}
-                    data-pack-locked={unlocked ? "false" : "true"}
-                    data-pack-selected={selected ? "true" : "false"}
-                    aria-pressed={selected}
-                    aria-disabled={!unlocked}
-                    disabled={!unlocked}
-                    onClick={() => handleSelectPack(pack.id)}
-                    className="flex min-h-14 w-full items-center justify-between gap-3 border-b border-border/60 py-2 text-left transition-colors last:border-b-0 disabled:cursor-not-allowed disabled:opacity-70"
-                  >
-                    <span className="flex min-w-0 flex-col">
-                      <span className="text-sm font-semibold text-foreground">{pack.name}</span>
-                      <span className="text-xs text-muted-foreground">{pack.description}</span>
-                    </span>
-                    <span className="flex shrink-0 items-center gap-1 text-xs font-semibold text-muted-foreground">
-                      {unlocked ? (
-                        <>
-                          {selected ? <Check className="size-4 text-primary" aria-hidden="true" /> : null}
-                          <span>{selected ? "Selected" : "Unlocked"}</span>
-                          <Unlock className="size-3.5" aria-hidden="true" />
-                        </>
-                      ) : (
-                        <>
-                          <span>Locked</span>
-                          <Lock className="size-3.5" aria-hidden="true" />
-                        </>
-                      )}
-                    </span>
-                  </button>
-                );
-              })}
-              {isPackUnlocked(entitlement, "premium-themes") ? (
-                <div className="mt-2 flex flex-col gap-2 border-b border-border/60 pb-3">
-                  <span className="text-xs font-semibold text-muted-foreground">Board theme</span>
-                  <div className="grid grid-cols-3 gap-2">
-                    {(Object.keys(PALETTE_THEMES) as PaletteThemeId[]).map((themeId) => {
-                      const theme = PALETTE_THEMES[themeId];
-                      const locked = theme.premium && !isPackUnlocked(entitlement, "premium-themes");
-                      const isSelected = selectedTheme === themeId;
-                      return (
-                        <button
-                          key={themeId}
-                          type="button"
-                          data-theme-id={themeId}
-                          aria-pressed={isSelected}
-                          disabled={locked}
-                          onClick={() => handleSelectTheme(themeId)}
-                          className={cn(
-                            "flex min-h-10 items-center justify-center rounded-lg border px-2 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-60",
-                            isSelected
-                              ? "border-primary bg-primary/10 text-primary"
-                              : "border-border/60 text-foreground hover:border-primary/40",
-                          )}
-                        >
-                          {theme.name}
-                        </button>
-                      );
-                    })}
-                  </div>
+              <div
+                data-pack-id="premium-themes"
+                data-pack-locked={themesUnlocked ? "false" : "true"}
+                className="flex min-h-14 w-full items-center justify-between gap-3 border-b border-border/60 py-2"
+              >
+                <span className="flex min-w-0 flex-col">
+                  <span className="text-sm font-semibold text-foreground">
+                    {t("settings.supporterPackThemes")}
+                  </span>
+                  <span className="text-xs text-muted-foreground">
+                    {t("settings.supporterPackThemesDescription")}
+                  </span>
+                </span>
+                <span className="flex shrink-0 items-center gap-1 text-xs font-semibold text-muted-foreground">
+                  <span>
+                    {themesUnlocked
+                      ? t("settings.supporterStatusUnlocked")
+                      : t("settings.supporterStatusLocked")}
+                  </span>
+                  {themesUnlocked ? (
+                    <Unlock className="size-3.5" aria-hidden="true" />
+                  ) : (
+                    <Lock className="size-3.5" aria-hidden="true" />
+                  )}
+                </span>
+              </div>
+              <div className="mt-2 flex flex-col gap-2 border-b border-border/60 pb-3">
+                <span className="text-xs font-semibold text-muted-foreground">
+                  {t("settings.supporterBoardTheme")}
+                </span>
+                <div className="grid grid-cols-3 gap-2">
+                  {(Object.keys(PALETTE_THEMES) as PaletteThemeId[]).map((themeId) => {
+                    const theme = PALETTE_THEMES[themeId];
+                    const locked = theme.premium && !themesUnlocked;
+                    const isSelected = selectedTheme === themeId;
+                    return (
+                      <button
+                        key={themeId}
+                        type="button"
+                        data-theme-id={themeId}
+                        aria-pressed={isSelected}
+                        disabled={locked}
+                        onClick={() => handleSelectTheme(themeId)}
+                        className={cn(
+                          "flex min-h-10 items-center justify-center rounded-lg border px-2 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-60",
+                          isSelected
+                            ? "border-primary bg-primary/10 text-primary"
+                            : "border-border/60 text-foreground hover:border-primary/40",
+                        )}
+                      >
+                        {t(THEME_LABEL_KEYS[themeId])}
+                      </button>
+                    );
+                  })}
                 </div>
-              ) : null}
+              </div>
               <div className="mt-3 flex flex-col gap-2">
                 <label className="flex flex-col gap-1 text-xs font-semibold text-muted-foreground" htmlFor="supporter-code">
-                  Supporter code
+                  {t("settings.supporterCode")}
                 </label>
                 <div className="flex gap-2">
                   <input
@@ -257,7 +233,7 @@ export function PreferencesSheet({
                       setCodeError(null);
                       setCodeNotice(null);
                     }}
-                    placeholder="Enter code"
+                    placeholder={t("settings.supporterCodePlaceholder")}
                     autoCapitalize="characters"
                     autoCorrect="off"
                     spellCheck={false}
@@ -268,14 +244,14 @@ export function PreferencesSheet({
                     onClick={handleRedeemCode}
                     className="min-h-10 shrink-0 rounded-lg border border-border/60 px-3 text-sm font-semibold text-foreground transition hover:border-primary/40 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1"
                   >
-                    Unlock
+                    {t("settings.supporterUnlock")}
                   </button>
                 </div>
                 {codeError ? (
-                  <p role="status" className="m-0 text-xs text-destructive">{codeError}</p>
+                  <p role="status" className="m-0 text-xs text-destructive">{t(codeError)}</p>
                 ) : null}
                 {codeNotice ? (
-                  <p role="status" className="m-0 text-xs text-muted-foreground">{codeNotice}</p>
+                  <p role="status" className="m-0 text-xs text-muted-foreground">{t(codeNotice)}</p>
                 ) : null}
                 {entitlement.packs.length > 0 ? (
                   <button
@@ -283,7 +259,7 @@ export function PreferencesSheet({
                     onClick={handleRemoveEntitlement}
                     className="self-start text-xs font-semibold text-muted-foreground underline underline-offset-2 transition hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1"
                   >
-                    Remove entitlement
+                    {t("settings.supporterRemove")}
                   </button>
                 ) : null}
               </div>

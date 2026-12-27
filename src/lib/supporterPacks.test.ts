@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { AVAILABLE_COLORS } from "@/game/constants";
-import { PALETTE, PALETTE_THEMES, PREMIUM_PALETTE_THEME_IDS } from "@/game/palette";
+import { AVAILABLE_COLORS, COLOR_RGB } from "@/game/constants";
+import {
+  PALETTE,
+  PALETTE_THEMES,
+  PREMIUM_PALETTE_THEME_IDS,
+  hexToRgb,
+} from "@/game/palette";
+import { resolveSupporterCosmetics } from "./supporterCosmetics";
 import {
   PROGRESS_KEY_PREFIX,
   TRANSIENT_PROGRESS_KEYS,
@@ -109,10 +115,61 @@ describe("supporter pack model", () => {
     expect(parsed?.entries[SUPPORTER_THEME_STORAGE_KEY]).toBe("sunset");
   });
 
-  it("exposes named packs for themes and mark shapes", () => {
-    const ids = SUPPORTER_PACKS.map((pack) => pack.id);
-    expect(ids).toContain("premium-marks");
-    expect(ids).toContain("premium-themes");
+  it("lists only the visible theme pack while retired mark entitlements stay parseable", () => {
+    expect(SUPPORTER_PACKS.map((pack) => pack.id)).toEqual(["premium-themes"]);
+    expect(parseSupporterCode(formatSupporterCode(["premium-marks", "premium-themes"]))).toEqual({
+      ok: true,
+      packIds: ["premium-marks", "premium-themes"],
+    });
+  });
+});
+
+describe("supporter cosmetics resolver", () => {
+  it("resolves classic channels for missing or unreadable storage", () => {
+    for (const storage of [
+      null,
+      memoryStorage({
+        [SUPPORTER_THEME_STORAGE_KEY]: "sunset",
+        [SUPPORTER_STORAGE_KEY]: "{broken",
+      }).storage,
+      memoryStorage({
+        [SUPPORTER_THEME_STORAGE_KEY]: "not-a-theme",
+        [SUPPORTER_STORAGE_KEY]: JSON.stringify({ v: 1, packs: ["premium-themes"] }),
+      }).storage,
+    ]) {
+      const resolved = resolveSupporterCosmetics(storage);
+      expect(resolved.theme).toBe(PALETTE_THEMES.classic);
+      for (const color of AVAILABLE_COLORS) {
+        expect(resolved.colorRgb[color]).toBe(COLOR_RGB[color]);
+      }
+    }
+  });
+
+  it("resolves a premium selection only while premium-themes is unlocked", () => {
+    const { storage } = memoryStorage();
+    writeSelectedSupporterTheme("sunset", storage);
+    expect(resolveSupporterCosmetics(storage).theme).toBe(PALETTE_THEMES.classic);
+
+    const legacyOnly = memoryStorage({
+      [SUPPORTER_THEME_STORAGE_KEY]: "ocean",
+      [SUPPORTER_STORAGE_KEY]: JSON.stringify({ v: 1, packs: ["premium-marks"] }),
+    });
+    expect(resolveSupporterCosmetics(legacyOnly.storage).theme).toBe(PALETTE_THEMES.classic);
+
+    grantSupporterCode(
+      formatSupporterCode(["premium-marks", "premium-themes"]),
+      storage,
+    );
+    expect(resolveSupporterCosmetics(storage).theme).toBe(PALETTE_THEMES.sunset);
+    const resolved = resolveSupporterCosmetics(storage);
+    for (const color of AVAILABLE_COLORS) {
+      expect(resolved.colorRgb[color]).toBe(
+        hexToRgb(PALETTE_THEMES.sunset.colors[color].chip).join(" "),
+      );
+    }
+
+    writeSelectedSupporterTheme("ocean", storage);
+    expect(resolveSupporterCosmetics(storage).theme).toBe(PALETTE_THEMES.ocean);
   });
 });
 

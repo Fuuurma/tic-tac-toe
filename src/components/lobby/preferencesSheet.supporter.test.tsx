@@ -34,7 +34,7 @@ function memoryStorage(initial: Record<string, string> = {}) {
 }
 
 describe("PreferencesSheet supporter packs", () => {
-  it("shows premium packs locked without an entitlement", () => {
+  it("shows the theme pack locked without an entitlement and drops the retired marks promise", () => {
     const html = renderToString(
       createElement(PreferencesSheet, {
         isOpen: true,
@@ -43,10 +43,12 @@ describe("PreferencesSheet supporter packs", () => {
       }),
     );
     expect(html).toContain("Supporter packs");
-    expect(html).toContain("Premium marks");
     expect(html).toContain("Premium themes");
+    expect(html).not.toContain("Premium marks");
+    expect(html).not.toContain("data-pack-id=\"premium-marks\"");
     expect(html).toContain("Locked");
     expect(html).toContain("data-pack-locked=\"true\"");
+    expect(html).not.toContain("data-pack-selected");
   });
 
   it("shows the code-entry seam as the grant path", () => {

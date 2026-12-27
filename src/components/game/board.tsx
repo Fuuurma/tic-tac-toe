@@ -1,7 +1,8 @@
 import { memo, useEffect, useMemo, useRef, useState } from "react";
-import { COLOR_RGB, Color, PlayerSymbol, SymbolShape } from "@/game/constants";
+import { Color, PlayerSymbol, SymbolShape } from "@/game/constants";
 import { deriveBoardCues, playBoardCues } from "@/lib/gameSound";
 import { loadPreferences } from "@/lib/preferences";
+import { resolveSupporterCosmetics, type SupporterCosmetics } from "@/lib/supporterCosmetics";
 import { BoardCell } from "./boardCell";
 import { t, useStrings } from "@/i18n/language";
 
@@ -29,6 +30,7 @@ interface BoardProps {
   onCancelSelection?: () => void;
   /** Fade retired marks out instead of removing them in a single frame. */
   showVanish?: boolean;
+  cosmetics?: SupporterCosmetics;
   onCellClick: (index: number) => void;
 }
 
@@ -62,10 +64,15 @@ export const Board = memo(function Board({
   targetsAreSlides,
   onCancelSelection,
   showVanish,
+  cosmetics,
   onCellClick,
 }: BoardProps) {
   // Own subscription: memo would otherwise hold the old group label.
   useStrings();
+  const [mountedCosmetics] = useState<SupporterCosmetics>(() =>
+    resolveSupporterCosmetics(),
+  );
+  const activeCosmetics = cosmetics ?? mountedCosmetics;
   const [hovered, setHovered] = useState<number | null>(null);
   const [rovingIndex, setRovingIndex] = useState(() => initialRovingIndex(board, disabled));
   const isMoveLocked = !disabled && moveLocked === true;
@@ -197,6 +204,7 @@ export const Board = memo(function Board({
         // column, and the landscape variant in index.css restates it for the
         // side-by-side layout, where the HUD no longer consumes any of it.
         className="no-touch-select relative mx-auto aspect-square w-full max-w-[var(--board-max)] glass-well rounded-2xl p-2.5 sm:p-3.5"
+        data-palette-theme={activeCosmetics.theme.id}
       >
         <div
           role="group"
@@ -207,7 +215,7 @@ export const Board = memo(function Board({
           onFocus={handleBoardFocus}
           style={
             previewColor
-              ? ({ "--player-color": COLOR_RGB[previewColor] } as React.CSSProperties)
+              ? ({ "--player-color": activeCosmetics.colorRgb[previewColor] } as React.CSSProperties)
               : undefined
           }
         >
@@ -235,6 +243,7 @@ export const Board = memo(function Board({
                     previewPlayer={previewPlayer}
                     previewColor={previewColor}
                     previewShape={previewShape}
+                    colorRgb={activeCosmetics.colorRgb}
                     isHint={hintIndex === index}
                     isSelectable={!disabled && !isMoveLocked && (selectableIndices?.includes(index) ?? false)}
                     isSelected={selectedIndex === index}

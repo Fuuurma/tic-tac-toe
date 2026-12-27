@@ -31,6 +31,7 @@ interface BoardCellProps {
   slideTarget?: boolean;
   /** Let a retired mark fade out instead of vanishing in one frame. */
   showVanish?: boolean;
+  colorRgb?: Record<Color, string>;
   tabIndex: number;
   onClick: (index: number) => void;
   onHover?: (index: number | null) => void;
@@ -95,6 +96,7 @@ export const BoardCell = memo(
     useStrings();
     const ghost = useVanishGhost(props.showVanish ?? false, props.value, props.valueShape, props.valueColor);
     const { index, value, valueShape, isNextToRemove, isDisabled, isMoveLocked, disabledReason, isHint, onClick, onHover } = props;
+    const colorRgb = props.colorRgb ?? COLOR_RGB;
 
     return (
       <button
@@ -125,11 +127,11 @@ export const BoardCell = memo(
         style={
           value && props.valueColor
             ? ({
-                "--cell-rgb": COLOR_RGB[props.valueColor],
+                "--cell-rgb": colorRgb[props.valueColor],
                 // The board sets --player-color to the NEXT player, for the hover
                 // preview. A winning cell must light in the colour of the mark it
                 // holds, which is the winner's.
-                ...(props.isWinningCell ? { "--player-color": COLOR_RGB[props.valueColor] } : {}),
+                ...(props.isWinningCell ? { "--player-color": colorRgb[props.valueColor] } : {}),
               } as React.CSSProperties)
             : undefined
         }

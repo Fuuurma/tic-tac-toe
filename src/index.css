@@ -262,6 +262,70 @@
   --color-overlay-scrim: oklch(0 0 0 / 0.5);
 }
 
+[data-palette-theme="sunset"] {
+  --color-blue-500: #3b6fd4;
+  --color-green-500: #5a9e6f;
+  --color-yellow-500: #f0b429;
+  --color-orange-500: #ef6a3c;
+  --color-red-500: #e84a3a;
+  --color-pink-500: #e85d8a;
+  --color-purple-500: #8a5cc8;
+  --color-gray-500: #7a746d;
+  --color-mark-blue: #2f5fc4;
+  --color-mark-green: #3f8558;
+  --color-mark-yellow: #d89a10;
+  --color-mark-orange: #d95424;
+  --color-mark-red: #d63a2a;
+  --color-mark-pink: #d04676;
+  --color-mark-purple: #7447b5;
+  --color-mark-gray: #5f5952;
+  --mark-casing-yellow: #8a6208;
+}
+
+:root[data-theme="dark"] [data-palette-theme="sunset"] {
+  --color-mark-blue: #3b6fd4;
+  --color-mark-green: #5a9e6f;
+  --color-mark-yellow: #f0b429;
+  --color-mark-orange: #ef6a3c;
+  --color-mark-red: #e84a3a;
+  --color-mark-pink: #e85d8a;
+  --color-mark-purple: #8a5cc8;
+  --color-mark-gray: #7a746d;
+  --mark-casing-yellow: transparent;
+}
+
+[data-palette-theme="ocean"] {
+  --color-blue-500: #1a8fb5;
+  --color-green-500: #2fa87a;
+  --color-yellow-500: #d9c24a;
+  --color-orange-500: #e08a4a;
+  --color-red-500: #e06a6a;
+  --color-pink-500: #d97a9a;
+  --color-purple-500: #6a7fd4;
+  --color-gray-500: #6f7f86;
+  --color-mark-blue: #127a9c;
+  --color-mark-green: #1f8f66;
+  --color-mark-yellow: #c4a91e;
+  --color-mark-orange: #c96f2d;
+  --color-mark-red: #cc5555;
+  --color-mark-pink: #c46284;
+  --color-mark-purple: #556ac0;
+  --color-mark-gray: #55656c;
+  --mark-casing-yellow: #8a7408;
+}
+
+:root[data-theme="dark"] [data-palette-theme="ocean"] {
+  --color-mark-blue: #1a8fb5;
+  --color-mark-green: #2fa87a;
+  --color-mark-yellow: #d9c24a;
+  --color-mark-orange: #e08a4a;
+  --color-mark-red: #e06a6a;
+  --color-mark-pink: #d97a9a;
+  --color-mark-purple: #6a7fd4;
+  --color-mark-gray: #6f7f86;
+  --mark-casing-yellow: transparent;
+}
+
 html,
 body,
 #root {
