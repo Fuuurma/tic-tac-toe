@@ -44,7 +44,7 @@ function isParticipant(value: unknown): value is Match["host"] {
   );
 }
 
-function isValidWsUrlValue(wsUrl: unknown): boolean {
+function isValidWsUrlValue(wsUrl: unknown): wsUrl is string | undefined {
   if (wsUrl === undefined) return true;
   if (typeof wsUrl !== "string") return false;
   try {
