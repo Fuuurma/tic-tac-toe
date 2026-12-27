@@ -170,6 +170,13 @@ export const es: Record<StringKey, string> = {
   "puzzleOffer.target": "Tu amigo lo resolvió en {count} jugadas. ¿Puedes superarlo?",
   "puzzleOffer.target_one": "Tu amigo lo resolvió en {count} jugada. ¿Puedes superarlo?",
 
+  "playOffer.title": "Partida compartida",
+  "playOffer.body": "Una partida de {variant} que alguien ha compartido contigo. Le toca a {side}.",
+  "playOffer.play": "Continuar la partida",
+  "playOffer.invalidTitle": "Este enlace de partida no es válido",
+  "playOffer.invalidBody":
+    "Puede estar incompleto o desactualizado. El lobby de abajo funciona con normalidad.",
+
   "duel.won": "Has ganado en {count} jugadas.",
   "duel.won_one": "Has ganado en {count} jugada.",
   "duel.beat": "Has ganado en {count} jugadas y has superado las {target} de tu amigo.",
