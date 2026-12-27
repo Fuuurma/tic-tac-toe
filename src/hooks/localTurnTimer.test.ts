@@ -4,7 +4,9 @@ import { freshGameState, makeMove } from "@/game/logic";
 import type { GameState } from "@/game/logic";
 import {
   commitLocalMove,
+  getTurnTimeRemainingForDisplay,
   startLocalTurnTimer,
+  subscribeTurnTimeRemainingForDisplay,
   type LocalTurnTimerDeps,
 } from "./localTurnTimer";
 
@@ -29,20 +31,24 @@ function activeGame(overrides: Partial<GameState> = {}): GameState {
 }
 
 function makeDeps(game: GameState) {
+  const commit = (
+    updater: Parameters<LocalTurnTimerDeps["setGameState"]>[0],
+  ) => {
+    // Committed state lands in the ref — mirrors the hook's
+    // post-render effect that syncs gameStateRef.
+    deps.stateRef.current =
+      typeof updater === "function"
+        ? updater(deps.stateRef.current)
+        : updater;
+  };
+  const setGameState = vi.fn(commit);
   const deps: LocalTurnTimerDeps = {
     stateRef: { current: game },
     tickRef: { current: null },
     pausedRef: { current: false },
-    setGameState: (updater) => {
-      // Committed state lands in the ref — mirrors the hook's
-      // post-render effect that syncs gameStateRef.
-      deps.stateRef.current =
-        typeof updater === "function"
-          ? updater(deps.stateRef.current)
-          : updater;
-    },
+    setGameState,
   };
-  return { deps, getGame: () => deps.stateRef.current };
+  return { deps, setGameState, getGame: () => deps.stateRef.current };
 }
 
 beforeEach(() => {
@@ -209,5 +215,67 @@ describe("clockless games (turnDurationMs null)", () => {
     startLocalTurnTimer(deps);
     vi.advanceTimersByTime(3_000);
     expect(getGame().turnTimeRemaining).toBeUndefined();
+  });
+});
+
+describe("startLocalTurnTimer display ticks", () => {
+  it("keeps the committed state identity stable without committing on live ticks", () => {
+    const start = activeGame({
+      turnTimeRemaining: 5_000,
+      turnDeadlineAt: Date.now() + 5_000,
+    });
+    const { deps, setGameState, getGame } = makeDeps(start);
+
+    startLocalTurnTimer(deps);
+    vi.advanceTimersByTime(1_000);
+    expect(getGame()).toBe(start);
+    expect(setGameState).not.toHaveBeenCalled();
+
+    vi.advanceTimersByTime(1_000);
+    expect(getGame()).toBe(start);
+    expect(setGameState).not.toHaveBeenCalled();
+  });
+
+  it("publishes every second of remaining time to display subscribers", () => {
+    const start = activeGame({
+      turnTimeRemaining: 5_000,
+      turnDeadlineAt: Date.now() + 5_000,
+    });
+    const { deps, getGame } = makeDeps(start);
+    const seen: Array<number | undefined> = [];
+    const unsubscribe = subscribeTurnTimeRemainingForDisplay(() => {
+      seen.push(getTurnTimeRemainingForDisplay(getGame()));
+    });
+
+    try {
+      startLocalTurnTimer(deps);
+      vi.advanceTimersByTime(1_000);
+      expect(getTurnTimeRemainingForDisplay(start)).toBe(4_000);
+      vi.advanceTimersByTime(1_000);
+      expect(getTurnTimeRemainingForDisplay(start)).toBe(3_000);
+    } finally {
+      unsubscribe();
+    }
+
+    expect(seen).toEqual([4_000, 3_000]);
+    expect(getGame()).toBe(start);
+  });
+
+  it("rebuilds a missing absolute deadline and still expires on it", () => {
+    const start = activeGame({
+      turnTimeRemaining: 3_000,
+      turnDeadlineAt: undefined,
+    });
+    const { deps, setGameState, getGame } = makeDeps(start);
+
+    startLocalTurnTimer(deps);
+    vi.advanceTimersByTime(2_000);
+    expect(getGame()).toBe(start);
+    expect(getGame().moveCount).toBe(0);
+    expect(setGameState).not.toHaveBeenCalled();
+
+    vi.advanceTimersByTime(2_000);
+    expect(getGame().moveCount).toBe(1);
+    expect(getGame().turnNotice).toBe("Ada ran out of time");
   });
 });
