@@ -7,6 +7,7 @@ import {
   type OpeningOutcome,
   type OpeningSymmetry,
 } from "@/game/openings";
+import { useSolverReady } from "@/hooks/useSolverReady";
 import {
   summarizeVariantMastery,
   type OpeningMasteryStore,
@@ -114,12 +115,13 @@ export function OpeningCompass({
   const labels: OpeningCompassLabels = { ...DEFAULT_LABELS, ...labelOverrides };
   const [variant, setVariant] = useState<GameVariant>(initialVariant);
   const [selectedCell, setSelectedCell] = useState<number | null>(null);
+  const solverReady = useSolverReady(variant);
 
-  const atlas = useMemo(() => buildOpeningAtlas(variant), [variant]);
+  const atlas = useMemo(() => buildOpeningAtlas(variant), [variant, solverReady]);
   const replies = useMemo(
     () =>
       selectedCell === null ? [] : evaluateReplies(variant, selectedCell),
-    [variant, selectedCell],
+    [variant, selectedCell, solverReady],
   );
   const masterySummary = useMemo(
     () => (mastery ? summarizeVariantMastery(mastery, variant) : null),

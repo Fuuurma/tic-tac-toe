@@ -16,10 +16,11 @@ import {
 } from "@/game/constants";
 import { createInitialGameState, isGameActive, makeMove, type GameState } from "@/game/logic";
 import { encodePuzzle } from "@/game/puzzleCode";
-import { solve } from "@/game/solver";
+import { buildTables, solve, type SolverTables } from "@/game/solver";
 import { setLocale } from "@/i18n/language";
 import { IDENTITY_STORAGE_KEYS } from "@/lib/identity";
 import { saveLocalGameSnapshot } from "@/lib/localGameSnapshot";
+import { readMistakeDrills } from "@/lib/mistakeDrills";
 
 vi.mock("@/components/backgroundPattern", () => ({ BackgroundPattern: () => null }));
 vi.mock("@/hooks/usePlayerCount", () => ({
@@ -49,6 +50,29 @@ vi.stubGlobal(
 
 const { SolverReviewStrip } = await import("./solverReview");
 const { default: App } = await import("../App");
+
+interface StubWorker {
+  onmessage: ((event: { data: { variant: GameVariant; tables: SolverTables } }) => void) | null;
+  onerror: ((event: unknown) => void) | null;
+  posted: unknown[];
+}
+
+const stubWorkers = (): StubWorker[] => {
+  const instances: StubWorker[] = [];
+  class MockWorker implements StubWorker {
+    onmessage: StubWorker["onmessage"] = null;
+    onerror: StubWorker["onerror"] = null;
+    posted: unknown[] = [];
+    constructor() {
+      instances.push(this);
+    }
+    postMessage(message: unknown) {
+      this.posted.push(message);
+    }
+  }
+  vi.stubGlobal("Worker", MockWorker);
+  return instances;
+};
 
 const BLUNDER_GAME = [1, 4, 3, 2, 0, 6];
 const CLEAN_GAME = [1, 3, 0, 4, 2];
@@ -133,6 +157,7 @@ afterEach(() => {
   cleanup();
   vi.useRealTimers();
   vi.restoreAllMocks();
+  vi.stubGlobal("Worker", undefined);
   setLocale("en");
 });
 
@@ -210,6 +235,36 @@ describe("SolverReviewStrip", () => {
     );
     expect(verdict.className).not.toContain("line-clamp");
   });
+
+  it("fills the review and saves drills once the Worker delivers tables", async () => {
+    const instances = stubWorkers();
+    vi.resetModules();
+    const { SolverReviewStrip: FreshStrip } = await import("./solverReview");
+
+    const start = newGame(GameVariants.VANISH, GameModes.VS_COMPUTER);
+    start.players[PlayerSymbol.O].type = PlayerTypes.COMPUTER;
+    const view = render(<FreshStrip gameState={start} />);
+    let state = start;
+    for (const cell of BLUNDER_GAME) {
+      state = after(state, cell);
+      view.rerender(<FreshStrip gameState={state} />);
+    }
+
+    expect(review()).toBeNull();
+    expect(readMistakeDrills()).toEqual([]);
+
+    const { tables } = buildTables(GameVariants.VANISH);
+    act(() => {
+      instances[0]?.onmessage?.({
+        data: { variant: GameVariants.VANISH, tables },
+      });
+    });
+
+    expect(
+      within(review()!).getByText("Decisive move: #3 by Ada (Blunder)"),
+    ).toBeTruthy();
+    expect(readMistakeDrills().length).toBeGreaterThan(0);
+  }, 30_000);
 });
 
 describe("the local game-over surface", () => {
