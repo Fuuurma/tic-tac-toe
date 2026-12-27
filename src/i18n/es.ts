@@ -223,6 +223,9 @@ export const es: Record<StringKey, string> = {
     "Las victorias, derrotas y rachas de este dispositivo vuelven a cero.",
   "settings.resetRecordConfirm": "Reiniciar",
   "settings.privacy": "Privacidad",
+  "settings.usageAnalytics": "Recuentos anónimos de uso",
+  "settings.usageAnalyticsDescription":
+    "Solo se guardan en este dispositivo recuentos anónimos de cómo se usa el juego y se envían como totales.",
   "settings.transferTitle": "Transferir progreso",
   "settings.transferExportTitle": "Exportar",
   "settings.transferExportHint":

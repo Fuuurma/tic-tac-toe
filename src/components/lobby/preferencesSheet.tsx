@@ -28,6 +28,7 @@ import {
   type SupporterEntitlement,
 } from "@/lib/supporterPacks";
 import { redeemSupporterCode } from "@/lib/supporterRedemption";
+import { flushUsage, isUsageOptedIn, setUsageOptedIn } from "@/lib/usageCounter";
 
 const THEME_LABEL_KEYS: Record<PaletteThemeId, StringKey> = {
   classic: "settings.supporterThemeClassic",
@@ -78,6 +79,7 @@ export function PreferencesSheet({
   const [selectedTheme, setSelectedTheme] = useState<PaletteThemeId>(() =>
     readSelectedSupporterTheme(),
   );
+  const [usageEnabled, setUsageEnabled] = useState(() => isUsageOptedIn());
   const [codeInput, setCodeInput] = useState("");
   const [codeError, setCodeError] = useState<StringKey | null>(null);
   const [codeNotice, setCodeNotice] = useState<StringKey | null>(null);
@@ -110,6 +112,13 @@ export function PreferencesSheet({
     setSelectedTheme("classic");
     setCodeError(null);
     setCodeNotice("settings.supporterRemoved");
+  };
+
+  const handleUsageToggle = () => {
+    const next = !usageEnabled;
+    setUsageEnabled(next);
+    setUsageOptedIn(next);
+    if (next) void flushUsage();
   };
 
   const handleSelectTheme = (themeId: PaletteThemeId) => {
@@ -279,6 +288,35 @@ export function PreferencesSheet({
               ) : showIosGuidance ? (
                 <IosInstallGuidance />
               ) : null}
+              <div className="flex min-h-14 w-full items-center justify-between gap-3 border-b border-border/60 py-2">
+                <span className="flex min-w-0 flex-col">
+                  <span className="text-sm font-semibold text-foreground">
+                    {t("settings.usageAnalytics")}
+                  </span>
+                  <span className="text-xs leading-relaxed text-muted-foreground">
+                    {t("settings.usageAnalyticsDescription")}
+                  </span>
+                </span>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={usageEnabled}
+                  aria-label={t("settings.usageAnalytics")}
+                  onClick={handleUsageToggle}
+                  className={cn(
+                    "relative h-6 w-11 shrink-0 rounded-full transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1",
+                    usageEnabled ? "bg-primary" : "bg-border",
+                  )}
+                >
+                  <span
+                    aria-hidden="true"
+                    className={cn(
+                      "absolute top-0.5 size-5 rounded-full bg-background shadow transition",
+                      usageEnabled ? "left-[1.375rem]" : "left-0.5",
+                    )}
+                  />
+                </button>
+              </div>
               <LinkRow label={t("settings.privacy")} href="/privacy.html" />
             </Group>
           </div>

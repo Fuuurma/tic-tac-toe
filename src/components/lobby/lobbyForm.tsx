@@ -1,4 +1,4 @@
-import { useCallback, useId, useMemo, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useState } from "react";
 import {
   COPY_FLASH_MS,
   TURN_DURATION_MS,
@@ -86,6 +86,7 @@ import { NO_ROOM_INVITE, ROOM_ID_PATTERN, normalizeRoomId, type RoomInvite } fro
 import { handleRadioGroupKeyDown } from "@/lib/radioGroup";
 import { usePlayerCount, type PlayerCount } from "@/hooks/usePlayerCount";
 import { pickerTileClass } from "@/lib/pickerClasses";
+import { recordUsage } from "@/lib/usageCounter";
 
 /** The lobby's name for the app's launch configuration; declared once in
  *  game/constants.ts as `GameSetup` (it had been a byte-identical second
@@ -274,6 +275,9 @@ const lobbyStartGate = ({
 export function LobbyForm({ roomInvite, initialOnlineSetup, onStart, onReplayTutorial, autoFocusStart }: LobbyFormProps) {
   // Subscribes so a language switch re-renders the whole form.
   useStrings();
+  useEffect(() => {
+    recordUsage("app_started");
+  }, []);
   const invite = roomInvite ?? NO_ROOM_INVITE;
   const onlineDraft = initialOnlineSetup?.gameMode === GameModes.ONLINE ? initialOnlineSetup : null;
   const {
@@ -411,15 +415,18 @@ export function LobbyForm({ roomInvite, initialOnlineSetup, onStart, onReplayTut
   const startGame = useCallback(() => startPayload(payload), [startPayload, payload]);
 
   const startGauntletRung = useCallback(
-    (tier: AI_DifficultyType) =>
-      startPayload({
+    (tier: AI_DifficultyType) => {
+      const started = startPayload({
         ...payload,
         gameMode: GameModes.VS_COMPUTER,
         variant,
         aiDifficulty: tier,
         opponentType: PlayerTypes.COMPUTER,
         gauntlet: true,
-      }),
+      });
+      if (started) recordUsage("gauntlet_started");
+      return started;
+    },
     [startPayload, payload, variant],
   );
 
@@ -450,6 +457,7 @@ export function LobbyForm({ roomInvite, initialOnlineSetup, onStart, onReplayTut
     }
     setError(null);
     saveDisplayName(payload.displayName);
+    recordUsage("daily_puzzle_started");
     const puzzle = dailyPuzzleMoves(localIsoDate());
     onStart({
       ...payload,
@@ -731,7 +739,10 @@ export function LobbyForm({ roomInvite, initialOnlineSetup, onStart, onReplayTut
                   )}
                   <button
                     type="button"
-                    onClick={() => setCompassOpen(true)}
+                    onClick={() => {
+                      recordUsage("compass_opened");
+                      setCompassOpen(true);
+                    }}
                     className={cn(
                       "glass-interactive flex w-full items-center gap-3 rounded-xl border border-black/10 px-4 py-2.5 text-left transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1 dark:border-white/10 max-sm:min-h-11",
                     )}

@@ -26,6 +26,7 @@ export type UsageEvent = (typeof USAGE_EVENTS)[number];
 
 export const USAGE_QUEUE_LIMIT = 200;
 export const USAGE_QUEUE_STORAGE_KEY = "tic-tac-toe:usage-queue:v1";
+export const USAGE_CONSENT_STORAGE_KEY = "tic-tac-toe:usage-consent";
 
 export type UsageEventCounts = Readonly<Partial<Record<UsageEvent, number>>>;
 
@@ -151,4 +152,110 @@ export function createUsageCounter(
       return inFlight;
     },
   };
+}
+
+const USAGE_OPTED_IN_VALUE = "usage_opted_in";
+const USAGE_OPTED_OUT_VALUE = "usage_opted_out";
+
+const readUsageConsent = (storage: Storage | null): boolean => {
+  if (!storage) return false;
+  try {
+    return storage.getItem(USAGE_CONSENT_STORAGE_KEY) === USAGE_OPTED_IN_VALUE;
+  } catch {
+    return false;
+  }
+};
+
+const writeUsageConsent = (storage: Storage | null, value: string): void => {
+  if (!storage) return;
+  try {
+    storage.setItem(USAGE_CONSENT_STORAGE_KEY, value);
+  } catch {
+    return;
+  }
+};
+
+export function isUsageOptedIn(): boolean {
+  return readUsageConsent(getBrowserStorage());
+}
+
+const postUsageCounts: UsageFlushTransport = async (counts) => {
+  const baseUrl = import.meta.env.VITE_MATCHMAKING_URL?.trim().replace(/\/+$/, "");
+  if (!baseUrl) throw new Error("Usage counts endpoint is not configured");
+  const response = await fetch(`${baseUrl}/usage`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(counts),
+    keepalive: true,
+  });
+  if (!response.ok) throw new Error(`Usage flush failed: ${response.status}`);
+};
+
+let usageCounterSingleton: UsageCounter | null = null;
+let usageFlushOnPageHide: (() => void) | null = null;
+let usageFlushOnVisibilityChange: (() => void) | null = null;
+
+function installUsageFlushListeners(): void {
+  if (usageFlushOnPageHide !== null || typeof window === "undefined") return;
+  usageFlushOnPageHide = () => {
+    void flushUsage();
+  };
+  usageFlushOnVisibilityChange = () => {
+    if (typeof document !== "undefined" && document.visibilityState === "hidden") {
+      void flushUsage();
+    }
+  };
+  window.addEventListener("pagehide", usageFlushOnPageHide);
+  if (typeof document !== "undefined") {
+    document.addEventListener("visibilitychange", usageFlushOnVisibilityChange);
+  }
+}
+
+const getUsageCounterSingleton = (): UsageCounter => {
+  if (usageCounterSingleton === null) {
+    const storage = getBrowserStorage();
+    usageCounterSingleton = createUsageCounter({
+      storage,
+      isEnabled: () => readUsageConsent(storage),
+    });
+    installUsageFlushListeners();
+  }
+  return usageCounterSingleton;
+};
+
+export function recordUsage(name: UsageEvent): void {
+  getUsageCounterSingleton().record(name);
+}
+
+export async function flushUsage(
+  transport: UsageFlushTransport = postUsageCounts,
+): Promise<void> {
+  try {
+    await getUsageCounterSingleton().flush(transport);
+  } catch {
+    return;
+  }
+}
+
+export function setUsageOptedIn(enabled: boolean): void {
+  const storage = getBrowserStorage();
+  if (enabled) {
+    writeUsageConsent(storage, USAGE_OPTED_IN_VALUE);
+    recordUsage("usage_opted_in");
+    return;
+  }
+  recordUsage("usage_opted_out");
+  writeUsageConsent(storage, USAGE_OPTED_OUT_VALUE);
+}
+
+export function resetUsageCounterForTests(): void {
+  if (typeof window !== "undefined" && usageFlushOnPageHide !== null) {
+    window.removeEventListener("pagehide", usageFlushOnPageHide);
+  }
+  if (typeof document !== "undefined" && usageFlushOnVisibilityChange !== null) {
+    document.removeEventListener("visibilitychange", usageFlushOnVisibilityChange);
+  }
+  usageFlushOnPageHide = null;
+  usageFlushOnVisibilityChange = null;
+  usageCounterSingleton = null;
 }

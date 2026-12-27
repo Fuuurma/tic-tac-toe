@@ -4,6 +4,11 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { PreferencesSheet } from "./preferencesSheet";
 import { resetInstallPromptForTests } from "@/lib/installPrompt";
+import {
+  USAGE_QUEUE_STORAGE_KEY,
+  isUsageOptedIn,
+  resetUsageCounterForTests,
+} from "@/lib/usageCounter";
 
 // jsdom does not implement the native <dialog> modal methods that Sheet calls.
 if (!HTMLDialogElement.prototype.showModal) {
@@ -23,6 +28,7 @@ describe("PreferencesSheet", () => {
     window.localStorage.clear();
     delete document.documentElement.dataset.theme;
     resetInstallPromptForTests();
+    resetUsageCounterForTests();
   });
 
   const renderSheet = (props: { onReplayTutorial?: () => void } = {}) =>
@@ -120,6 +126,36 @@ describe("PreferencesSheet", () => {
     expect(link.getAttribute("rel")).toContain("noreferrer");
     link.focus();
     expect(document.activeElement).toBe(link);
+  });
+
+  it("offers an off-by-default anonymous usage counts switch", () => {
+    renderSheet();
+    const toggle = screen.getByRole("switch", { name: "Anonymous usage counts" });
+    expect(toggle.getAttribute("aria-checked")).toBe("false");
+    expect(
+      screen.getByText(
+        /Only anonymous counts of how the game is used are kept on this device and sent as totals/,
+      ),
+    ).toBeTruthy();
+  });
+
+  it("records opt-in and opt-out from the usage switch", () => {
+    renderSheet();
+    const toggle = screen.getByRole("switch", { name: "Anonymous usage counts" });
+
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute("aria-checked")).toBe("true");
+    expect(isUsageOptedIn()).toBe(true);
+    expect(
+      JSON.parse(window.localStorage.getItem(USAGE_QUEUE_STORAGE_KEY) ?? "[]"),
+    ).toEqual(["usage_opted_in"]);
+
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute("aria-checked")).toBe("false");
+    expect(isUsageOptedIn()).toBe(false);
+    expect(
+      JSON.parse(window.localStorage.getItem(USAGE_QUEUE_STORAGE_KEY) ?? "[]"),
+    ).toEqual(["usage_opted_in", "usage_opted_out"]);
   });
 
   it("groups the privacy link under App rather than Learn or Record", () => {

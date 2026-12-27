@@ -1,11 +1,16 @@
 "@vitest-environment jsdom";
 
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   USAGE_EVENTS,
   USAGE_QUEUE_LIMIT,
   USAGE_QUEUE_STORAGE_KEY,
   createUsageCounter,
+  flushUsage,
+  isUsageOptedIn,
+  recordUsage,
+  resetUsageCounterForTests,
+  setUsageOptedIn,
   type UsageEvent,
   type UsageEventCounts,
   type UsageFlushTransport,
@@ -443,5 +448,122 @@ describe("recorder isolation", () => {
     await counterA.flush(transport);
     expect(transport).toHaveBeenCalledTimes(1);
     expect(transport).toHaveBeenCalledWith({ app_started: 1 });
+  });
+});
+
+describe("singleton usage helpers", () => {
+  beforeEach(() => {
+    resetUsageCounterForTests();
+    localStorage.clear();
+  });
+
+  afterEach(() => {
+    resetUsageCounterForTests();
+    localStorage.clear();
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  });
+
+  it("records nothing while opted out", async () => {
+    expect(isUsageOptedIn()).toBe(false);
+    recordUsage("app_started");
+    expect(localStorage.getItem(USAGE_QUEUE_STORAGE_KEY)).toBeNull();
+    const transport = flushTransport();
+    await flushUsage(transport);
+    expect(transport).not.toHaveBeenCalled();
+  });
+
+  it("counts reach the transport once after opt-in", async () => {
+    setUsageOptedIn(true);
+    expect(isUsageOptedIn()).toBe(true);
+    recordUsage("app_started");
+    recordUsage("app_started");
+    recordUsage("daily_puzzle_started");
+    const transport = flushTransport();
+    await flushUsage(transport);
+    expect(transport).toHaveBeenCalledTimes(1);
+    expect(transport).toHaveBeenCalledWith({
+      usage_opted_in: 1,
+      app_started: 2,
+      daily_puzzle_started: 1,
+    });
+    const second = flushTransport();
+    await flushUsage(second);
+    expect(second).not.toHaveBeenCalled();
+  });
+
+  it("records the opt-out and stops recording thereafter", async () => {
+    setUsageOptedIn(true);
+    recordUsage("app_started");
+    setUsageOptedIn(false);
+    expect(isUsageOptedIn()).toBe(false);
+    recordUsage("app_started");
+    const transport = flushTransport();
+    await flushUsage(transport);
+    expect(transport).toHaveBeenCalledWith({
+      usage_opted_in: 1,
+      app_started: 1,
+      usage_opted_out: 1,
+    });
+  });
+
+  it("a throwing transport leaves events queued for the next flush", async () => {
+    setUsageOptedIn(true);
+    recordUsage("app_started");
+    const failing = vi.fn<UsageFlushTransport>(() =>
+      Promise.reject(new Error("offline")),
+    );
+    await expect(flushUsage(failing)).resolves.toBeUndefined();
+    expect(failing).toHaveBeenCalledTimes(1);
+    const retry = flushTransport();
+    await flushUsage(retry);
+    expect(retry).toHaveBeenCalledWith({ usage_opted_in: 1, app_started: 1 });
+  });
+
+  it("posts counts as JSON to the matchmaking usage endpoint when configured", async () => {
+    vi.stubEnv("VITE_MATCHMAKING_URL", "https://usage.example.test");
+    let postedUrl: unknown;
+    let postedInit: RequestInit | undefined;
+    const fetchMock = vi.fn(async (url: unknown, init?: RequestInit) => {
+      postedUrl = url;
+      postedInit = init;
+      return { ok: true };
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    setUsageOptedIn(true);
+    recordUsage("app_started");
+    await flushUsage();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(postedUrl).toBe("https://usage.example.test/usage");
+    expect(postedInit?.method).toBe("POST");
+    expect(JSON.parse(postedInit?.body as string)).toEqual({
+      usage_opted_in: 1,
+      app_started: 1,
+    });
+    expect(localStorage.getItem(USAGE_QUEUE_STORAGE_KEY)).toBe("[]");
+  });
+
+  it("retains queued events when the configured endpoint fails", async () => {
+    vi.stubEnv("VITE_MATCHMAKING_URL", "https://usage.example.test");
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({ ok: false, status: 500 })),
+    );
+    setUsageOptedIn(true);
+    recordUsage("app_started");
+    await expect(flushUsage()).resolves.toBeUndefined();
+    const retry = flushTransport();
+    await flushUsage(retry);
+    expect(retry).toHaveBeenCalledWith({ usage_opted_in: 1, app_started: 1 });
+  });
+
+  it("retains queued events when no endpoint is configured", async () => {
+    vi.stubEnv("VITE_MATCHMAKING_URL", "");
+    setUsageOptedIn(true);
+    recordUsage("app_started");
+    await expect(flushUsage()).resolves.toBeUndefined();
+    const retry = flushTransport();
+    await flushUsage(retry);
+    expect(retry).toHaveBeenCalledWith({ usage_opted_in: 1, app_started: 1 });
   });
 });
