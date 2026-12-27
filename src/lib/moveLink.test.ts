@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { decodeReplayCode } from "./replayCode";
 import {
+  NO_PLAY_LINK,
   buildPlayUrl,
   decodeMoveLink,
   encodeMoveLink,
   moveLinkFromSearch,
+  readPlayLink,
 } from "./moveLink";
 import {
   GameModes,
@@ -401,5 +403,69 @@ describe("moveLinkFromSearch", () => {
     expect(link?.variant).toBe(GameVariants.SLIDE);
     expect(link?.moves).toEqual(SLIDE_RELOCATION);
     expect(link?.state.currentPlayer).toBe(PlayerSymbol.O);
+  });
+});
+
+describe("readPlayLink", () => {
+  const code = encodeMoveLink(GameVariants.VANISH, VANISH_OPENING);
+
+  it("is absent when there is no play param", () => {
+    for (const search of [
+      "",
+      "?",
+      "?room=friday-game",
+      "?puzzle=abc",
+      "?PLAY=" + code,
+    ]) {
+      expect(readPlayLink(search), search).toEqual(NO_PLAY_LINK);
+      expect(readPlayLink(search), search).toEqual({ kind: "absent" });
+    }
+  });
+
+  it("is invalid for an empty, whitespace-only or undecodable code", () => {
+    for (const search of [
+      "?play=",
+      "?play=%20%20",
+      "?play=not-a-code",
+      `?play=${code.slice(0, -1)}`,
+      `?play=${code}extra`,
+    ]) {
+      expect(readPlayLink(search), search).toEqual({ kind: "invalid" });
+    }
+  });
+
+  it("is invalid for a code whose moves cannot be played or are finished", () => {
+    const illegal = encodeMoveLink(GameVariants.VANISH, [place(0), place(0)]);
+    const finished: Move[] = [place(0), place(3), place(1), place(4), place(2)];
+    const finishedCode = encodeMoveLink(GameVariants.VANISH, finished);
+    const trailingCode = encodeMoveLink(GameVariants.VANISH, [
+      ...finished,
+      place(7),
+    ]);
+    for (const bad of [illegal, finishedCode, trailingCode]) {
+      expect(readPlayLink(`?play=${bad}`), bad).toEqual({ kind: "invalid" });
+    }
+  });
+
+  it("is ready with the decoded link for a valid active code", () => {
+    const result = readPlayLink(
+      `?room=abc&play=${encodeURIComponent(code)}&x=1`,
+    );
+    expect(result.kind).toBe("ready");
+    if (result.kind !== "ready") return;
+    expect(result.link.variant).toBe(GameVariants.VANISH);
+    expect(result.link.moves).toEqual(VANISH_OPENING);
+    expect(result.link.state.currentPlayer).toBe(PlayerSymbol.O);
+    expect(isGameActive(result.link.state)).toBe(true);
+  });
+
+  it("is ready for an empty move list and a whitespace-padded code", () => {
+    const empty = encodeMoveLink(GameVariants.SLIDE, []);
+    const emptyResult = readPlayLink(`?play=${empty}`);
+    expect(emptyResult.kind).toBe("ready");
+    if (emptyResult.kind === "ready") {
+      expect(emptyResult.link.moves).toEqual([]);
+    }
+    expect(readPlayLink(`?play=%20${code}%20`).kind).toBe("ready");
   });
 });

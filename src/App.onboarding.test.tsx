@@ -2,7 +2,9 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { GameVariants } from "@/game/constants";
 import { IDENTITY_STORAGE_KEYS } from "@/lib/identity";
+import { encodeMoveLink } from "@/lib/moveLink";
 import { ONBOARDING_STORAGE_KEY } from "@/lib/onboarding";
 
 // The canvas backdrop has nothing to say about routing and jsdom has no canvas.
@@ -63,6 +65,36 @@ describe("who gets onboarding", () => {
 
   it("does not stand between an invited friend and the room they were sent", () => {
     window.history.replaceState({}, "", "/?room=friday-game");
+    render(<App />);
+    expect(inLobby()).toBe(true);
+    expect(onWelcome()).toBe(false);
+    expect((screen.getByLabelText(/^Room code/) as HTMLInputElement).value).toBe("friday-game");
+  });
+
+  it("lands a first-run friend arriving on a play link in the lobby, not onboarding", () => {
+    const code = encodeMoveLink(GameVariants.VANISH, [
+      { from: null, to: 0 },
+      { from: null, to: 4 },
+      { from: null, to: 8 },
+      { from: null, to: 2 },
+      { from: null, to: 6 },
+    ]);
+    window.history.replaceState({}, "", `/?play=${code}`);
+    render(<App />);
+    expect(inLobby()).toBe(true);
+    expect(onWelcome()).toBe(false);
+  });
+
+  it("lands a first-run arrival on a broken play link in the lobby, not onboarding", () => {
+    window.history.replaceState({}, "", "/?play=not-a-code");
+    render(<App />);
+    expect(inLobby()).toBe(true);
+    expect(onWelcome()).toBe(false);
+  });
+
+  it("keeps the room invite when a play link arrives with it", () => {
+    const code = encodeMoveLink(GameVariants.VANISH, [{ from: null, to: 0 }]);
+    window.history.replaceState({}, "", `/?room=friday-game&play=${code}`);
     render(<App />);
     expect(inLobby()).toBe(true);
     expect(onWelcome()).toBe(false);

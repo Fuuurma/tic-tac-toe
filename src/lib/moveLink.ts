@@ -20,6 +20,13 @@ export interface MoveLink {
   state: GameState;
 }
 
+export type PlayLink =
+  | { kind: "absent" }
+  | { kind: "invalid" }
+  | { kind: "ready"; link: MoveLink };
+
+export const NO_PLAY_LINK: PlayLink = { kind: "absent" };
+
 const linkSeedState = (variant: GameVariant): GameState =>
   createInitialGameState(
     {
@@ -101,6 +108,16 @@ export function decodeMoveLink(code: string): MoveLink | null {
   } catch {
     return null;
   }
+}
+
+export function readPlayLink(search: string): PlayLink {
+  const raw = new URLSearchParams(search).get("play");
+  if (raw === null) return NO_PLAY_LINK;
+  const code = raw.trim();
+  if (code.length === 0) return { kind: "invalid" };
+  const link = decodeMoveLink(code);
+  if (link === null) return { kind: "invalid" };
+  return { kind: "ready", link };
 }
 
 export function moveLinkFromSearch(search: string): MoveLink | null {

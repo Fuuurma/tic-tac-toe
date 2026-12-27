@@ -67,6 +67,7 @@ import {
   type ChallengeLink,
   type PuzzleIdentity,
 } from "@/lib/challengeLink";
+import { NO_PLAY_LINK, readPlayLink, type PlayLink } from "@/lib/moveLink";
 import {
   clearOnlineSession,
   readOnlineSession,
@@ -185,20 +186,25 @@ export default function App() {
     return readChallengeLink(window.location.search);
   });
   const challengeArrived = challengeLink.kind !== "absent";
+  const [playLink] = useState<PlayLink>(() => {
+    if (typeof window === "undefined") return NO_PLAY_LINK;
+    return readPlayLink(window.location.search);
+  });
+  const playArrived = playLink.kind !== "absent";
   const [resumedSession] = useState<OnlineSession | null>(() => {
-    if (roomInvite.present || challengeArrived || ONLINE_UNAVAILABLE) return null;
+    if (roomInvite.present || challengeArrived || playArrived || ONLINE_UNAVAILABLE) return null;
     const session = readOnlineSession();
     return session?.role === "guest" ? session : null;
   });
   const [resumedHost] = useState<HostSnapshot | null>(() => {
-    if (roomInvite.present || challengeArrived || ONLINE_UNAVAILABLE || resumedSession) return null;
+    if (roomInvite.present || challengeArrived || playArrived || ONLINE_UNAVAILABLE || resumedSession) return null;
     const snapshot = loadHostSnapshot();
     return snapshot && snapshot.gameState.gameStatus !== GameStatus.COMPLETED
       ? snapshot
       : null;
   });
   const [resumedLocal, setResumedLocal] = useState<LocalGameSnapshot | null>(() => {
-    if (roomInvite.present || challengeArrived || resumedSession || resumedHost) return null;
+    if (roomInvite.present || challengeArrived || playArrived || resumedSession || resumedHost) return null;
     return loadLocalGameSnapshot();
   });
   // Decided once, before anything below can create an identity. Someone
@@ -207,7 +213,7 @@ export default function App() {
   const [view, setView] = useState<View>(() =>
     resumedSession || resumedHost || resumedLocal
       ? "game"
-      : !roomInvite.present && !challengeArrived && shouldShowOnboarding()
+      : !roomInvite.present && !challengeArrived && !playArrived && shouldShowOnboarding()
         ? "onboarding"
         : "lobby",
   );
