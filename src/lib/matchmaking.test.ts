@@ -445,4 +445,36 @@ describe("matchmaking api requests", () => {
       "Malformed matchmaking health response",
     );
   });
+
+  it("fetchMatchmakingHealth rejects a health response for a different game", async () => {
+    const mod = await import("@/lib/matchmaking");
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({
+        ok: true,
+        json: async () => ({ ok: true, game: "chess", waiting: 2, matches: 1 }),
+      })),
+    );
+
+    await expect(mod.fetchMatchmakingHealth("ttt")).rejects.toThrow(
+      "Malformed matchmaking health response",
+    );
+  });
+
+  it("fetchMatchmakingHealth accepts a health response for the requested game", async () => {
+    const mod = await import("@/lib/matchmaking");
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({
+        ok: true,
+        json: async () => ({ ok: true, game: "ttt", waiting: 2, matches: 1 }),
+      })),
+    );
+
+    await expect(mod.fetchMatchmakingHealth("ttt")).resolves.toEqual({
+      game: "ttt",
+      waiting: 2,
+      matches: 1,
+    });
+  });
 });

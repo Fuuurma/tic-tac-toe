@@ -252,7 +252,7 @@ export async function fetchMatchmakingHealth(
     throw new Error(`Matchmaking health failed: ${response.status}`);
   }
   const parsed = parseMatchmakingHealth(await response.json());
-  if (!parsed) {
+  if (!parsed || parsed.game !== game) {
     throw new Error("Malformed matchmaking health response");
   }
   return parsed;
