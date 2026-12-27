@@ -377,17 +377,20 @@ describe("play link in the app", () => {
     ).toBeNull();
   });
 
-  it("lets a returning player start a normal game with a truncated link", () => {
+  it("lets a returning player start a normal game with a truncated link", async () => {
     preferShapes(SymbolShape.X, SymbolShape.O);
     openAt(`?play=${SHARED_CODE.slice(0, -1)}`);
     render(<App />);
 
     expect(screen.getByRole("status").textContent).toContain("isn't valid");
     fireEvent.click(screen.getByRole("button", { name: "Start Game" }));
+    await act(async () => {
+      await vi.dynamicImportSettled();
+    });
     expect(screen.getAllByRole("button", { name: /empty/ })).toHaveLength(9);
   });
 
-  it("starts the decoded pass-and-play position when the offer is accepted", () => {
+  it("starts the decoded pass-and-play position when the offer is accepted", async () => {
     preferShapes(SymbolShape.O, SymbolShape.X);
     openAt(`?play=${SHARED_CODE}`);
     render(<App />);
@@ -395,6 +398,9 @@ describe("play link in the app", () => {
     fireEvent.click(
       screen.getByRole("button", { name: "Continue this game" }),
     );
+    await act(async () => {
+      await vi.dynamicImportSettled();
+    });
 
     expect(
       screen.getByRole("button", { name: /Row 1 column 1, occupied by X/ }),
@@ -414,7 +420,7 @@ describe("play link in the app", () => {
     ).toBeTruthy();
   });
 
-  it("finishes as a shared game without puzzle-duel chrome and Play again restores the position", () => {
+  it("finishes as a shared game without puzzle-duel chrome and Play again restores the position", async () => {
     preferShapes(SymbolShape.X, SymbolShape.O);
     openAt(`?play=${WIN_IN_ONE_CODE}`);
     render(<App />);
@@ -422,6 +428,9 @@ describe("play link in the app", () => {
     fireEvent.click(
       screen.getByRole("button", { name: "Continue this game" }),
     );
+    await act(async () => {
+      await vi.dynamicImportSettled();
+    });
     fireEvent.click(
       screen.getByRole("button", { name: "Row 1 column 3, empty" }),
     );

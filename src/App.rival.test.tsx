@@ -115,6 +115,11 @@ const seed = (gameState: GameState, aiDifficulty: AI_Difficulty) =>
 const RIVAL_MESSAGES =
   /moves up to level|drops to level|top level|stays at level/;
 
+const settleLazySurfaces = () =>
+  act(async () => {
+    await vi.dynamicImportSettled();
+  });
+
 beforeAll(() => {
   solve(GameVariants.VANISH);
 });
@@ -139,9 +144,10 @@ afterEach(() => {
 });
 
 describe("Rival level announcement at the end of a round", () => {
-  it("says where the Rival moves after a won round, then clears on the next game", () => {
+  it("says where the Rival moves after a won round, then clears on the next game", async () => {
     seed(humanToWin(3), AI_Difficulty.ADAPTIVE);
     render(<App />);
+    await settleLazySurfaces();
 
     expect(screen.queryByText(RIVAL_MESSAGES)).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /Row 1 column 3, empty/ }));
@@ -152,9 +158,10 @@ describe("Rival level announcement at the end of a round", () => {
     expect(screen.queryByText(RIVAL_MESSAGES)).toBeNull();
   });
 
-  it("says where the Rival drops after a lost round", () => {
+  it("says where the Rival drops after a lost round", async () => {
     seed(computerToWin(5), AI_Difficulty.ADAPTIVE);
     render(<App />);
+    await settleLazySurfaces();
 
     act(() => {
       vi.advanceTimersByTime(1000);
@@ -163,9 +170,10 @@ describe("Rival level announcement at the end of a round", () => {
     expect(screen.getByText("Rival drops to level 4")).toBeTruthy();
   });
 
-  it("marks a win at the Rival's top level", () => {
+  it("marks a win at the Rival's top level", async () => {
     seed(humanToWin(10), AI_Difficulty.ADAPTIVE);
     render(<App />);
+    await settleLazySurfaces();
 
     fireEvent.click(screen.getByRole("button", { name: /Row 1 column 3, empty/ }));
 
@@ -174,9 +182,10 @@ describe("Rival level announcement at the end of a round", () => {
     ).toBeTruthy();
   });
 
-  it("marks a loss at the Rival's floor level", () => {
+  it("marks a loss at the Rival's floor level", async () => {
     seed(computerToWin(1), AI_Difficulty.ADAPTIVE);
     render(<App />);
+    await settleLazySurfaces();
 
     act(() => {
       vi.advanceTimersByTime(1000);
@@ -185,9 +194,10 @@ describe("Rival level announcement at the end of a round", () => {
     expect(screen.getByText("Rival stays at level 1")).toBeTruthy();
   });
 
-  it("stays silent for other tiers", () => {
+  it("stays silent for other tiers", async () => {
     seed(hardToWin(), AI_Difficulty.HARD);
     render(<App />);
+    await settleLazySurfaces();
 
     fireEvent.click(screen.getByRole("button", { name: /Row 1 column 3, empty/ }));
 

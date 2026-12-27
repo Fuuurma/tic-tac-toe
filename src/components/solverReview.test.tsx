@@ -268,23 +268,30 @@ describe("SolverReviewStrip", () => {
 });
 
 describe("the local game-over surface", () => {
-  it("places the final board ahead of the solver review", () => {
+  const settleLazySurfaces = () =>
+    act(async () => {
+      await vi.dynamicImportSettled();
+    });
+
+  it("places the final board ahead of the solver review", async () => {
     render(<App />);
     fireEvent.click(screen.getByRole("radio", { name: /Friend/ }));
     fireEvent.click(screen.getByRole("button", { name: "Start Game" }));
+    await settleLazySurfaces();
     BLUNDER_GAME.forEach(clickCell);
 
     const board = screen.getByRole("group", { name: "Tic Tac Toe game board" });
-    const strip = review()!;
+    const strip = await screen.findByRole("region", { name: "Solver review" });
     expect(
       board.compareDocumentPosition(strip) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
   });
 
-  it("reviews a pass-and-play game and leaves focus on Play again", () => {
+  it("reviews a pass-and-play game and leaves focus on Play again", async () => {
     render(<App />);
     fireEvent.click(screen.getByRole("radio", { name: /Friend/ }));
     fireEvent.click(screen.getByRole("button", { name: "Start Game" }));
+    await settleLazySurfaces();
     BLUNDER_GAME.slice(0, -1).forEach(clickCell);
     expect(review()).toBeNull();
     clickCell(6);
@@ -295,10 +302,11 @@ describe("the local game-over surface", () => {
     expect(review()).toBeNull();
   });
 
-  it("moves focus to Play again when the strip is dismissed from the keyboard", () => {
+  it("moves focus to Play again when the strip is dismissed from the keyboard", async () => {
     render(<App />);
     fireEvent.click(screen.getByRole("radio", { name: /Friend/ }));
     fireEvent.click(screen.getByRole("button", { name: "Start Game" }));
+    await settleLazySurfaces();
     BLUNDER_GAME.forEach(clickCell);
     const dismiss = screen.getByRole("button", { name: "Dismiss solver review" });
     dismiss.focus();
@@ -307,10 +315,11 @@ describe("the local game-over surface", () => {
     expect(document.activeElement).toBe(screen.getByRole("button", { name: "Play again" }));
   });
 
-  it("still reviews the whole game after a page reload mid-round", () => {
+  it("still reviews the whole game after a page reload mid-round", async () => {
     const first = render(<App />);
     fireEvent.click(screen.getByRole("radio", { name: /Friend/ }));
     fireEvent.click(screen.getByRole("button", { name: "Start Game" }));
+    await settleLazySurfaces();
     BLUNDER_GAME.slice(0, 4).forEach(clickCell);
     first.unmount();
 
@@ -320,30 +329,33 @@ describe("the local game-over surface", () => {
     expect(counts()).toEqual(["Best 1", "Good 4", "Mistake 0", "Blunder 1"]);
   });
 
-  it("shows no review when the resumed game has no matching move log", () => {
+  it("shows no review when the resumed game has no matching move log", async () => {
     seedRound(BLUNDER_GAME.slice(0, 5));
     render(<App />);
+    await settleLazySurfaces();
     clickCell(6);
     expect(screen.getByRole("button", { name: "Play again" })).toBeTruthy();
     expect(review()).toBeNull();
   });
 
-  it("shows no review after a Move game", () => {
+  it("shows no review after a Move game", async () => {
     seedRound(CLEAN_GAME.slice(0, 4), GameVariants.MOVE);
     render(<App />);
+    await settleLazySurfaces();
     clickCell(2);
     expect(screen.getByRole("button", { name: "Play again" })).toBeTruthy();
     expect(review()).toBeNull();
   });
 
-  it("grades only the moves played in a daily puzzle", () => {
+  it("grades only the moves played in a daily puzzle", async () => {
     render(<App />);
     fireEvent.click(screen.getByRole("button", { name: "Daily puzzle" }));
+    await settleLazySurfaces();
     clickCell(2);
     expect(counts()).toEqual(["Best 1", "Good 0", "Mistake 0", "Blunder 0"]);
   });
 
-  it("reviews a shared puzzle against the computer", () => {
+  it("reviews a shared puzzle against the computer", async () => {
     const puzzle = DAILY_SEED.map((move) => move.to).reduce(after, {
       ...newGame(),
       challenge: true,
@@ -351,6 +363,7 @@ describe("the local game-over surface", () => {
     window.history.replaceState({}, "", `/?puzzle=${encodePuzzle(puzzle)}`);
     render(<App />);
     fireEvent.click(screen.getByRole("button", { name: "Play this puzzle" }));
+    await settleLazySurfaces();
     act(() => clickCell(2));
     expect(counts()).toEqual(["Best 1", "Good 0", "Mistake 0", "Blunder 0"]);
   });

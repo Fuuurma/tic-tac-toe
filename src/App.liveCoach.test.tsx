@@ -1,7 +1,7 @@
 "@vitest-environment jsdom";
 
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import {
   AI_Difficulty,
   Color,
@@ -61,6 +61,11 @@ const hasStatusMatching = (text: string) =>
   screen
     .queryAllByRole("status")
     .some((element) => element.textContent?.includes(text));
+
+const settleLazySurfaces = () =>
+  act(async () => {
+    await vi.dynamicImportSettled();
+  });
 
 const playMove = (state: GameState, cell: number): GameState => {
   const next = makeMove(state, cell);
@@ -130,9 +135,10 @@ afterEach(() => {
 });
 
 describe("live coach strip in local Vanish games", () => {
-  it("appears after starting a default vs Computer game and toggles", () => {
+  it("appears after starting a default vs Computer game and toggles", async () => {
     render(<App />);
     fireEvent.click(screen.getByRole("button", { name: "Start Game" }));
+    await settleLazySurfaces();
 
     const coach = screen.getByRole("button", { name: "Coach" });
     expect(coach.getAttribute("aria-pressed")).toBe("true");
@@ -147,19 +153,21 @@ describe("live coach strip in local Vanish games", () => {
     expect(hasStatusMatching("Perfect play:")).toBe(true);
   });
 
-  it("keeps the Master Challenge strip without a duplicate Coach strip", () => {
+  it("keeps the Master Challenge strip without a duplicate Coach strip", async () => {
     render(<App />);
     fireEvent.click(screen.getByRole("button", { name: "More modes" }));
     fireEvent.click(screen.getByRole("button", { name: "Master Challenge" }));
+    await settleLazySurfaces();
 
     expect(screen.getByRole("button", { name: "Hint" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Coach" })).toBeNull();
     expect(hasStatusMatching("Perfect play:")).toBe(false);
   });
 
-  it("drops the Coach strip once the round completes and restores it on Play again", () => {
+  it("drops the Coach strip once the round completes and restores it on Play again", async () => {
     seedNearWin();
     render(<App />);
+    await settleLazySurfaces();
 
     expect(screen.getByRole("button", { name: "Coach" })).toBeTruthy();
     fireEvent.click(

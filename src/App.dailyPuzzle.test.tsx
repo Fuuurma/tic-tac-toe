@@ -207,6 +207,9 @@ describe("daily puzzle solve record", () => {
 
     render(<App />);
     fireEvent.click(screen.getByRole("button", { name: "Daily puzzle" }));
+    await act(async () => {
+      await vi.dynamicImportSettled();
+    });
     fireEvent.click(screen.getByRole("button", { name: /Row 1 column 3, empty/ }));
 
     expect(hasSolvedDaily(todayIso())).toBe(true);
@@ -269,9 +272,12 @@ describe("daily puzzle solve record", () => {
     expect(decoded?.moves).toEqual(expected.moves);
   });
 
-  it("does not record an assisted daily win", () => {
+  it("does not record an assisted daily win", async () => {
     render(<App />);
     fireEvent.click(screen.getByRole("button", { name: "Daily puzzle" }));
+    await act(async () => {
+      await vi.dynamicImportSettled();
+    });
     fireEvent.click(screen.getByRole("button", { name: "Hint" }));
     fireEvent.click(screen.getByRole("button", { name: /Row 1 column 3, empty/ }));
 
@@ -280,10 +286,13 @@ describe("daily puzzle solve record", () => {
     expect(screen.getByText("Solved with hints")).toBeTruthy();
   });
 
-  it("records no daily entry for a Master Challenge win", () => {
+  it("records no daily entry for a Master Challenge win", async () => {
     render(<App />);
     fireEvent.click(screen.getByRole("button", { name: "More modes" }));
     fireEvent.click(screen.getByRole("button", { name: "Master Challenge" }));
+    await act(async () => {
+      await vi.dynamicImportSettled();
+    });
     fireEvent.click(screen.getByRole("button", { name: /Row 1 column 1, empty/ }));
     act(() => {
       vi.advanceTimersByTime(1000);
@@ -301,7 +310,7 @@ describe("daily puzzle solve record", () => {
 });
 
 describe("shared puzzle link while the solver loads", () => {
-  it("offers the shared puzzle with its beat target once Vanish is ready", () => {
+  it("offers the shared puzzle with its beat target once Vanish is ready", async () => {
     solverGate.ready = false;
     window.history.replaceState(
       {},
@@ -326,6 +335,9 @@ describe("shared puzzle link while the solver loads", () => {
     fireEvent.click(
       screen.getByRole("button", { name: "Play this puzzle" }),
     );
+    await act(async () => {
+      await vi.dynamicImportSettled();
+    });
 
     expect(
       screen.getByRole("button", {

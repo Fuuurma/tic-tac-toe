@@ -212,7 +212,7 @@ describe("replaying the practice round", () => {
     expect(screen.getByRole("button", { name: "Edit your player settings" }).textContent).toContain("Maria");
   });
 
-  it("is not offered from inside a game, where it would abandon the match", () => {
+  it("is not offered from inside a game, where it would abandon the match", async () => {
     window.localStorage.setItem(IDENTITY_STORAGE_KEYS.guestId, "guest:returning");
     render(<App />);
     fireEvent.click(screen.getByRole("button", { name: "Start Game" }));
@@ -220,7 +220,8 @@ describe("replaying the practice round", () => {
     // Mid-game the same surface is reachable, but replay is not offered from
     // it: switching to the tutorial would abandon the match.
     fireEvent.click(screen.getByRole("button", { name: "Settings" }));
-    fireEvent.click(screen.getByRole("button", { name: "How to play" }));
+    fireEvent.click(await screen.findByRole("button", { name: "How to play" }));
+    await screen.findByRole("button", { name: "Close help" });
     expect(screen.queryByRole("button", { name: "Replay tutorial" })).toBeNull();
   });
 });

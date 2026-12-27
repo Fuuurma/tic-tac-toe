@@ -1,7 +1,7 @@
 "@vitest-environment jsdom";
 
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { IDENTITY_STORAGE_KEYS } from "@/lib/identity";
 import {
   AI_Difficulty,
@@ -103,7 +103,13 @@ const seed = (setup: GameSetup) =>
     gameState: humanToWin(),
   });
 
-const winResumedGameAndExit = () => {
+const settleLazySurfaces = () =>
+  act(async () => {
+    await vi.dynamicImportSettled();
+  });
+
+const winResumedGameAndExit = async () => {
+  await settleLazySurfaces();
   fireEvent.click(screen.getByRole("button", { name: /Row 1 column 3, empty/ }));
   fireEvent.click(screen.getByRole("button", { name: "Exit game" }));
 };
@@ -132,11 +138,11 @@ afterEach(() => {
 });
 
 describe("a resumed gauntlet rung", () => {
-  it("advances the ladder when the resumed gauntlet game is won", () => {
+  it("advances the ladder when the resumed gauntlet game is won", async () => {
     seed(setupFixture({ gauntlet: true }));
     render(<App />);
 
-    winResumedGameAndExit();
+    await winResumedGameAndExit();
     fireEvent.click(screen.getByRole("button", { name: "More modes" }));
 
     expect(screen.getByText("Vanish · next: Normal")).toBeTruthy();
@@ -147,11 +153,11 @@ describe("a resumed gauntlet rung", () => {
     ).toBeTruthy();
   });
 
-  it("leaves the rung unchanged when the same game has no gauntlet flag", () => {
+  it("leaves the rung unchanged when the same game has no gauntlet flag", async () => {
     seed(setupFixture());
     render(<App />);
 
-    winResumedGameAndExit();
+    await winResumedGameAndExit();
     fireEvent.click(screen.getByRole("button", { name: "More modes" }));
 
     expect(screen.getByText("Vanish · next: Easy")).toBeTruthy();

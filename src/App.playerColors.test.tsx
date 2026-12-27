@@ -93,13 +93,14 @@ describe("lobby player colours", () => {
 });
 
 describe("mid-game player colours", () => {
-  it("swaps the opponent's colour when the player picks it in Friend mode", () => {
+  it("swaps the opponent's colour when the player picks it in Friend mode", async () => {
     render(<App />);
 
     fireEvent.click(screen.getByRole("radio", { name: "vs Friend" }));
     fireEvent.click(startGameButton());
 
     fireEvent.click(screen.getByRole("button", { name: "Edit player settings" }));
+    await screen.findByRole("tab", { name: "Opponent" });
     pickColor("Your color", Color.RED);
 
     fireEvent.click(screen.getByRole("tab", { name: "Opponent" }));
@@ -110,12 +111,13 @@ describe("mid-game player colours", () => {
     expect(prefs.opponentColor).toBe(Color.BLUE);
   });
 
-  it("gives the computer the opposite colour when the player picks one", () => {
+  it("gives the computer the opposite colour when the player picks one", async () => {
     render(<App />);
 
     fireEvent.click(startGameButton());
 
     fireEvent.click(screen.getByRole("button", { name: "Edit player settings" }));
+    await screen.findByRole("tab", { name: "Opponent" });
     pickColor("Your color", Color.RED);
 
     fireEvent.click(screen.getByRole("tab", { name: "Opponent" }));

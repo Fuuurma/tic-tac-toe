@@ -32,17 +32,12 @@ import { OnboardingFlow } from "@/components/onboarding/onboardingFlow";
 import { BackgroundPattern } from "@/components/backgroundPattern";
 import { LocalBoard } from "@/components/game/localBoard";
 import { CoachPanel } from "@/components/game/coachPanel";
-import { SolverReviewStrip } from "@/components/solverReview";
-import { DuelResult } from "@/components/duelResult";
-import { HelpDrawer } from "@/components/game/helpDrawer";
 import { PlayersPanel } from "@/components/game/playersPanel";
-import { PreferencesSheet } from "@/components/lobby/preferencesSheet";
 import { ShareBoardButton } from "@/components/shareBoardButton";
-import {
-  SettingsSheet,
-  type OpponentSettings,
-  type PlayerSettings,
-  type SettingsTab,
+import type {
+  OpponentSettings,
+  PlayerSettings,
+  SettingsTab,
 } from "@/components/lobby/playerSettingsSheet";
 import { setUpdatePromptGameActive } from "@/components/updatePromptStore";
 import { useLocalGame } from "@/hooks/useLocalGame";
@@ -94,6 +89,21 @@ import { cn } from "@/lib/utils";
 
 const OnlineGameSurface = lazy(() =>
   import("./components/game/onlineGameSurface").then((m) => ({ default: m.OnlineGameSurface })),
+);
+const SolverReviewStrip = lazy(() =>
+  import("./components/solverReview").then((m) => ({ default: m.SolverReviewStrip })),
+);
+const DuelResult = lazy(() =>
+  import("./components/duelResult").then((m) => ({ default: m.DuelResult })),
+);
+const HelpDrawer = lazy(() =>
+  import("./components/game/helpDrawer").then((m) => ({ default: m.HelpDrawer })),
+);
+const PreferencesSheet = lazy(() =>
+  import("./components/lobby/preferencesSheet").then((m) => ({ default: m.PreferencesSheet })),
+);
+const SettingsSheet = lazy(() =>
+  import("./components/lobby/playerSettingsSheet").then((m) => ({ default: m.SettingsSheet })),
 );
 
 const REVIEW_BOARD_COLUMN = "max-sm:group-has-[[data-solver-review]]/game:min-h-fit";
@@ -665,12 +675,14 @@ function LocalGameSurface({
         />
         {config.seeded !== undefined && config.gameMode === GameModes.VS_COMPUTER && (
           <div className="max-sm:order-4 max-sm:px-4 sm:mt-3">
-            <DuelResult
-              seeded={config.seeded}
-              gameState={gameState}
-              humanSymbol={humanSymbol}
-              target={config.duelTarget}
-            />
+            <Suspense fallback={null}>
+              <DuelResult
+                seeded={config.seeded}
+                gameState={gameState}
+                humanSymbol={humanSymbol}
+                target={config.duelTarget}
+              />
+            </Suspense>
           </div>
         )}
         {isDailyPuzzle && gameState.winner !== null && dailyToday !== null && (
@@ -726,38 +738,46 @@ function LocalGameSurface({
             onCancelSelection={cancelSelection}
           />
         </div>
-        <SolverReviewStrip
-          gameState={gameState}
-          resumed={Boolean(resumeLocal)}
-          retryContext={retryContext}
-        />
+        <Suspense fallback={null}>
+          <SolverReviewStrip
+            gameState={gameState}
+            resumed={Boolean(resumeLocal)}
+            retryContext={retryContext}
+          />
+        </Suspense>
       </div>
-      <HelpDrawer
-        inline
-        isOpen={howToPlayOpen}
-        onClose={() => setHowToPlayOpen(false)}
-        turnDurationMs={turnDurationOf(gameState)}
-      />
-      <SettingsSheet
-        isOpen={settingsOpen}
-        gameMode={config.gameMode as typeof GameModes.VS_COMPUTER | typeof GameModes.VS_FRIEND}
-        tab={settingsTab}
-        onTabChange={setSettingsTab}
-        player={playerSettings}
-        opponent={opponentSettings}
-        onPlayerChange={handlePlayerSettingsChange}
-        onOpponentChange={handleOpponentSettingsChange}
-        onClose={() => setSettingsOpen(false)}
-      />
+      <Suspense fallback={null}>
+        <HelpDrawer
+          inline
+          isOpen={howToPlayOpen}
+          onClose={() => setHowToPlayOpen(false)}
+          turnDurationMs={turnDurationOf(gameState)}
+        />
+      </Suspense>
+      <Suspense fallback={null}>
+        <SettingsSheet
+          isOpen={settingsOpen}
+          gameMode={config.gameMode as typeof GameModes.VS_COMPUTER | typeof GameModes.VS_FRIEND}
+          tab={settingsTab}
+          onTabChange={setSettingsTab}
+          player={playerSettings}
+          opponent={opponentSettings}
+          onPlayerChange={handlePlayerSettingsChange}
+          onOpponentChange={handleOpponentSettingsChange}
+          onClose={() => setSettingsOpen(false)}
+        />
+      </Suspense>
 
-      <PreferencesSheet
-        isOpen={preferencesOpen}
-        onClose={() => setPreferencesOpen(false)}
-        onHowToPlay={() => {
-          setPreferencesOpen(false);
-          setHowToPlayOpen(true);
-        }}
-      />
+      <Suspense fallback={null}>
+        <PreferencesSheet
+          isOpen={preferencesOpen}
+          onClose={() => setPreferencesOpen(false)}
+          onHowToPlay={() => {
+            setPreferencesOpen(false);
+            setHowToPlayOpen(true);
+          }}
+        />
+      </Suspense>
     </div>
   );
 }

@@ -1,7 +1,7 @@
 "@vitest-environment jsdom";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { ChallengeLinkOffer } from "./challengeLinkOffer";
 import type { ChallengeLink } from "@/lib/challengeLink";
 import { applyMove, createInitialGameState, type GameState } from "@/game/logic";
@@ -198,13 +198,16 @@ describe("challenge link in the app", () => {
     ).toBeTruthy();
   });
 
-  it("lands on the seeded board with the human on the side to move", () => {
+  it("lands on the seeded board with the human on the side to move", async () => {
     window.history.replaceState({}, "", `/?puzzle=${X_TO_MOVE_CODE}`);
     render(<App />);
 
     fireEvent.click(
       screen.getByRole("button", { name: "Play this puzzle" }),
     );
+    await act(async () => {
+      await vi.dynamicImportSettled();
+    });
 
     expect(
       screen.getByRole("button", {
@@ -237,7 +240,7 @@ describe("challenge link in the app", () => {
     ).toBeTruthy();
   });
 
-  it("lets the human play O when the code says O to move", () => {
+  it("lets the human play O when the code says O to move", async () => {
     window.localStorage.setItem(
       "tic-tac-toe:preferences",
       JSON.stringify({ playerShape: "O", opponentShape: "X" }),
@@ -248,6 +251,9 @@ describe("challenge link in the app", () => {
     fireEvent.click(
       screen.getByRole("button", { name: "Play this puzzle" }),
     );
+    await act(async () => {
+      await vi.dynamicImportSettled();
+    });
 
     expect(
       screen.getByRole("button", {

@@ -1,7 +1,7 @@
 "@vitest-environment jsdom";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { IDENTITY_STORAGE_KEYS } from "@/lib/identity";
 import {
   AI_Difficulty,
@@ -114,6 +114,11 @@ const seedRaw = (value: unknown) =>
 const lobbyIsOpen = (): boolean =>
   screen.queryByRole("heading", { name: /Tic Tac Toe Disappear/ }) !== null;
 
+const settleLazySurfaces = () =>
+  act(async () => {
+    await vi.dynamicImportSettled();
+  });
+
 const statsKey = `tic-tac-toe:stats:${GUEST_ID}`;
 
 beforeEach(() => {
@@ -134,10 +139,11 @@ afterEach(() => {
 });
 
 describe("reloading into a local round", () => {
-  it("reopens the saved board and both identities in the game view", () => {
+  it("reopens the saved board and both identities in the game view", async () => {
     seed();
 
     render(<App />);
+    await settleLazySurfaces();
 
     expect(lobbyIsOpen()).toBe(false);
     expect(screen.getByRole("button", { name: "Exit game" })).toBeTruthy();
@@ -198,9 +204,10 @@ describe("reloading into a local round", () => {
     expect(lobbyIsOpen()).toBe(true);
   });
 
-  it("clears the snapshot when the player exits the restored round", () => {
+  it("clears the snapshot when the player exits the restored round", async () => {
     seed();
     render(<App />);
+    await settleLazySurfaces();
 
     fireEvent.click(screen.getByRole("button", { name: "Exit game" }));
     fireEvent.click(screen.getByRole("button", { name: "Exit" }));
@@ -209,9 +216,10 @@ describe("reloading into a local round", () => {
     expect(window.sessionStorage.getItem(LOCAL_GAME_SNAPSHOT_STORAGE_KEY)).toBeNull();
   });
 
-  it("keeps the restored round going: the finishing move records one result", () => {
+  it("keeps the restored round going: the finishing move records one result", async () => {
     seed(snapshotFixture({ gameState: nearWinState() }));
     render(<App />);
+    await settleLazySurfaces();
 
     expect(window.localStorage.getItem(statsKey)).toBeNull();
 

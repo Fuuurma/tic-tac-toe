@@ -40,11 +40,15 @@ const clickCell = (cell: number) =>
 
 const review = () => screen.queryByRole("region", { name: "Solver review" });
 
-const startPassAndPlay = () => {
+const startPassAndPlay = async () => {
   render(<App />);
   fireEvent.click(screen.getByRole("radio", { name: /Friend/ }));
   fireEvent.click(screen.getByRole("button", { name: "Start Game" }));
+  await act(async () => {
+    await vi.dynamicImportSettled();
+  });
   THROWN_WIN.forEach(clickCell);
+  await screen.findByRole("region", { name: "Solver review" });
 };
 
 const retryButton = () =>
@@ -91,8 +95,8 @@ afterEach(() => {
 });
 
 describe("retrying a missed win from the finished local game", () => {
-  it("offers the retry, grades attempts on the identical position and restores the result", () => {
-    startPassAndPlay();
+  it("offers the retry, grades attempts on the identical position and restores the result", async () => {
+    await startPassAndPlay();
     expect(review()?.textContent).toMatch(/Decisive move: #3/);
     expect(screen.getByText(/wins!/)).toBeTruthy();
     const recorded = storageSnapshot();
@@ -141,8 +145,8 @@ describe("retrying a missed win from the finished local game", () => {
     expect(review()).toBeNull();
   });
 
-  it("announces the retry feedback in Spanish", () => {
-    startPassAndPlay();
+  it("announces the retry feedback in Spanish", async () => {
+    await startPassAndPlay();
     act(() => setLocale("es"));
     const region = screen.getByRole("region", { name: "Análisis de la partida" });
     fireEvent.click(
@@ -154,11 +158,15 @@ describe("retrying a missed win from the finished local game", () => {
     expect(within(dialog()).getByText(/victoria forzada a tu rival/)).toBeTruthy();
   });
 
-  it("shows no retry action when every move held the win", () => {
+  it("shows no retry action when every move held the win", async () => {
     render(<App />);
     fireEvent.click(screen.getByRole("radio", { name: /Friend/ }));
     fireEvent.click(screen.getByRole("button", { name: "Start Game" }));
+    await act(async () => {
+      await vi.dynamicImportSettled();
+    });
     [1, 3, 0, 4, 2].forEach(clickCell);
+    await screen.findByRole("region", { name: "Solver review" });
     expect(review()?.textContent).toMatch(/Every move held the solver line/);
     expect(
       within(review()!).queryByRole("button", { name: /Try that move again/ }),
