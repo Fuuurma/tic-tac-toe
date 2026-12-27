@@ -137,6 +137,7 @@ export function createUsageCounter(
       if (snapshot.length === 0) return Promise.resolve();
       const counts = countEvents(snapshot);
       const delivery = (async () => {
+        await Promise.resolve();
         try {
           await transport({ ...counts });
         } catch {

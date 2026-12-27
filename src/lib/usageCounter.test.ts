@@ -361,6 +361,31 @@ describe("flush", () => {
     expect(next).toHaveBeenCalledWith({ replay_opened: 1 });
   });
 
+  it("coalesces a synchronous re-entrant flush from inside transport", async () => {
+    const { storage, data } = fakeStorage();
+    const counter = createUsageCounter({ storage, isEnabled: enabled });
+    counter.record("app_started");
+    counter.record("replay_opened");
+    let entered = false;
+    let reentrant: Promise<void> | undefined;
+    const transport = vi.fn<UsageFlushTransport>(() => {
+      if (!entered) {
+        entered = true;
+        reentrant = counter.flush(transport);
+      }
+    });
+    const first = counter.flush(transport);
+    await expect(first).resolves.toBeUndefined();
+    expect(reentrant).toBeDefined();
+    await expect(reentrant).resolves.toBeUndefined();
+    expect(transport).toHaveBeenCalledTimes(1);
+    expect(transport).toHaveBeenCalledWith({
+      app_started: 1,
+      replay_opened: 1,
+    });
+    expect(storedQueue(data)).toEqual([]);
+  });
+
   it("keeps the full batch queued when an overlapping flush's transport rejects", async () => {
     const { storage } = fakeStorage();
     const counter = createUsageCounter({ storage, isEnabled: enabled });
