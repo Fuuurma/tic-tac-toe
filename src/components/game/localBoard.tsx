@@ -22,8 +22,14 @@ type PendingMove =
   | { kind: "place"; to: number }
   | { kind: "shift"; from: number; to: number };
 
+type ConfirmSession = {
+  gameState: GameState;
+  paused: boolean;
+};
+
 type PendingState = {
   gameState: GameState;
+  session: ConfirmSession;
   active: boolean;
   move: PendingMove | null;
 };
@@ -49,17 +55,22 @@ export function LocalBoard({ gameState, paused, onCellClick, selectableIndices, 
     !paused &&
     gameState.gameStatus === GameStatus.ACTIVE &&
     gameState.players[gameState.currentPlayer].type === PlayerTypes.HUMAN;
+  const session = useMemo<ConfirmSession>(
+    () => ({ gameState, paused }),
+    [gameState, paused],
+  );
   const [pending, setPending] = useState<PendingState>(() => ({
     gameState,
+    session,
     active: confirmActive,
     move: null,
   }));
 
-  if (pending.gameState !== gameState || pending.active !== confirmActive) {
-    setPending({ gameState, active: confirmActive, move: null });
-  }
   const pendingMove =
-    confirmActive && pending.gameState === gameState && pending.active === confirmActive
+    confirmActive &&
+    pending.gameState === gameState &&
+    pending.session === session &&
+    pending.active === confirmActive
       ? pending.move
       : null;
   const pendingMoveRef = useRef<PendingMove | null>(null);
@@ -101,7 +112,7 @@ export function LocalBoard({ gameState, paused, onCellClick, selectableIndices, 
       if (isShiftCommit) {
         const next: PendingMove = { kind: "shift", from: selectedIndex as number, to: index };
         pendingMoveRef.current = next;
-        setPending({ gameState, active: confirmActive, move: next });
+        setPending({ gameState, session, active: confirmActive, move: next });
         return;
       }
       const isRelocatePick = selectableIndices?.includes(index) ?? false;
@@ -112,14 +123,14 @@ export function LocalBoard({ gameState, paused, onCellClick, selectableIndices, 
       if (isPlaceCommit) {
         const next: PendingMove = { kind: "place", to: index };
         pendingMoveRef.current = next;
-        setPending({ gameState, active: confirmActive, move: next });
+        setPending({ gameState, session, active: confirmActive, move: next });
         return;
       }
       pendingMoveRef.current = null;
       setPending((cur) => ({ ...cur, move: null }));
       onCellClick(index);
     },
-    [confirmActive, onCellClick, selectedIndex, targetIndices, selectableIndices, gameState],
+    [confirmActive, onCellClick, selectedIndex, targetIndices, selectableIndices, gameState, session],
   );
 
   const confirmPending = useCallback(() => {

@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 
+import { StrictMode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { LocalBoard } from "./localBoard";
@@ -11,7 +12,23 @@ import {
 } from "@/game/constants";
 import { createInitialGameState, makeMove, type GameState } from "@/game/logic";
 
-afterEach(cleanup);
+const renderPasses = vi.hoisted(() => ({ count: 0 }));
+
+vi.mock("@/i18n/language", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/i18n/language")>();
+  return {
+    ...actual,
+    useStrings: function useStrings() {
+      renderPasses.count += 1;
+      return actual.useStrings();
+    },
+  };
+});
+
+afterEach(() => {
+  cleanup();
+  renderPasses.count = 0;
+});
 
 const game = (humanSymbol: PlayerSymbol, overrides: Partial<GameState> = {}): GameState => ({
   ...createInitialGameState({
@@ -32,6 +49,17 @@ const afterMove = (state: GameState, index: number): GameState => {
   if (!next) throw new Error(`move ${index} should be legal`);
   return next;
 };
+
+const friendGame = (turnDurationMs: number | null): GameState =>
+  createInitialGameState({
+    gameMode: GameModes.VS_FRIEND,
+    turnDurationMs,
+    playerXName: "X",
+    playerOName: "O",
+    playerColor: Color.BLUE,
+    opponentColor: Color.RED,
+    humanSymbol: PlayerSymbol.X,
+  });
 
 describe("LocalBoard", () => {
   it("lets the human play on their own turn", () => {
@@ -118,5 +146,54 @@ describe("LocalBoard", () => {
 
     fireEvent.click(cells[1]);
     expect(onCellClick).toHaveBeenCalledWith(1);
+  });
+
+  it("renders LocalBoard once per timed turn-clock tick", () => {
+    const onCellClick = vi.fn();
+    const start = friendGame(10_000);
+    const { rerender } = render(
+      <LocalBoard gameState={start} paused={false} onCellClick={onCellClick} />,
+    );
+    const singlePass = renderPasses.count;
+    expect(singlePass).toBeGreaterThan(0);
+
+    renderPasses.count = 0;
+    const ticked: GameState = { ...start, turnTimeRemaining: 9_000 };
+    rerender(
+      <LocalBoard gameState={ticked} paused={false} onCellClick={onCellClick} />,
+    );
+
+    expect(renderPasses.count).toBe(singlePass);
+  });
+
+  it("discards a pending move on pause and does not resurrect it on resume", () => {
+    const onCellClick = vi.fn();
+    const state = friendGame(null);
+    const { rerender } = render(
+      <StrictMode>
+        <LocalBoard gameState={state} paused={false} onCellClick={onCellClick} />
+      </StrictMode>,
+    );
+    fireEvent.click(screen.getByRole("switch", { name: "Confirm moves" }));
+    fireEvent.click(firstCell());
+    expect(screen.getByText("Play this move?")).toBeTruthy();
+
+    rerender(
+      <StrictMode>
+        <LocalBoard gameState={state} paused onCellClick={onCellClick} />
+      </StrictMode>,
+    );
+    expect(screen.queryByText("Play this move?")).toBeNull();
+
+    rerender(
+      <StrictMode>
+        <LocalBoard gameState={state} paused={false} onCellClick={onCellClick} />
+      </StrictMode>,
+    );
+    expect(screen.queryByText("Play this move?")).toBeNull();
+    expect(screen.getAllByRole("button", { name: /empty/ })).toHaveLength(9);
+
+    fireEvent.click(firstCell());
+    expect(screen.getByText("Play this move?")).toBeTruthy();
   });
 });
