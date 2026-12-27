@@ -1,3 +1,5 @@
+import { existsSync, readFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { onRequest } from "../../functions/_middleware";
 import {
@@ -44,6 +46,24 @@ const ogTitleOf = (html: string): string | null =>
 
 const ogDescriptionOf = (html: string): string | null =>
   html.match(/property="og:description" content="([^"]*)"/)?.[1] ?? null;
+
+const repoRoot = resolve(dirname(new URL(import.meta.url).pathname), "..", "..");
+
+const readRepoFile = (relative: string): string | null => {
+  const path = join(repoRoot, relative);
+  return existsSync(path) ? readFileSync(path, "utf8") : null;
+};
+
+const metaContentOf = (
+  html: string,
+  attribute: "property" | "name",
+  key: string,
+): string | null =>
+  html.match(
+    new RegExp(`<meta\\b[^>]*\\b${attribute}="${key}"[^>]*\\bcontent="([^"]*)"`),
+  )?.[1] ?? null;
+
+const SHARE_IMAGE = "/icon-512.png";
 
 interface HandlerRun {
   response: Response;
@@ -394,5 +414,73 @@ describe("ogPreview puzzle codec equivalence", () => {
       if (ogVanishBitIsWin(bitIndex) !== expectedWin) mismatches += 1;
     }
     expect(mismatches).toBe(0);
+  });
+});
+
+describe("ogPreview share image and crawl surface", () => {
+  it("sets og:image and twitter:image on every rewritten preview family", async () => {
+    const position = encodeAnalysisPosition({
+      variant: GameVariants.VANISH,
+      xQueue: [0, 2, 6],
+      oQueue: [1, 3, 5],
+      sideToMove: PlayerSymbol.X,
+    })!;
+    const urls: Record<string, string> = {
+      puzzle: `https://example.test/?puzzle=${encodeURIComponent(puzzleCodeFor([1, 0, 3, 2]))}`,
+      position: `https://example.test/?position=${encodeURIComponent(position)}`,
+      play: `https://example.test/?play=${encodeURIComponent(encodeMoveLink(GameVariants.MOVE, OPENING_MOVES))}`,
+      replay: `https://example.test/?replay=${encodeURIComponent(encodeMoveLink(GameVariants.VANISH, WINNING_MOVES))}`,
+      variant: "https://example.test/?variant=MOVE",
+    };
+    for (const [family, url] of Object.entries(urls)) {
+      const { response } = await runHandler(url);
+      const body = await response.text();
+      expect(metaContentOf(body, "property", "og:image"), family).toBe(SHARE_IMAGE);
+      expect(metaContentOf(body, "name", "twitter:image"), family).toBe(SHARE_IMAGE);
+    }
+  });
+
+  it("inserts og:image and twitter:image when the served HTML has no image meta", async () => {
+    const bare = "<!doctype html><html><head><title>x</title></head><body></body></html>";
+    const { response } = await runHandler(
+      "https://example.test/?variant=MOVE",
+      bare,
+    );
+    const body = await response.text();
+    expect(metaContentOf(body, "property", "og:image")).toBe(SHARE_IMAGE);
+    expect(metaContentOf(body, "name", "twitter:image")).toBe(SHARE_IMAGE);
+  });
+
+  it("ships og:image and twitter:image with matching twitter text in index.html", () => {
+    const html = readRepoFile("index.html");
+    expect(html, "index.html is missing").not.toBeNull();
+    const indexHtml = html!;
+    expect(metaContentOf(indexHtml, "property", "og:title")).not.toBeNull();
+    expect(metaContentOf(indexHtml, "property", "og:image")).toBe(SHARE_IMAGE);
+    expect(metaContentOf(indexHtml, "name", "twitter:image")).toBe(SHARE_IMAGE);
+    expect(metaContentOf(indexHtml, "name", "twitter:title")).toBe(
+      metaContentOf(indexHtml, "property", "og:title"),
+    );
+    expect(metaContentOf(indexHtml, "name", "twitter:description")).toBe(
+      metaContentOf(indexHtml, "property", "og:description"),
+    );
+  });
+
+  it("allows crawling of the root in robots.txt", () => {
+    const robots = readRepoFile("public/robots.txt");
+    expect(robots, "public/robots.txt is missing").not.toBeNull();
+    expect(robots).toContain("User-agent: *");
+    expect(robots).toContain("Allow: /");
+  });
+
+  it("lists the deployed origin pages in sitemap.xml", () => {
+    const sitemap = readRepoFile("public/sitemap.xml");
+    expect(sitemap, "public/sitemap.xml is missing").not.toBeNull();
+    expect(sitemap).toContain(
+      "<loc>https://tic-tac-toe-1ou.pages.dev/</loc>",
+    );
+    expect(sitemap).toContain(
+      "<loc>https://tic-tac-toe-1ou.pages.dev/privacy.html</loc>",
+    );
   });
 });

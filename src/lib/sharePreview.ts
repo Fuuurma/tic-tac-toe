@@ -466,13 +466,17 @@ const setMetaContent = (
   return html.replace("</head>", `${inserted}\n</head>`);
 };
 
+export const SHARE_IMAGE_PATH = "/icon-512.png";
+
 export const rewriteSharePreviewHtml = (
   html: string,
   preview: SharePreview,
 ): string => {
   let out = setMetaContent(html, "property", "og:title", preview.title);
   out = setMetaContent(out, "property", "og:description", preview.description);
+  out = setMetaContent(out, "property", "og:image", SHARE_IMAGE_PATH);
   out = setMetaContent(out, "name", "twitter:title", preview.title);
   out = setMetaContent(out, "name", "twitter:description", preview.description);
+  out = setMetaContent(out, "name", "twitter:image", SHARE_IMAGE_PATH);
   return out;
 };
