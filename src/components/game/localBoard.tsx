@@ -55,7 +55,7 @@ export function LocalBoard({ gameState, paused, onCellClick, selectableIndices, 
     move: null,
   }));
 
-  if (pending.gameState !== gameState || pending.active !== confirmActive) {
+  if (pending.move !== null && (pending.gameState !== gameState || pending.active !== confirmActive)) {
     setPending({ gameState, active: confirmActive, move: null });
   }
   const pendingMove =

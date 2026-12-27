@@ -8,6 +8,7 @@ import {
   GameModes,
   GameStatus,
   PlayerSymbol,
+  PlayerTypes,
 } from "@/game/constants";
 import { createInitialGameState, makeMove, type GameState } from "@/game/logic";
 
@@ -118,5 +119,73 @@ describe("LocalBoard", () => {
 
     fireEvent.click(cells[1]);
     expect(onCellClick).toHaveBeenCalledWith(1);
+  });
+
+  it("renders once per turn-clock tick in a timed game", () => {
+    const timed = game(PlayerSymbol.X, { turnDurationMs: 10_000 });
+    const onCellClick = vi.fn();
+    const { rerender } = render(
+      <LocalBoard gameState={timed} paused={false} onCellClick={onCellClick} />,
+    );
+
+    let gameModeReads = 0;
+    const ticked: GameState = { ...timed };
+    Object.defineProperty(ticked, "gameMode", {
+      enumerable: true,
+      get: () => {
+        gameModeReads += 1;
+        return timed.gameMode;
+      },
+    });
+
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      rerender(<LocalBoard gameState={ticked} paused={false} onCellClick={onCellClick} />);
+      expect(gameModeReads).toBe(1);
+      expect(
+        errorSpy.mock.calls.some((call) => String(call[0]).includes("Cannot update")),
+      ).toBe(false);
+    } finally {
+      errorSpy.mockRestore();
+    }
+  });
+
+  it("previews, cancels, discards on pause, and confirms a move in an untimed friend game", () => {
+    const onCellClick = vi.fn();
+    const base = game(PlayerSymbol.X);
+    const friendGame: GameState = {
+      ...base,
+      gameMode: GameModes.VS_FRIEND,
+      turnDurationMs: null,
+      players: {
+        ...base.players,
+        [PlayerSymbol.O]: { ...base.players[PlayerSymbol.O], type: PlayerTypes.HUMAN },
+      },
+    };
+    const { rerender } = render(
+      <LocalBoard gameState={friendGame} paused={false} onCellClick={onCellClick} />,
+    );
+
+    fireEvent.click(screen.getByRole("switch"));
+    fireEvent.click(firstCell());
+    expect(screen.getByRole("status")).toBeTruthy();
+    expect(onCellClick).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("status")).toBeNull();
+    expect(onCellClick).not.toHaveBeenCalled();
+
+    fireEvent.click(firstCell());
+    expect(screen.getByRole("status")).toBeTruthy();
+    rerender(<LocalBoard gameState={friendGame} paused onCellClick={onCellClick} />);
+    expect(screen.queryByRole("status")).toBeNull();
+    rerender(<LocalBoard gameState={friendGame} paused={false} onCellClick={onCellClick} />);
+    expect(screen.queryByRole("status")).toBeNull();
+
+    fireEvent.click(firstCell());
+    expect(screen.getByRole("status")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Play move" }));
+    expect(onCellClick).toHaveBeenCalledWith(0);
+    expect(screen.queryByRole("status")).toBeNull();
   });
 });
