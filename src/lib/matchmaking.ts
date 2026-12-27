@@ -44,11 +44,22 @@ function isParticipant(value: unknown): value is Match["host"] {
   );
 }
 
+function isValidWsUrlValue(wsUrl: unknown): boolean {
+  if (wsUrl === undefined) return true;
+  if (typeof wsUrl !== "string") return false;
+  try {
+    const protocol = new URL(wsUrl).protocol;
+    return protocol === "ws:" || protocol === "wss:";
+  } catch {
+    return false;
+  }
+}
+
 function parseMatched(matchRaw: unknown): Match | null {
   if (!isRecord(matchRaw)) return null;
   const { roomId, role, host, guest, wsUrl } = matchRaw;
   const isValidRole = role === "host" || role === "guest";
-  const isValidWsUrl = wsUrl === undefined || typeof wsUrl === "string";
+  const isValidWsUrl = isValidWsUrlValue(wsUrl);
   if (
     typeof roomId !== "string" ||
     !isValidRole ||
@@ -317,11 +328,15 @@ export async function leaveMatch(
  * `match.wsUrl` — typically the host (a "waiting" response from matchmaking).
  */
 export function buildRoomWsUrl(roomId: string, baseUrl?: string): string {
+  const trimmedRoomId = roomId.trim();
+  if (!trimmedRoomId) {
+    throw new Error("roomId must not be blank");
+  }
   // Note: the `game` query param is intentionally NOT set here —
   // RoomClient.openSocket owns it (single writer, devin 09-07 20:05
   // finding 6); a double-set silently overwrote whatever the caller's
   // wsUrl carried.
-  const url = new URL(`/room/${roomId}`, resolveBaseUrl(baseUrl));
+  const url = new URL(`/room/${encodeURIComponent(trimmedRoomId)}`, resolveBaseUrl(baseUrl));
   url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
   return url.toString();
 }

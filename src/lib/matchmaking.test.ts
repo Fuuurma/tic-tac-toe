@@ -53,6 +53,47 @@ describe("parseMatchmakingResponse", () => {
     });
   });
 
+  it("accepts ws and wss wsUrl values", () => {
+    expect(
+      parseMatchmakingResponse({
+        status: "matched",
+        match: { ...match, wsUrl: "ws://relay.example/room-1" },
+      }),
+    ).toEqual({
+      status: "matched",
+      match: { ...match, wsUrl: "ws://relay.example/room-1" },
+    });
+    expect(
+      parseMatchmakingResponse({
+        status: "matched",
+        match: { ...match, wsUrl: "wss://relay.example/room-1" },
+      }),
+    ).toEqual({
+      status: "matched",
+      match: { ...match, wsUrl: "wss://relay.example/room-1" },
+    });
+  });
+
+  it("rejects non-websocket and malformed wsUrl values", () => {
+    for (const wsUrl of [
+      "https://relay.example/room-1",
+      "http://relay.example/room-1",
+      "javascript:alert(1)",
+      "/room-1",
+      "room-1",
+      "not a url",
+      "",
+      "ws://",
+    ]) {
+      expect(() =>
+        parseMatchmakingResponse({ status: "matched", match: { ...match, wsUrl } }),
+      ).toThrow("Malformed matchmaking response");
+    }
+    expect(() =>
+      parseMatchmakingResponse({ status: "matched", match: { ...match, wsUrl: 42 } }),
+    ).toThrow("Malformed matchmaking response");
+  });
+
   it("ignores fields the Worker contract does not define", () => {
     expect(
       parseMatchmakingResponse({ status: "waiting", ticket: "t1", roomId: "r1", position: 3 }),
@@ -163,6 +204,30 @@ describe("buildRoomWsUrl backend resolution", () => {
 
   it("still honours an explicit base URL", () => {
     expect(buildRoomWsUrl("abc", "https://other.example")).toBe("wss://other.example/room/abc");
+  });
+
+  it("rejects blank roomId values", () => {
+    for (const roomId of ["", " ", "   ", "\t\n"]) {
+      expect(() => buildRoomWsUrl(roomId, "https://other.example")).toThrow(Error);
+    }
+  });
+
+  it("encodes path, query and fragment characters in roomId", () => {
+    expect(buildRoomWsUrl("a/b", "https://other.example")).toBe(
+      "wss://other.example/room/a%2Fb",
+    );
+    expect(buildRoomWsUrl("../evil", "https://other.example")).toBe(
+      "wss://other.example/room/..%2Fevil",
+    );
+    expect(buildRoomWsUrl("a?b=c", "https://other.example")).toBe(
+      "wss://other.example/room/a%3Fb%3Dc",
+    );
+    expect(buildRoomWsUrl("a#b", "https://other.example")).toBe(
+      "wss://other.example/room/a%23b",
+    );
+    expect(buildRoomWsUrl("a/b?c#d", "https://other.example")).toBe(
+      "wss://other.example/room/a%2Fb%3Fc%23d",
+    );
   });
 });
 
