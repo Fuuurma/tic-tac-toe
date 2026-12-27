@@ -2,7 +2,7 @@ import { expect, test } from "./fixtures";
 
 test.use({ viewport: { width: 390, height: 844 } });
 
-test("phone lobby fits one screen: gauntlet, daily puzzle, More modes and Start are all in the viewport", async ({
+test("phone lobby fits one screen: daily puzzle, More modes and Start are all in the viewport", async ({
   page,
 }) => {
   await page.goto("/");
@@ -10,7 +10,6 @@ test("phone lobby fits one screen: gauntlet, daily puzzle, More modes and Start 
 
   const viewportHeight = 844;
   const pinned = [
-    ["gauntlet", page.getByRole("button", { name: /gauntlet/i })],
     ["daily puzzle", page.getByRole("button", { name: "Daily puzzle" })],
     ["more modes", page.getByRole("button", { name: "More modes" })],
     ["start", page.getByRole("button", { name: "Start Game" })],
@@ -28,6 +27,8 @@ test("phone lobby fits one screen: gauntlet, daily puzzle, More modes and Start 
   }
 
   await page.getByRole("button", { name: "More modes" }).click();
+  await expect(page.getByRole("button", { name: /gauntlet/i })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Opening Compass" })).toBeVisible();
   const challenge = page.getByRole("button", { name: /Master Challenge/ });
   await expect(challenge).toBeVisible();
   const challengeBox = await challenge.boundingBox();

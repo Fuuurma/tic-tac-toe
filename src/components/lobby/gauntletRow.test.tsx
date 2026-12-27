@@ -229,6 +229,7 @@ describe("LobbyForm gauntlet wiring", () => {
     const onStart = vi.fn();
     render(<LobbyForm onStart={onStart} />);
 
+    fireEvent.click(screen.getByRole("button", { name: "More modes" }));
     fireEvent.click(
       screen.getByRole("button", {
         name: "Play Vanish gauntlet against Easy",

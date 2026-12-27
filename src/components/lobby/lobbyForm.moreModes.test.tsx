@@ -31,12 +31,11 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("LobbyForm more modes disclosure", () => {
-  it("keeps only the gauntlet and daily puzzle rows visible by default", () => {
+  it("keeps only the daily puzzle row visible by default", () => {
     render(<LobbyForm onStart={vi.fn()} />);
 
-    expect(
-      screen.getByRole("button", { name: /gauntlet/i }),
-    ).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /gauntlet/i })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Opening Compass" })).toBeNull();
     expect(
       screen.getByRole("button", { name: "Daily puzzle" }),
     ).toBeTruthy();
@@ -58,6 +57,12 @@ describe("LobbyForm more modes disclosure", () => {
     expect(trigger.getAttribute("aria-expanded")).toBe("true");
     const panel = document.getElementById(panelId!);
     expect(panel).not.toBeNull();
+    expect(
+      within(panel as HTMLElement).getByRole("button", { name: /gauntlet/i }),
+    ).toBeTruthy();
+    expect(
+      within(panel as HTMLElement).getByRole("button", { name: "Opening Compass" }),
+    ).toBeTruthy();
     for (const name of SECONDARY_ROWS) {
       expect(
         within(panel as HTMLElement).getByRole("button", { name }),
@@ -67,6 +72,8 @@ describe("LobbyForm more modes disclosure", () => {
     fireEvent.click(trigger);
     expect(trigger.getAttribute("aria-expanded")).toBe("false");
     expect(document.getElementById(panelId!)).toBeNull();
+    expect(screen.queryByRole("button", { name: /gauntlet/i })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Opening Compass" })).toBeNull();
     for (const name of SECONDARY_ROWS) {
       expect(screen.queryByRole("button", { name })).toBeNull();
     }

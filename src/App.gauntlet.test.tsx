@@ -137,6 +137,7 @@ describe("a resumed gauntlet rung", () => {
     render(<App />);
 
     winResumedGameAndExit();
+    fireEvent.click(screen.getByRole("button", { name: "More modes" }));
 
     expect(screen.getByText("Vanish · next: Normal")).toBeTruthy();
     expect(
@@ -151,6 +152,7 @@ describe("a resumed gauntlet rung", () => {
     render(<App />);
 
     winResumedGameAndExit();
+    fireEvent.click(screen.getByRole("button", { name: "More modes" }));
 
     expect(screen.getByText("Vanish · next: Easy")).toBeTruthy();
     expect(

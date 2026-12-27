@@ -592,7 +592,6 @@ export function LobbyForm({ roomInvite, initialOnlineSetup, onStart, onReplayTut
 
           {gameMode === GameModes.VS_COMPUTER && (
             <>
-              <GauntletRow variant={variant} onPlay={startGauntletRung} />
               <div className="flex flex-col gap-1.5">
                 <div className="flex items-stretch gap-2">
                   <button
@@ -671,6 +670,7 @@ export function LobbyForm({ roomInvite, initialOnlineSetup, onStart, onReplayTut
               </button>
               {moreModesOpen && (
                 <div id={moreModesPanelId} className="flex flex-col gap-3 sm:gap-3.5">
+                  <GauntletRow variant={variant} onPlay={startGauntletRung} />
                   <button
                     type="button"
                     onClick={startChallenge}
@@ -729,6 +729,17 @@ export function LobbyForm({ roomInvite, initialOnlineSetup, onStart, onReplayTut
                       <ChevronRight className="size-4 shrink-0 text-muted-foreground/70" aria-hidden="true" />
                     </button>
                   )}
+                  <button
+                    type="button"
+                    onClick={() => setCompassOpen(true)}
+                    className={cn(
+                      "glass-interactive flex w-full items-center gap-3 rounded-xl border border-black/10 px-4 py-2.5 text-left transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1 dark:border-white/10 max-sm:min-h-11",
+                    )}
+                  >
+                    <Compass className="size-5 shrink-0 text-amber-500" aria-hidden="true" />
+                    <span className="min-w-0 flex-1 text-sm font-semibold">{t("compass.title")}</span>
+                    <ChevronRight className="size-4 shrink-0 text-muted-foreground/70" aria-hidden="true" />
+                  </button>
                 </div>
               )}
             </>
@@ -747,17 +758,6 @@ export function LobbyForm({ roomInvite, initialOnlineSetup, onStart, onReplayTut
             />
           )}
 
-          <button
-            type="button"
-            onClick={() => setCompassOpen(true)}
-            className={cn(
-              "glass-interactive flex w-full items-center gap-3 rounded-xl border border-black/10 px-4 py-2.5 text-left transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1 dark:border-white/10 max-sm:min-h-11",
-            )}
-          >
-            <Compass className="size-5 shrink-0 text-amber-500" aria-hidden="true" />
-            <span className="min-w-0 flex-1 text-sm font-semibold">{t("compass.title")}</span>
-            <ChevronRight className="size-4 shrink-0 text-muted-foreground/70" aria-hidden="true" />
-          </button>
           </div>
         </CardContent>
         <LobbyCardFooter

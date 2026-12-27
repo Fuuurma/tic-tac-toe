@@ -117,19 +117,22 @@ describe("LobbyForm opening compass destination", () => {
     fireEvent.submit(form);
   };
 
-  it("stays visible in every game mode", () => {
+  it("is hidden behind More modes and absent from the other modes", () => {
     render(<LobbyForm onStart={vi.fn()} />);
+    expect(screen.queryByRole("button", { name: "Opening Compass" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "More modes" }));
     expect(compassCta()).toBeTruthy();
     fireEvent.click(screen.getByRole("radio", { name: "vs Friend" }));
-    expect(compassCta()).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Opening Compass" })).toBeNull();
     fireEvent.click(screen.getByRole("radio", { name: "Online" }));
-    expect(compassCta()).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Opening Compass" })).toBeNull();
   });
 
   it("opens the compass without changing the start payload", () => {
     const onStart = vi.fn();
     const { container } = render(<LobbyForm onStart={onStart} />);
 
+    fireEvent.click(screen.getByRole("button", { name: "More modes" }));
     fireEvent.click(compassCta());
     const sheet = screen.getByRole("dialog", { name: "Opening Compass" });
     fireEvent.click(within(sheet).getByRole("radio", { name: "Move" }));
