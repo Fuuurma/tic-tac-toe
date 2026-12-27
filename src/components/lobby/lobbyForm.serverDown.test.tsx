@@ -168,6 +168,66 @@ describe("LobbyForm with an unreachable relay", () => {
   });
 });
 
+describe("LobbyForm online population readout", () => {
+  it("shows Quick Match demand and hides it for Create or Join", async () => {
+    vi.mocked(fetchMatchmakingHealth).mockResolvedValue({
+      game: "ttt",
+      waiting: 2,
+      matches: 1,
+    });
+    render(
+      <LobbyForm
+        onStart={vi.fn()}
+        initialOnlineSetup={{ gameMode: GameModes.ONLINE, onlineAction: "quick", onlineRoomId: "" }}
+      />,
+    );
+
+    expect(
+      await screen.findByText("2 players are looking for a quick match"),
+    ).toBeTruthy();
+    expect(screen.queryByText(/players online/i)).toBeNull();
+
+    fireEvent.click(screen.getByRole("radio", { name: "Create" }));
+    expect(screen.queryByText(/looking for a quick match/i)).toBeNull();
+
+    fireEvent.click(screen.getByRole("radio", { name: "Join" }));
+    expect(screen.queryByText(/looking for a quick match/i)).toBeNull();
+  });
+
+  it("describes empty and singular Quick Match demand", async () => {
+    vi.mocked(fetchMatchmakingHealth).mockResolvedValue({
+      game: "ttt",
+      waiting: 0,
+      matches: 0,
+    });
+    const view = render(
+      <LobbyForm
+        onStart={vi.fn()}
+        initialOnlineSetup={{ gameMode: GameModes.ONLINE, onlineAction: "quick", onlineRoomId: "" }}
+      />,
+    );
+    expect(
+      await screen.findByText("No one is looking for a quick match right now"),
+    ).toBeTruthy();
+    view.unmount();
+
+    vi.mocked(fetchMatchmakingHealth).mockResolvedValue({
+      game: "ttt",
+      waiting: 1,
+      matches: 0,
+    });
+    render(
+      <LobbyForm
+        onStart={vi.fn()}
+        initialOnlineSetup={{ gameMode: GameModes.ONLINE, onlineAction: "quick", onlineRoomId: "" }}
+      />,
+    );
+    expect(
+      await screen.findByText("1 player is looking for a quick match"),
+    ).toBeTruthy();
+  });
+});
+
 describe("LobbyForm when the device goes offline", () => {
   beforeAll(async () => {
     vi.mocked(fetchMatchmakingHealth).mockResolvedValue({
@@ -183,7 +243,7 @@ describe("LobbyForm when the device goes offline", () => {
     unmount();
   });
 
-  it("hides the stale player count and pauses Online with the room draft kept", async () => {
+  it("keeps an invite's Join setup paused without a population readout", async () => {
     vi.mocked(fetchMatchmakingHealth).mockResolvedValue({
       game: "ttt",
       waiting: 3,
@@ -191,15 +251,21 @@ describe("LobbyForm when the device goes offline", () => {
     });
     render(<LobbyForm roomInvite={roomInvite("friday-game")} onStart={vi.fn()} />);
 
-    await waitFor(() => expect(screen.getByText(/players online/)).toBeTruthy());
+    await waitFor(() => expect(fetchMatchmakingHealth).toHaveBeenCalled());
+    await act(async () => {});
+    expect(screen.queryByText(/looking for a quick match/i)).toBeNull();
+    expect(screen.queryByText(/players online/i)).toBeNull();
 
     act(() => setBrowserOnline(false));
 
-    await waitFor(() => expect(screen.queryByText(/players online/)).toBeNull());
+    await waitFor(() =>
+      expect(screen.getAllByText(OFFLINE_REASON).length).toBeGreaterThan(0),
+    );
+    expect(screen.queryByText(/looking for a quick match/i)).toBeNull();
+    expect(screen.queryByText(/players online/i)).toBeNull();
     const online = screen.getByRole("radio", { name: "Online" });
     expect(online.getAttribute("aria-disabled")).toBe("true");
     expect(screen.queryByText(DOWN_REASON)).toBeNull();
-    expect(screen.getAllByText(OFFLINE_REASON).length).toBeGreaterThan(0);
     expect(
       (screen.getByRole("textbox", { name: /Room code/ }) as HTMLInputElement)
         .value,
@@ -208,6 +274,30 @@ describe("LobbyForm when the device goes offline", () => {
       (screen.getByRole("button", { name: "Join Room" }) as HTMLButtonElement)
         .disabled,
     ).toBe(true);
+  });
+
+  it("hides stale Quick Match demand when the device goes offline", async () => {
+    vi.mocked(fetchMatchmakingHealth).mockResolvedValue({
+      game: "ttt",
+      waiting: 3,
+      matches: 0,
+    });
+    render(
+      <LobbyForm
+        onStart={vi.fn()}
+        initialOnlineSetup={{ gameMode: GameModes.ONLINE, onlineAction: "quick", onlineRoomId: "" }}
+      />,
+    );
+
+    expect(
+      await screen.findByText("3 players are looking for a quick match"),
+    ).toBeTruthy();
+
+    act(() => setBrowserOnline(false));
+
+    await waitFor(() =>
+      expect(screen.queryByText(/looking for a quick match/i)).toBeNull(),
+    );
   });
 
   it("blocks a dispatched submit while offline", async () => {
@@ -248,13 +338,14 @@ describe("LobbyForm when the device goes offline", () => {
 
     act(() => setBrowserOnline(true));
 
-    await waitFor(() => expect(screen.getByText(/players online/)).toBeTruthy());
     await waitFor(() =>
       expect(
         (screen.getByRole("button", { name: "Join Room" }) as HTMLButtonElement)
           .disabled,
       ).toBe(false),
     );
+    expect(screen.queryByText(/looking for a quick match/i)).toBeNull();
+    expect(screen.queryByText(/players online/i)).toBeNull();
     fireEvent.submit(form);
     expect(onStart).toHaveBeenCalledTimes(1);
     expect(onStart).toHaveBeenCalledWith(

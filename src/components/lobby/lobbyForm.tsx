@@ -1112,7 +1112,7 @@ function OnlineMatchSection({
 }) {
   return (
     <div className="flex flex-col gap-3">
-      <OnlinePopulation count={playerCount} />
+      {onlineAction === "quick" && <OnlinePopulation count={playerCount} />}
       <div
         role="radiogroup"
         aria-label={t("lobby.matchType")}
@@ -1341,7 +1341,7 @@ function LobbyCardFooter({
  */
 function OnlinePopulation({ count }: { count: PlayerCount | null }) {
   if (!count) return null;
-  const { players, waiting } = count;
+  const { waiting } = count;
   return (
     <p
       role="status"
@@ -1352,12 +1352,11 @@ function OnlinePopulation({ count }: { count: PlayerCount | null }) {
         <span className="animate-pulse-slow absolute inline-flex size-full rounded-full bg-[rgb(var(--player-color))] opacity-60" />
         <span className="relative inline-flex size-1.5 rounded-full bg-[rgb(var(--player-color))]" />
       </span>
-      {players === 0
+      {waiting === 0
         ? t("lobby.population.empty")
-        : (players === 1
-            ? t("lobby.population.one", { count: players })
-            : t("lobby.population.many", { count: players })) +
-          (waiting > 0 ? t("lobby.population.looking", { count: waiting }) : "")}
+        : waiting === 1
+          ? t("lobby.population.one", { count: waiting })
+          : t("lobby.population.many", { count: waiting })}
     </p>
   );
 }
