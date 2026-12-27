@@ -336,6 +336,7 @@ export const es: Record<StringKey, string> = {
   "tournament.handoffStart": "Empezar partida",
   "tournament.turn": "Pasa el dispositivo a {name} — {name} juega con {symbol}.",
   "tournament.matchWinner": "¡{name} gana!",
+  "tournament.abandonMatch": "Abandonar la partida",
   "weekly.title": "Campeonato semanal",
   "weekly.intro": "Juega tres posiciones de Vanish seguidas. Resuelve cada una en el menor número de jugadas posible.",
   "weekly.start": "Empezar serie",

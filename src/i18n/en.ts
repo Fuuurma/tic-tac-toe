@@ -335,6 +335,7 @@ export const en = {
   "tournament.handoffStart": "Start match",
   "tournament.turn": "Pass the device to {name} — {name} plays {symbol}.",
   "tournament.matchWinner": "{name} wins!",
+  "tournament.abandonMatch": "Leave match",
   "weekly.title": "Weekly Championship",
   "weekly.intro": "Play three Vanish positions back to back. Solve each in as few moves as you can.",
   "weekly.start": "Start set",

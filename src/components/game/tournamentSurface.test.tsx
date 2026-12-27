@@ -154,6 +154,27 @@ describe("TournamentSurface", () => {
     ).toBeNull();
   });
 
+  it("abandons an in-progress match without recording a result", () => {
+    render(<TournamentSurface onExit={vi.fn()} />);
+    startFour();
+    startMatch(/^Play Semifinal 1/);
+
+    playMoves([0, 3, 1]);
+    expect(stored()?.results).toEqual({});
+
+    fireEvent.click(screen.getByRole("button", { name: "Leave match" }));
+
+    expect(screen.getByTestId("tournament-bracket")).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: "Play Semifinal 1: Ana vs Ben" }),
+    ).toBeTruthy();
+    expect(stored()).toEqual({
+      seats: ["Ana", "Ben", "Cyd", "Dee"],
+      results: {},
+      lastChampion: null,
+    });
+  });
+
   it("advances both semifinals, persists the champion and restores it on reopen", () => {
     render(<TournamentSurface onExit={vi.fn()} />);
     startFour();

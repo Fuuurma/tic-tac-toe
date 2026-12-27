@@ -378,13 +378,22 @@ export function TournamentSurface({
                 onCellClick={handleCellClick}
               />
             </div>
-            {winnerName && (
+            {winnerName ? (
               <Button
                 type="button"
                 className="w-full"
                 onClick={backToBracket}
               >
                 {t("tournament.backToBracket")}
+              </Button>
+            ) : (
+              <Button
+                type="button"
+                variant="outline"
+                className="w-full"
+                onClick={backToBracket}
+              >
+                {t("tournament.abandonMatch")}
               </Button>
             )}
           </>
