@@ -552,7 +552,7 @@ export function LobbyForm({ roomInvite, initialOnlineSetup, onStart, onReplayTut
           {error && (
             <div
               role="alert"
-              className="glass-cell rounded-lg border-destructive/30 px-3.5 py-2.5 text-sm text-destructive sm:text-xs"
+              className="glass-cell rounded-lg border-destructive/30 px-3.5 py-2.5 text-sm text-destructive"
             >
               {error}
             </div>
@@ -619,29 +619,29 @@ export function LobbyForm({ roomInvite, initialOnlineSetup, onStart, onReplayTut
                   </button>
                 </div>
                 {dailySolved && (
-                  <p className="px-1 text-sm text-muted-foreground sm:text-xs">
+                  <p className="px-1 text-sm text-muted-foreground">
                     {t("daily.solved", { streak: dailySolvedStreak })}
                   </p>
                 )}
                 {dailyFreeze.keptToday && (
-                  <p className="px-1 text-sm text-muted-foreground sm:text-xs">
+                  <p className="px-1 text-sm text-muted-foreground">
                     Streak kept
                   </p>
                 )}
                 {!dailyFreeze.keptToday && dailyFreeze.banked > 0 && (
-                  <p className="px-1 text-sm text-muted-foreground sm:text-xs">
+                  <p className="px-1 text-sm text-muted-foreground">
                     {dailyFreeze.banked === 1
                       ? "1 streak freeze ready"
                       : `${dailyFreeze.banked} streak freezes ready`}
                   </p>
                 )}
                 {dailyShareCopied && (
-                  <p role="status" className="px-1 text-sm text-muted-foreground sm:text-xs">
+                  <p role="status" className="px-1 text-sm text-muted-foreground">
                     {t("queue.copiedShort")}
                   </p>
                 )}
                 {dailyShareFailed && !dailyShareCopied && (
-                  <p role="status" className="px-1 text-sm text-destructive sm:text-xs">
+                  <p role="status" className="px-1 text-sm text-destructive">
                     {t("queue.copyFailed")}
                   </p>
                 )}
@@ -1213,7 +1213,7 @@ function InviteRecoveryActions({
         )}
       </div>
       {copyFailed && (
-        <p role="alert" className="text-center text-sm text-destructive sm:text-xs">
+        <p role="alert" className="text-center text-sm text-destructive">
           {t("queue.copyFailed")}
         </p>
       )}
@@ -1304,7 +1304,7 @@ function LobbyCardFooter({
           role={onlineUnavailable ? "status" : undefined}
           className={cn(
             "text-center text-sm text-muted-foreground",
-            onlineUnavailable ? "sm:text-xs" : "sm:sr-only",
+            !onlineUnavailable && "sm:sr-only",
           )}
         >
           {startReason}
@@ -1332,7 +1332,7 @@ function OnlinePopulation({ count }: { count: PlayerCount | null }) {
     <p
       role="status"
       aria-live="polite"
-      className="flex items-center gap-1.5 text-sm font-medium text-muted-foreground sm:text-[11px] sm:leading-[normal]"
+      className="flex items-center gap-1.5 text-sm font-medium text-muted-foreground"
     >
       <span aria-hidden="true" className="relative flex size-1.5 shrink-0">
         <span className="animate-pulse-slow absolute inline-flex size-full rounded-full bg-[rgb(var(--player-color))] opacity-60" />
@@ -1396,7 +1396,7 @@ function OnlineOption({
         )}
       >
         {icon}
-        <span className="text-sm font-semibold sm:text-xs">{label}</span>
+        <span className="text-sm font-semibold">{label}</span>
       </span>
       {disabledReason && (
         <TriangleAlert
@@ -1449,7 +1449,7 @@ function Field({
 
   return (
     <label htmlFor={id} className="block" data-invalid={error ? "true" : undefined}>
-      <span className="mb-1.5 flex items-center gap-1 text-sm font-semibold tracking-normal text-muted-foreground sm:text-[11px] sm:leading-[normal]">
+      <span className="mb-1.5 flex items-center gap-1 text-sm font-semibold tracking-normal text-muted-foreground">
         {icon}
         {label}
       </span>
@@ -1474,12 +1474,12 @@ function Field({
         )}
       />
       {hint && !error && (
-        <span id={hintId} className="mt-1.5 block text-sm leading-tight text-muted-foreground sm:text-xs">
+        <span id={hintId} className="mt-1.5 block text-sm leading-tight text-muted-foreground">
           {hint}
         </span>
       )}
       {error && (
-        <span id={errorId} role="alert" className="mt-1.5 block text-sm leading-tight text-destructive sm:text-xs">
+        <span id={errorId} role="alert" className="mt-1.5 block text-sm leading-tight text-destructive">
           {error}
         </span>
       )}

@@ -106,7 +106,7 @@ export function ChallengeShareButton({
         role="status"
         aria-live="polite"
         className={cn(
-          "text-xs",
+          "text-sm",
           status === "idle" && "sr-only",
           status === "failed" && "text-destructive",
           status === "copied" && "text-muted-foreground",
@@ -121,7 +121,7 @@ export function ChallengeShareButton({
           value={fallbackLink}
           aria-label={t("challengeShare.linkLabel")}
           onFocus={(event) => event.currentTarget.select()}
-          className="min-h-11 w-full min-w-0 rounded-md border border-border bg-background px-2 py-1 font-mono text-[11px] text-foreground focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none sm:min-h-0"
+          className="min-h-11 w-full min-w-0 rounded-md border border-border bg-background px-2 py-1 font-mono text-field text-foreground focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none sm:min-h-0"
         />
       )}
     </div>

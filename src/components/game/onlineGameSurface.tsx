@@ -807,7 +807,7 @@ function RoomWaitBanner({
       />
       <div className="glass flex flex-col items-center gap-2 p-3 max-sm:gap-3 max-sm:p-5">
         {warmupInvite}
-        <p className="text-[11px] leading-tight text-muted-foreground max-sm:text-center max-sm:text-sm">
+        <p className="text-sm leading-tight text-muted-foreground max-sm:text-center">
           {t("queue.roomKept")}
         </p>
       </div>
@@ -987,14 +987,14 @@ function ReconnectingBanner({
       aria-live="polite"
       className="glass flex w-full flex-col items-center gap-2 border-amber-500/40 bg-amber-500/15 px-3 py-2 text-amber-950 dark:text-amber-50"
     >
-      <span className="inline-flex items-center gap-1.5 text-xs font-medium">
+      <span className="inline-flex items-center gap-1.5 text-sm font-medium">
         <Loader2 className="h-3.5 w-3.5 animate-spin" />
         {deviceOnline
           ? statusMessageText(peer.state) || t("online.reconnecting")
           : t("lobby.onlineOffline")}
       </span>
       {detail && (
-        <span className="text-[11px] text-muted-foreground max-sm:text-xs">
+        <span className="text-sm text-muted-foreground">
           {detail}
         </span>
       )}
@@ -1041,7 +1041,7 @@ function ConnectionErrorBanner({
       role="alert"
       className="glass flex w-full flex-col items-center gap-2 border-destructive/30 bg-destructive/15 px-3 py-2"
     >
-      <span className="text-xs text-destructive">
+      <span className="text-sm text-destructive">
         {statusMessageText(peer.state) || t("online.connectFail")}
       </span>
       <div className="flex w-full flex-col gap-1.5 sm:w-auto sm:flex-row sm:flex-wrap sm:justify-center">
@@ -1089,7 +1089,7 @@ function DisconnectedBanner({
       aria-live="polite"
       className="glass flex w-full flex-col items-center gap-2 border-amber-500/40 bg-amber-500/15 px-3 py-2"
     >
-      <span className="text-xs font-medium text-amber-950 dark:text-amber-50">
+      <span className="text-sm font-medium text-amber-950 dark:text-amber-50">
         {reason}
       </span>
       <div className="flex w-full flex-col gap-1.5 sm:w-auto sm:flex-row sm:flex-wrap sm:justify-center">
@@ -1278,12 +1278,12 @@ function RoomIdShare({
       <div
         role="status"
         aria-live="polite"
-        className="flex items-center gap-1.5 text-xs font-semibold text-foreground max-sm:text-lg"
+        className="flex items-center gap-1.5 text-sm font-semibold text-foreground max-sm:text-lg"
       >
         <Wifi className="size-3.5 text-[rgb(var(--player-color))] max-sm:size-5" aria-hidden="true" />
         {t("online.roomReady")}
       </div>
-      <p className="text-xs leading-tight text-muted-foreground max-sm:text-center max-sm:text-sm">
+      <p className="text-sm leading-tight text-muted-foreground max-sm:text-center">
         {t("online.sendCode")}
       </p>
       <span
@@ -1337,12 +1337,12 @@ function RoomIdShare({
         </Button>
       </div>
       {copied && (
-        <span role="status" aria-live="polite" className="text-xs text-emerald-600 dark:text-emerald-400">
+        <span role="status" aria-live="polite" className="text-sm text-emerald-600 dark:text-emerald-400">
           {copied === "code" ? t("online.codeCopied") : t("online.linkCopied")}
         </span>
       )}
       {copyError && (
-        <span role="status" aria-live="polite" className="text-xs text-destructive">
+        <span role="status" aria-live="polite" className="text-sm text-destructive">
           {t("online.copyFail")}
         </span>
       )}
@@ -1378,12 +1378,12 @@ function OnlineConnectionState({
         {message}
       </span>
       {detail && (
-        <p role="status" aria-live="polite" className="text-[11px] leading-tight text-muted-foreground max-sm:text-center max-sm:text-sm">
+        <p role="status" aria-live="polite" className="text-sm leading-tight text-muted-foreground max-sm:text-center">
           {detail}
         </p>
       )}
       {children}
-      <p className="text-[11px] leading-tight text-muted-foreground max-sm:text-center max-sm:text-sm">
+      <p className="text-sm leading-tight text-muted-foreground max-sm:text-center">
         {hint ?? t("online.setupHint")}
       </p>
       <Button size="sm" variant="glass" onClick={onCancel} className="w-full sm:w-auto max-sm:h-12">

@@ -615,7 +615,7 @@ function PanelHeading({
       )}
     >
       <GameMark size="sm" className="sm:hidden max-sm:col-start-1 max-sm:row-span-2 max-sm:mr-3" />
-      <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-medium text-muted-foreground max-sm:col-start-2 max-sm:gap-y-0 max-sm:text-base max-sm:leading-5">
+      <div className="flex flex-wrap items-center gap-1.5 text-sm font-medium text-muted-foreground max-sm:col-start-2 max-sm:gap-y-0 max-sm:text-base max-sm:leading-5">
         <h1
           ref={titleRef}
           tabIndex={-1}
@@ -626,7 +626,7 @@ function PanelHeading({
         <RoomCodeButton roomCode={roomCode} />
         {variantLabel && (
           <span
-            className="glass-cell inline-flex min-h-5 items-center rounded-md px-1.5 py-0.5 text-[10px] font-semibold text-muted-foreground max-sm:text-xs"
+            className="glass-cell inline-flex min-h-5 items-center rounded-md px-1.5 py-0.5 text-xs font-semibold text-muted-foreground"
             title={t("game.rulesLabel", { variant: variantLabel })}
           >
             {variantLabel}
@@ -643,7 +643,7 @@ function PanelHeading({
             // the player saw what looked like an empty status line. Two
             // clamped lines keep the HUD compact and still carry the start
             // of the message; the full text is announced by the status role.
-            "mt-1 line-clamp-2 text-xs max-sm:col-start-2 sm:text-sm",
+            "mt-1 line-clamp-2 text-sm max-sm:col-start-2",
             // An explicit status message is alert-worthy; the default
             // turn label is not. Key off message presence, not copy.
             message
@@ -687,7 +687,7 @@ function RoomCodeButton({ roomCode }: { roomCode?: string }) {
     <button
       type="button"
       onClick={copyRoomCode}
-      className="glass-cell inline-flex max-w-40 min-h-11 min-w-0 items-center gap-1 rounded-md px-3 py-1.5 font-mono text-[11px] font-semibold tracking-wide text-foreground max-sm:text-xs transition-colors hover:text-primary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+      className="glass-cell inline-flex max-w-40 min-h-11 min-w-0 items-center gap-1 rounded-md px-3 py-1.5 font-mono text-sm font-semibold tracking-wide text-foreground transition-colors hover:text-primary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
       title={t("game.copyRoomTitle", { code: roomCode })}
       aria-label={t("game.copyRoomAria", { code: roomCode })}
     >
@@ -699,7 +699,7 @@ function RoomCodeButton({ roomCode }: { roomCode?: string }) {
         </span>
       )}
       {copyError && (
-        <span role="status" aria-live="polite" className="text-[10px] font-normal normal-case tracking-normal text-destructive">
+        <span role="status" aria-live="polite" className="text-xs font-normal normal-case tracking-normal text-destructive">
           {t("online.copyFail")}
         </span>
       )}
@@ -1020,7 +1020,7 @@ const PlayerCard = memo(function PlayerCard({
         {aiDifficultyLabel && (
           // Stacked under the name on phones: "AI (Normal)" is wider than the
           // room a half-width card leaves at 360px, and wrapped as "(Normal" / ")".
-          <span className="ml-1 text-[11px] font-medium text-muted-foreground max-sm:ml-0 max-sm:block max-sm:w-full max-sm:text-xs landscape-short:ml-0 landscape-short:block">
+          <span className="ml-1 text-xs font-medium text-muted-foreground max-sm:ml-0 max-sm:block max-sm:w-full landscape-short:ml-0 landscape-short:block">
             ({aiDifficultyLabel})
           </span>
         )}
@@ -1072,7 +1072,7 @@ function GameEndActions({
         </div>
       )}
       {message && (
-        <div role="status" className="text-xs text-muted-foreground">
+        <div role="status" className="text-sm text-muted-foreground">
           {message}
         </div>
       )}

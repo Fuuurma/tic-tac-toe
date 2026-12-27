@@ -40,7 +40,7 @@ export function GauntletRow({
       <span className="text-sm font-semibold">
         {next ? t("gauntlet.title") : t("gauntlet.completeTitle")}
       </span>
-      <span className="truncate text-xs text-muted-foreground">
+      <span className="truncate text-sm text-muted-foreground">
         {next
           ? t("gauntlet.next", {
               variant: variantLabel,
@@ -87,7 +87,7 @@ export function GauntletRow({
             <li
               key={tier}
               className={cn(
-                "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-semibold",
+                "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-semibold",
                 won
                   ? "border-amber-500/40 bg-amber-500/15 text-amber-700 dark:text-amber-300"
                   : current

@@ -113,7 +113,7 @@ export function DailyArchive({ todayIso = localIsoDate(), aiMove }: DailyArchive
           />
         ) : (
           <div className="flex flex-col gap-2.5">
-            <p className="text-xs leading-snug text-muted-foreground">
+            <p className="text-sm leading-snug text-muted-foreground">
               {t("archive.intro")}
             </p>
             <ArchiveCalendar days={days} onPick={setSelectedDate} />
@@ -143,7 +143,7 @@ function ArchiveCalendar({
         <span
           key={`weekday-${weekday}`}
           aria-hidden="true"
-          className="text-center text-[11px] font-semibold text-muted-foreground"
+          className="text-center text-xs font-semibold text-muted-foreground"
         >
           {t(key)}
         </span>
@@ -246,11 +246,11 @@ function ArchivePractice({
         >
           {t("archive.practiceTitle", { date: isoDate })}
         </h3>
-        <span className="rounded-full border border-border/70 bg-background/60 px-2 py-0.5 text-[11px] font-semibold text-muted-foreground">
+        <span className="rounded-full border border-border/70 bg-background/60 px-2 py-0.5 text-xs font-semibold text-muted-foreground">
           {t("archive.practice")}
         </span>
       </div>
-      <p className="text-xs leading-snug text-muted-foreground">
+      <p className="text-sm leading-snug text-muted-foreground">
         {t("archive.practiceNote")}
       </p>
       <p role="status" className="min-h-5 text-sm text-foreground">

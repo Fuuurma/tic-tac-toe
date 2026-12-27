@@ -76,7 +76,7 @@ export function WarmupInvite({
               tabIndex={active ? 0 : -1}
               onClick={() => onDifficultyChange(value)}
               className={cn(
-                "flex min-h-11 items-center justify-center rounded-lg border px-2 py-2 text-xs font-semibold transition max-sm:h-12 max-sm:text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1",
+                "flex min-h-11 items-center justify-center rounded-lg border px-2 py-2 text-sm font-semibold transition max-sm:h-12 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1",
                 pickerTileClass(active),
               )}
             >
@@ -208,7 +208,7 @@ export function QueueStrip({
         role="alert"
         className="glass flex w-full flex-col items-center gap-2 border-destructive/30 bg-destructive/15 px-3 py-2 max-sm:px-4 max-sm:py-3"
       >
-        <span className="text-xs text-destructive max-sm:text-sm">{message}</span>
+        <span className="text-sm text-destructive">{message}</span>
         <div className="flex w-full flex-col gap-1.5 sm:w-auto sm:flex-row">
           {onSearchAgain && (
             <Button size="sm" variant="glass" onClick={onSearchAgain} className="w-full sm:w-auto max-sm:h-12">
@@ -238,7 +238,7 @@ export function QueueStrip({
           {matched ? t("queue.matchedBody") : (title ?? t("queue.searching"))}
         </p>
         {line && !matched && (
-          <p className="text-[11px] leading-tight text-muted-foreground max-sm:text-xs">{line}</p>
+          <p className="text-sm leading-tight text-muted-foreground">{line}</p>
         )}
       </div>
       <div className={cn("flex shrink-0 gap-2", shownInvite && "max-sm:w-full max-sm:[&>*]:flex-1")}>

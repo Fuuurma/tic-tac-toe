@@ -210,7 +210,7 @@ export function OpeningCompass({
         {masterySummary !== null && (
           <p
             data-testid="mastery-summary"
-            className="mt-2 text-xs text-muted-foreground"
+            className="mt-2 text-sm text-muted-foreground"
           >
             {fill(labels.masterySummary, {
               explored: masterySummary.exploredCount,
@@ -266,7 +266,7 @@ export function OpeningCompass({
             >
               <span
                 aria-hidden="true"
-                className="text-[11px] leading-tight text-muted-foreground"
+                className="text-xs leading-tight text-muted-foreground"
               >
                 {position}
               </span>
@@ -281,7 +281,7 @@ export function OpeningCompass({
                 </span>
                 <span>{outcomeLabel(opening.outcome)}</span>
               </span>
-              <span className="flex items-center gap-1.5 text-[11px] leading-tight text-muted-foreground">
+              <span className="flex items-center gap-1.5 text-xs leading-tight text-muted-foreground">
                 <span>{symmetryLabel(opening.symmetry)}</span>
                 {pliesText !== null && (
                   <span className="font-medium tabular-nums">{pliesText}</span>
@@ -290,7 +290,7 @@ export function OpeningCompass({
               {played > 0 && (
                 <span
                   data-testid={`mastery-badge-${opening.cell}`}
-                  className="mt-0.5 rounded-md bg-primary/15 px-1.5 py-px text-[10px] font-medium tabular-nums text-foreground"
+                  className="mt-0.5 rounded-md bg-primary/15 px-1.5 py-px text-xs font-medium tabular-nums text-foreground"
                 >
                   {fill(labels.played, { count: played })}
                   {wins > 0 ? ` · ${fill(labels.won, { count: wins })}` : ""}
@@ -372,7 +372,7 @@ export function OpeningCompass({
                   {reply.isOptimal && (
                     <span
                       data-badge="optimal"
-                      className="ml-auto rounded-md bg-primary/15 px-1.5 py-0.5 text-[11px] font-semibold text-foreground"
+                      className="ml-auto rounded-md bg-primary/15 px-1.5 py-0.5 text-xs font-semibold text-foreground"
                     >
                       {labels.optimal}
                     </span>
@@ -380,7 +380,7 @@ export function OpeningCompass({
                   {trap && (
                     <span
                       data-badge="trap"
-                      className="ml-auto rounded-md bg-destructive/10 px-1.5 py-0.5 text-[11px] font-semibold text-destructive"
+                      className="ml-auto rounded-md bg-destructive/10 px-1.5 py-0.5 text-xs font-semibold text-destructive"
                     >
                       {labels.trap}
                     </span>

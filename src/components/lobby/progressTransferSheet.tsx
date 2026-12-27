@@ -110,7 +110,7 @@ export function ProgressTransferSheet({
         {open && (
           <div className="flex flex-col gap-6">
             <section className="flex flex-col gap-2">
-              <h3 className="m-0 text-xs font-semibold text-muted-foreground">
+              <h3 className="m-0 text-sm font-semibold text-muted-foreground">
                 {t("settings.transferExportTitle")}
               </h3>
               <p className="text-sm text-muted-foreground">
@@ -120,7 +120,7 @@ export function ProgressTransferSheet({
                 <>
                   <code
                     aria-label={t("settings.transferCodeLabel")}
-                    className="block max-h-40 select-all overflow-y-auto rounded-lg border border-border bg-background px-3 py-2 font-mono text-[11px] leading-relaxed break-all text-foreground"
+                    className="block max-h-40 select-all overflow-y-auto rounded-lg border border-border bg-background px-3 py-2 font-mono text-sm leading-relaxed break-all text-foreground"
                   >
                     {exportCode}
                   </code>
@@ -135,7 +135,7 @@ export function ProgressTransferSheet({
                     role="status"
                     aria-live="polite"
                     className={cn(
-                      "min-h-5 text-xs",
+                      "min-h-5 text-sm",
                       copyStatus === "failed"
                         ? "text-destructive"
                         : "text-muted-foreground",
@@ -155,7 +155,7 @@ export function ProgressTransferSheet({
               )}
             </section>
             <section className="flex flex-col gap-2">
-              <h3 className="m-0 text-xs font-semibold text-muted-foreground">
+              <h3 className="m-0 text-sm font-semibold text-muted-foreground">
                 {t("settings.transferImportTitle")}
               </h3>
               <p className="text-sm text-muted-foreground">

@@ -168,7 +168,7 @@ export function ChallengeComposer({ onExit }: { onExit: () => void }) {
         >
           {t("challengeComposer.title")}
         </h3>
-        <p className="text-xs leading-snug text-muted-foreground">
+        <p className="text-sm leading-snug text-muted-foreground">
           {t("challengeComposer.hint")}
         </p>
       </div>
@@ -184,7 +184,7 @@ export function ChallengeComposer({ onExit }: { onExit: () => void }) {
         {copyMessage && (
           <span
             className={cn(
-              "block text-xs",
+              "block text-sm",
               copyState.status === "failed"
                 ? "text-destructive"
                 : "text-muted-foreground",
@@ -247,7 +247,7 @@ export function ChallengeComposer({ onExit }: { onExit: () => void }) {
           value={copyState.link}
           aria-label={t("challengeShare.linkLabel")}
           onFocus={(event) => event.currentTarget.select()}
-          className="min-h-11 w-full min-w-0 rounded-md border border-border bg-background px-2 py-1 font-mono text-[11px] text-foreground focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none sm:min-h-0"
+          className="min-h-11 w-full min-w-0 rounded-md border border-border bg-background px-2 py-1 font-mono text-field text-foreground focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none sm:min-h-0"
         />
       )}
       <Button type="button" variant="outline" className="w-full" onClick={onExit}>
