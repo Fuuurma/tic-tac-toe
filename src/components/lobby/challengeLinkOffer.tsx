@@ -7,7 +7,7 @@ import { t, useStrings } from "@/i18n/language";
 
 interface ChallengeLinkOfferProps {
   link: ChallengeLink;
-  onPlay: (state: GameState) => void;
+  onPlay: (state: GameState, target?: number) => void;
 }
 
 export function ChallengeLinkOffer({ link, onPlay }: ChallengeLinkOfferProps) {
@@ -50,11 +50,25 @@ export function ChallengeLinkOffer({ link, onPlay }: ChallengeLinkOfferProps) {
         <div className="min-w-0 flex-1">
           <p className="text-sm font-semibold">{t("puzzleOffer.title")}</p>
           <p className="mt-0.5 text-xs text-muted-foreground">
-            {t("puzzleOffer.body")}
+            {link.target !== undefined
+              ? t(
+                  link.target === 1
+                    ? "puzzleOffer.target_one"
+                    : "puzzleOffer.target",
+                  { count: link.target },
+                )
+              : t("puzzleOffer.body")}
           </p>
         </div>
       </div>
-      <Button className="mt-3 w-full" onClick={() => onPlay(link.state)}>
+      <Button
+        className="mt-3 w-full"
+        onClick={() =>
+          link.target !== undefined
+            ? onPlay(link.state, link.target)
+            : onPlay(link.state)
+        }
+      >
         {t("puzzleOffer.play")}
       </Button>
     </Card>

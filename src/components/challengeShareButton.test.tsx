@@ -155,6 +155,27 @@ describe("ChallengeShareButton", () => {
     await waitFor(() => expect(writeText).toHaveBeenCalledTimes(2));
   });
 
+  it("appends the beat target and uses the provided label", async () => {
+    const state = winningState();
+    const code = encodePuzzle(state)!;
+    const writeText = vi.fn(async () => {});
+    stubClipboard(writeText);
+    render(
+      <ChallengeShareButton
+        state={state}
+        beat={4}
+        label="Challenge a friend"
+      />,
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: "Challenge a friend" }),
+    );
+    await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));
+    expect(writeText).toHaveBeenCalledWith(
+      `${window.location.origin}?puzzle=${code}&beat=4`,
+    );
+  });
+
   it("localizes the action and feedback in Spanish", async () => {
     const writeText = vi.fn(async () => {});
     stubClipboard(writeText);

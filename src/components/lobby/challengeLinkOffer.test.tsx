@@ -81,9 +81,10 @@ const O_TO_MOVE_STATE = play(vanishState(), [1, 0, 3]);
 const X_TO_MOVE_CODE = encodePuzzle(X_TO_MOVE_STATE)!;
 const O_TO_MOVE_CODE = encodePuzzle(O_TO_MOVE_STATE)!;
 
-const readyLink = (state: GameState): ChallengeLink => ({
+const readyLink = (state: GameState, target?: number): ChallengeLink => ({
   kind: "ready",
   state,
+  ...(target === undefined ? {} : { target }),
 });
 
 const { default: App } = await import("../../App");
@@ -128,6 +129,24 @@ describe("ChallengeLinkOffer", () => {
     expect(onPlay).toHaveBeenCalledWith(X_TO_MOVE_STATE);
   });
 
+  it("shows the friend's target and passes it to onPlay", () => {
+    const onPlay = vi.fn();
+    render(
+      <ChallengeLinkOffer
+        link={readyLink(X_TO_MOVE_STATE, 4)}
+        onPlay={onPlay}
+      />,
+    );
+    expect(
+      screen.getByText("Your friend won in 4 moves. Can you beat it?"),
+    ).toBeTruthy();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Play this puzzle" }),
+    );
+    expect(onPlay).toHaveBeenCalledTimes(1);
+    expect(onPlay).toHaveBeenCalledWith(X_TO_MOVE_STATE, 4);
+  });
+
   it("follows the active locale for the offer and the invalid-code recovery", () => {
     setLocale("es");
     const { unmount } = render(
@@ -169,6 +188,14 @@ describe("challenge link in the app", () => {
       screen.getByRole("button", { name: "Play this puzzle" }),
     ).toBeTruthy();
     expect(screen.getByText("Shared puzzle")).toBeTruthy();
+  });
+
+  it("shows the beat target before playing when the link carries one", () => {
+    window.history.replaceState({}, "", `/?puzzle=${X_TO_MOVE_CODE}&beat=4`);
+    render(<App />);
+    expect(
+      screen.getByText("Your friend won in 4 moves. Can you beat it?"),
+    ).toBeTruthy();
   });
 
   it("lands on the seeded board with the human on the side to move", () => {

@@ -3,6 +3,7 @@ import { Check, Link2 } from "lucide-react";
 import type { GameState } from "@/game/logic";
 import { encodePuzzle } from "@/game/puzzleCode";
 import { t, useStrings } from "@/i18n/language";
+import { challengeShareUrl } from "@/lib/challengeLink";
 import { cn } from "@/lib/utils";
 
 const copyViaTextarea = (link: string): boolean => {
@@ -38,9 +39,13 @@ const copyLink = async (link: string): Promise<boolean> => {
 export function ChallengeShareButton({
   state,
   gameState,
+  beat,
+  label,
 }: {
   state?: GameState | null;
   gameState?: GameState | null;
+  beat?: number;
+  label?: string;
 }) {
   useStrings();
   const resolved = state ?? gameState ?? null;
@@ -49,9 +54,10 @@ export function ChallengeShareButton({
   const [fallbackLink, setFallbackLink] = useState<string | null>(null);
   const busyRef = useRef(false);
 
-  const [previousCode, setPreviousCode] = useState(code);
-  if (code !== previousCode) {
-    setPreviousCode(code);
+  const signature = `${code ?? ""}:${beat ?? ""}`;
+  const [previousSignature, setPreviousSignature] = useState(signature);
+  if (signature !== previousSignature) {
+    setPreviousSignature(signature);
     setStatus("idle");
     setFallbackLink(null);
   }
@@ -61,7 +67,7 @@ export function ChallengeShareButton({
   const handleClick = async () => {
     if (busyRef.current) return;
     busyRef.current = true;
-    const link = `${window.location.origin}?puzzle=${code}`;
+    const link = challengeShareUrl(code, window.location.origin, beat);
     try {
       if (await copyLink(link)) {
         setFallbackLink(null);
@@ -94,7 +100,7 @@ export function ChallengeShareButton({
         ) : (
           <Link2 className="size-3.5 text-muted-foreground" aria-hidden="true" />
         )}
-        {t("challengeShare.action")}
+        {label ?? t("challengeShare.action")}
       </button>
       <span
         role="status"

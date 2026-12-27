@@ -33,6 +33,7 @@ import { BackgroundPattern } from "@/components/backgroundPattern";
 import { LocalBoard } from "@/components/game/localBoard";
 import { CoachPanel } from "@/components/game/coachPanel";
 import { SolverReviewStrip } from "@/components/solverReview";
+import { DuelResult } from "@/components/duelResult";
 import { HelpDrawer } from "@/components/game/helpDrawer";
 import { PlayersPanel } from "@/components/game/playersPanel";
 import { PreferencesSheet } from "@/components/lobby/preferencesSheet";
@@ -259,7 +260,7 @@ export default function App() {
     }
   };
 
-  const handlePlayChallenge = useCallback((state: GameState) => {
+  const handlePlayChallenge = useCallback((state: GameState, target?: number) => {
     setFocusLobbyStart(false);
     setResumedLocal(null);
     const identity = puzzleIdentity();
@@ -278,6 +279,7 @@ export default function App() {
       onlineAction: "create",
       turnDurationMs: null,
       seeded: puzzleGameState(state, identity),
+      duelTarget: target,
     });
     setView("game");
   }, []);
@@ -641,6 +643,16 @@ function LocalGameSurface({
           }}
           paused={paused}
         />
+        {config.seeded !== undefined && (
+          <div className="max-sm:order-4 max-sm:px-4 sm:mt-3">
+            <DuelResult
+              seeded={config.seeded}
+              gameState={gameState}
+              humanSymbol={humanSymbol}
+              target={config.duelTarget}
+            />
+          </div>
+        )}
         {isDailyPuzzle && gameState.winner !== null && dailyToday !== null && (
           <div className="flex justify-center max-sm:order-4 max-sm:px-4 sm:mt-3">
             <ShareBoardButton

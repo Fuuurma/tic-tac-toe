@@ -145,6 +145,7 @@ export interface GameSetup {
   onlineAction: TurnAction;
   resumeRole?: PeerSide;
   seeded?: GameState;
+  duelTarget?: number;
 }
 
 /**
