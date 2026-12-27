@@ -699,7 +699,7 @@ function RoomCodeButton({ roomCode }: { roomCode?: string }) {
         </span>
       )}
       {copyError && (
-        <span role="status" aria-live="polite" className="text-xs font-normal normal-case tracking-normal text-destructive">
+        <span role="status" aria-live="polite" className="text-sm font-normal normal-case tracking-normal text-destructive">
           {t("online.copyFail")}
         </span>
       )}
