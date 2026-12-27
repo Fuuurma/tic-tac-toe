@@ -13,17 +13,22 @@ import {
   localIsoDate,
 } from "@/game/constants";
 import {
+  applyMove,
   createInitialGameState,
   isGameActive,
   legalMoves,
   type GameState,
 } from "@/game/logic";
-import { decodePuzzle } from "@/game/puzzleCode";
+import { decodePuzzle, encodePuzzle } from "@/game/puzzleCode";
 import { solve } from "@/game/solver";
 import { dailyStreak, hasSolvedDaily, recordDailySolve } from "@/lib/dailyPuzzleRecord";
 
 const dailyPuzzleMock = vi.hoisted(() => vi.fn());
 const getAIMoveMock = vi.hoisted(() => vi.fn());
+const solverGate = vi.hoisted(() => ({
+  ready: true,
+  listeners: new Set<() => void>(),
+}));
 
 vi.mock("@/components/backgroundPattern", () => ({ BackgroundPattern: () => null }));
 
@@ -56,6 +61,30 @@ vi.stubGlobal("ResizeObserver", ResizeObserverStub);
 
 vi.mock("@/game/dailyPuzzle", () => ({ dailyPuzzleMoves: dailyPuzzleMock }));
 
+vi.mock("@/game/solver", async (importOriginal) => {
+  const mod = await importOriginal<typeof import("@/game/solver")>();
+  return {
+    ...mod,
+    readySolution: (variant: Parameters<typeof mod.readySolution>[0]) =>
+      solverGate.ready ? mod.readySolution(variant) : null,
+  };
+});
+
+vi.mock("@/lib/solverClient", async (importOriginal) => {
+  const mod = await importOriginal<typeof import("@/lib/solverClient")>();
+  return {
+    ...mod,
+    ensureSolution: (variant: Parameters<typeof mod.ensureSolution>[0]) =>
+      solverGate.ready ? mod.ensureSolution(variant) : null,
+    subscribeSolverReady: (listener: () => void) => {
+      solverGate.listeners.add(listener);
+      return () => {
+        solverGate.listeners.delete(listener);
+      };
+    },
+  };
+});
+
 vi.mock("@/lib/shareCard", () => ({
   shareCardBlob: vi.fn(async () => new Blob(["png"], { type: "image/png" })),
 }));
@@ -72,6 +101,32 @@ const DAILY_SEED = [
   { from: null, to: 4 },
 ];
 
+const SHARED_PUZZLE_CODE = (() => {
+  let state = createInitialGameState(
+    {
+      gameMode: GameModes.VS_COMPUTER,
+      variant: GameVariants.VANISH,
+      playerXName: "Human",
+      playerOName: "Master",
+      playerColor: Color.BLUE,
+      opponentColor: Color.RED,
+      humanSymbol: PlayerSymbol.X,
+      opponentType: PlayerTypes.COMPUTER,
+      aiDifficulty: AI_Difficulty.MASTER,
+      turnDurationMs: null,
+    },
+    0,
+  );
+  for (const cell of [1, 0, 3, 2]) {
+    const next = applyMove(state, { from: null, to: cell });
+    if (!next) throw new Error(`shared puzzle fixture move to ${cell} rejected`);
+    state = next;
+  }
+  const code = encodePuzzle(state);
+  if (code === null) throw new Error("shared puzzle fixture did not encode");
+  return code;
+})();
+
 const { default: App } = await import("./App");
 
 function setVisibility(state: DocumentVisibilityState) {
@@ -83,6 +138,14 @@ function setVisibility(state: DocumentVisibilityState) {
 }
 
 const todayIso = () => localIsoDate();
+
+const signalSolverReady = () => {
+  solverGate.ready = true;
+  act(() => {
+    for (const listener of [...solverGate.listeners]) listener();
+  });
+};
+
 const yesterdayIso = () => {
   const date = new Date();
   date.setDate(date.getDate() - 1);
@@ -118,6 +181,8 @@ beforeEach(() => {
   getAIMoveMock.mockImplementation((state: GameState) =>
     legalMoves(state).at(-1) ?? null,
   );
+  solverGate.ready = true;
+  solverGate.listeners.clear();
   setVisibility("visible");
 });
 
@@ -232,5 +297,85 @@ describe("daily puzzle solve record", () => {
     expect(hasSolvedDaily(todayIso())).toBe(false);
     expect(dailyKeyPresent()).toBe(false);
     expect(screen.getByText("Solved in 3 moves (best: 3)")).toBeTruthy();
+  });
+});
+
+describe("shared puzzle link while the solver loads", () => {
+  it("offers the shared puzzle with its beat target once Vanish is ready", () => {
+    solverGate.ready = false;
+    window.history.replaceState(
+      {},
+      "",
+      `/?puzzle=${SHARED_PUZZLE_CODE}&beat=4`,
+    );
+    render(<App />);
+
+    expect(
+      screen.queryByRole("button", { name: "Play this puzzle" }),
+    ).toBeNull();
+    expect(screen.queryByText(/puzzle link isn't valid/i)).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Daily puzzle" }),
+    ).toBeTruthy();
+
+    signalSolverReady();
+
+    expect(
+      screen.getByText("Your friend won in 4 moves. Can you beat it?"),
+    ).toBeTruthy();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Play this puzzle" }),
+    );
+
+    expect(
+      screen.getByRole("button", {
+        name: "Row 1 column 1, occupied by O",
+      }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("button", {
+        name: "Row 1 column 2, occupied by X",
+      }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("button", {
+        name: "Row 1 column 3, occupied by O",
+      }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("button", {
+        name: "Row 2 column 1, occupied by X",
+      }),
+    ).toBeTruthy();
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Row 2 column 2, empty" }),
+    );
+    expect(
+      screen.getByRole("button", {
+        name: "Row 2 column 2, occupied by X",
+      }),
+    ).toBeTruthy();
+  });
+
+  it("still reaches the invalid notice for a malformed link once ready", () => {
+    solverGate.ready = false;
+    window.history.replaceState({}, "", "/?puzzle=not-a-real-code");
+    render(<App />);
+
+    expect(screen.queryByText(/puzzle link isn't valid/i)).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Daily puzzle" }),
+    ).toBeTruthy();
+
+    signalSolverReady();
+
+    expect(screen.getByText(/puzzle link isn't valid/i)).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: "Daily puzzle" }),
+    ).toBeTruthy();
+    expect(
+      screen.queryByRole("button", { name: "Play this puzzle" }),
+    ).toBeNull();
   });
 });

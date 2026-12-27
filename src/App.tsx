@@ -48,6 +48,7 @@ import { setUpdatePromptGameActive } from "@/components/updatePromptStore";
 import { useLocalGame } from "@/hooks/useLocalGame";
 import { requestSolutions } from "@/lib/solverClient";
 import { useChallenge } from "@/hooks/useChallenge";
+import { useSolverReady } from "@/hooks/useSolverReady";
 import { readChallengeBest, writeChallengeBest } from "@/lib/challengeBest";
 import {
   dailyStreak,
@@ -181,11 +182,21 @@ export default function App() {
     if (typeof window === "undefined") return NO_ROOM_INVITE;
     return readRoomInvite(window.location.search);
   });
-  const [challengeLink] = useState<ChallengeLink>(() => {
-    if (typeof window === "undefined") return NO_CHALLENGE_LINK;
-    return readChallengeLink(window.location.search);
+  const [challengeSearch] = useState(() => {
+    if (typeof window === "undefined") return "";
+    return window.location.search;
   });
+  const [challengeLink, setChallengeLink] = useState<ChallengeLink>(() =>
+    readChallengeLink(challengeSearch),
+  );
   const challengeArrived = challengeLink.kind !== "absent";
+  const solverReady = useSolverReady(GameVariants.VANISH);
+  const challengePending = challengeArrived && !solverReady;
+  const [solverWasReady, setSolverWasReady] = useState(solverReady);
+  if (solverReady !== solverWasReady) {
+    setSolverWasReady(solverReady);
+    setChallengeLink(readChallengeLink(challengeSearch));
+  }
   const [playLink] = useState<PlayLink>(() => {
     if (typeof window === "undefined") return NO_PLAY_LINK;
     return readPlayLink(window.location.search);
@@ -325,7 +336,10 @@ export default function App() {
         )}
         {view === "lobby" && (
           <div className="flex w-full max-w-md flex-col gap-3 max-sm:h-full">
-            <ChallengeLinkOffer link={challengeLink} onPlay={handlePlayChallenge} />
+            <ChallengeLinkOffer
+              link={challengePending ? NO_CHALLENGE_LINK : challengeLink}
+              onPlay={handlePlayChallenge}
+            />
             <div className="flex min-h-0 flex-1 flex-col">
               <LobbyForm
                 roomInvite={roomInvite}
