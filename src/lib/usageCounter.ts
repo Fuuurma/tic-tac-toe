@@ -120,6 +120,7 @@ export function createUsageCounter(
   const storage =
     options.storage === undefined ? getBrowserStorage() : options.storage;
   const isEnabled = options.isEnabled ?? (() => false);
+  let inFlight: Promise<void> | null = null;
   return {
     record(name: UsageEvent): void {
       if (!isEnabled() || !isUsageEvent(name)) return;
@@ -130,16 +131,23 @@ export function createUsageCounter(
       }
       writeQueue(storage, queue);
     },
-    async flush(transport: UsageFlushTransport): Promise<void> {
+    flush(transport: UsageFlushTransport): Promise<void> {
+      if (inFlight !== null) return inFlight;
       const snapshot = readQueue(storage);
-      if (snapshot.length === 0) return;
+      if (snapshot.length === 0) return Promise.resolve();
       const counts = countEvents(snapshot);
-      try {
-        await transport({ ...counts });
-      } catch {
-        return;
-      }
-      writeQueue(storage, dropAcknowledged(readQueue(storage), counts));
+      const delivery = (async () => {
+        try {
+          await transport({ ...counts });
+        } catch {
+          return;
+        }
+        writeQueue(storage, dropAcknowledged(readQueue(storage), counts));
+      })();
+      inFlight = delivery.finally(() => {
+        inFlight = null;
+      });
+      return inFlight;
     },
   };
 }

@@ -317,6 +317,69 @@ describe("flush", () => {
     await counter.flush(mutating);
     expect(storedQueue(data)).toEqual([]);
   });
+
+  it("delivers one batch when flushes overlap", async () => {
+    const { storage, data } = fakeStorage();
+    const counter = createUsageCounter({ storage, isEnabled: enabled });
+    counter.record("app_started");
+    counter.record("replay_opened");
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const transport = vi.fn<UsageFlushTransport>(() => gate);
+    const first = counter.flush(transport);
+    const second = counter.flush(transport);
+    release();
+    await Promise.all([first, second]);
+    expect(transport).toHaveBeenCalledTimes(1);
+    expect(transport).toHaveBeenCalledWith({
+      app_started: 1,
+      replay_opened: 1,
+    });
+    expect(storedQueue(data)).toEqual([]);
+  });
+
+  it("sends events recorded during an overlapping flush on the next flush", async () => {
+    const { storage } = fakeStorage();
+    const counter = createUsageCounter({ storage, isEnabled: enabled });
+    counter.record("app_started");
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const transport = vi.fn<UsageFlushTransport>(() => gate);
+    const first = counter.flush(transport);
+    const second = counter.flush(transport);
+    counter.record("replay_opened");
+    release();
+    await Promise.all([first, second]);
+    expect(transport).toHaveBeenCalledTimes(1);
+    expect(transport).toHaveBeenCalledWith({ app_started: 1 });
+    const next = flushTransport();
+    await counter.flush(next);
+    expect(next).toHaveBeenCalledWith({ replay_opened: 1 });
+  });
+
+  it("keeps the full batch queued when an overlapping flush's transport rejects", async () => {
+    const { storage } = fakeStorage();
+    const counter = createUsageCounter({ storage, isEnabled: enabled });
+    counter.record("app_started");
+    counter.record("daily_puzzle_solved");
+    const failing = vi.fn<UsageFlushTransport>(() =>
+      Promise.reject(new Error("offline")),
+    );
+    const first = counter.flush(failing);
+    const second = counter.flush(failing);
+    await Promise.all([first, second]);
+    expect(failing).toHaveBeenCalledTimes(1);
+    const retry = flushTransport();
+    await counter.flush(retry);
+    expect(retry).toHaveBeenCalledWith({
+      app_started: 1,
+      daily_puzzle_solved: 1,
+    });
+  });
 });
 
 describe("recorder isolation", () => {
