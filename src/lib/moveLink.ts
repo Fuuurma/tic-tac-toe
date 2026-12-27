@@ -71,12 +71,13 @@ export function buildPlayUrl(base: string, code: string): string {
   return `${path}?${nextQuery}${hash}`;
 }
 
-export function decodeMoveLink(code: string): MoveLink | null {
+export function replayLinkState(
+  variant: GameVariant,
+  moves: readonly Move[],
+): GameState | null {
   try {
-    const decoded = decodeReplayCode(code);
-    if (decoded === null) return null;
-    let state = linkSeedState(decoded.variant);
-    for (const move of decoded.moves) {
+    let state = linkSeedState(variant);
+    for (const move of moves) {
       if (!legalMoves(state).some((legal) => isSameMove(legal, move))) {
         return null;
       }
@@ -84,7 +85,18 @@ export function decodeMoveLink(code: string): MoveLink | null {
       if (next === null) return null;
       state = next;
     }
-    if (!isGameActive(state)) return null;
+    return state;
+  } catch {
+    return null;
+  }
+}
+
+export function decodeMoveLink(code: string): MoveLink | null {
+  try {
+    const decoded = decodeReplayCode(code);
+    if (decoded === null) return null;
+    const state = replayLinkState(decoded.variant, decoded.moves);
+    if (state === null || !isGameActive(state)) return null;
     return { variant: decoded.variant, moves: decoded.moves, state };
   } catch {
     return null;
