@@ -625,14 +625,17 @@ export function LobbyForm({ roomInvite, initialOnlineSetup, onStart, onReplayTut
                 )}
                 {dailyFreeze.keptToday && (
                   <p className="px-1 text-sm text-muted-foreground">
-                    Streak kept
+                    {t("daily.freezeKept")}
                   </p>
                 )}
                 {!dailyFreeze.keptToday && dailyFreeze.banked > 0 && (
                   <p className="px-1 text-sm text-muted-foreground">
-                    {dailyFreeze.banked === 1
-                      ? "1 streak freeze ready"
-                      : `${dailyFreeze.banked} streak freezes ready`}
+                    {t(
+                      dailyFreeze.banked === 1
+                        ? "daily.freezeReady_one"
+                        : "daily.freezeReady_other",
+                      { count: dailyFreeze.banked },
+                    )}
                   </p>
                 )}
                 {dailyShareCopied && (
