@@ -235,10 +235,6 @@ const playLinkGameState = (
   const other = oppositeSymbol(mover);
   return {
     ...state,
-    gameMode: GameModes.VS_FRIEND,
-    turnDurationMs: null,
-    turnTimeRemaining: undefined,
-    turnDeadlineAt: undefined,
     players: {
       ...state.players,
       [mover]: {
@@ -246,14 +242,12 @@ const playLinkGameState = (
         username: setup.displayName,
         color: setup.color,
         shape: setup.playerShape,
-        type: PlayerTypes.HUMAN,
       },
       [other]: {
         ...state.players[other],
         username: setup.opponentName,
         color: setup.opponentColor,
         shape: setup.opponentShape,
-        type: PlayerTypes.HUMAN,
       },
     },
   };
@@ -626,6 +620,8 @@ export function LobbyForm({ roomInvite, initialOnlineSetup, onStart, onReplayTut
             </div>
           )}
 
+          <PlayLinkOffer onPlay={startPlayLink} />
+
           <MatchupRow
             settings={playerSettings}
             opponentName={payload.opponentName}
@@ -643,8 +639,6 @@ export function LobbyForm({ roomInvite, initialOnlineSetup, onStart, onReplayTut
               setSettingsOpen(true);
             }}
           />
-
-          <PlayLinkOffer onPlay={startPlayLink} />
 
           <GameModeSelector
             selectedMode={gameMode}

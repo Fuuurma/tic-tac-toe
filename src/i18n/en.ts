@@ -169,11 +169,11 @@ export const en = {
   "puzzleOffer.target_one": "Your friend won in {count} move. Can you beat it?",
 
   "playOffer.title": "Shared game",
-  "playOffer.body": "A {variant} game someone shared with you. {side} is to move.",
+  "playOffer.body": "Play {variant} together on this device. {side} is to move.",
   "playOffer.play": "Continue this game",
   "playOffer.invalidTitle": "This game link isn't valid",
   "playOffer.invalidBody":
-    "It may be incomplete or out of date. The lobby below works as usual.",
+    "Ask for the full link or start a new game below.",
 
   "duel.won": "You won in {count} moves.",
   "duel.won_one": "You won in {count} move.",

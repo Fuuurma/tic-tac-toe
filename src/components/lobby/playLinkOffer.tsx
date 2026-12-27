@@ -51,7 +51,7 @@ export function PlayLinkOffer({ onPlay }: PlayLinkOfferProps) {
             <p className="text-sm font-semibold">
               {t("playOffer.invalidTitle")}
             </p>
-            <p className="mt-0.5 text-xs text-muted-foreground">
+            <p className="mt-0.5 text-sm text-muted-foreground">
               {t("playOffer.invalidBody")}
             </p>
           </div>
@@ -70,7 +70,7 @@ export function PlayLinkOffer({ onPlay }: PlayLinkOfferProps) {
         />
         <div className="min-w-0 flex-1">
           <p className="text-sm font-semibold">{t("playOffer.title")}</p>
-          <p className="mt-0.5 text-xs text-muted-foreground">
+          <p className="mt-0.5 text-sm text-muted-foreground">
             {t("playOffer.body", {
               variant: t(VARIANT_LABEL_KEY[link.variant]),
               side: link.state.currentPlayer,
@@ -78,7 +78,7 @@ export function PlayLinkOffer({ onPlay }: PlayLinkOfferProps) {
           </p>
         </div>
       </div>
-      <Button className="mt-3 w-full" onClick={() => onPlay(link)}>
+      <Button size="lg" className="mt-3 w-full" onClick={() => onPlay(link)}>
         {t("playOffer.play")}
       </Button>
     </Card>

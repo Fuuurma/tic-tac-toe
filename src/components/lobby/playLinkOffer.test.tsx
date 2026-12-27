@@ -212,7 +212,7 @@ describe("PlayLinkOffer", () => {
     openAt(`?play=${SHARED_CODE}`);
     render(<PlayLinkOffer onPlay={vi.fn()} />);
     expect(screen.getByText("Shared game")).toBeTruthy();
-    expect(screen.getByText(/Vanish/)).toBeTruthy();
+    expect(screen.getByText(/Vanish.*on this device/)).toBeTruthy();
     expect(screen.getByText(/O is to move/)).toBeTruthy();
     expect(
       screen.getByRole("button", { name: "Continue this game" }),
@@ -285,7 +285,7 @@ describe("PlayLinkOffer", () => {
     openAt("?play=not-a-real-code");
     render(<PlayLinkOffer onPlay={vi.fn()} />);
     expect(screen.getByText(/enlace de partida no es válido/i)).toBeTruthy();
-    expect(screen.getByText(/funciona con normalidad/)).toBeTruthy();
+    expect(screen.getByText(/iniciar una partida nueva/)).toBeTruthy();
   });
 
   it("keeps a seeded pass-and-play game two-human across Play again", () => {
@@ -371,6 +371,16 @@ describe("play link in the app", () => {
     expect(
       screen.queryByRole("button", { name: "Continue this game" }),
     ).toBeNull();
+  });
+
+  it("lets a returning player start a normal game with a truncated link", () => {
+    preferShapes(SymbolShape.X, SymbolShape.O);
+    openAt(`?play=${SHARED_CODE.slice(0, -1)}`);
+    render(<App />);
+
+    expect(screen.getByRole("status").textContent).toContain("isn't valid");
+    fireEvent.click(screen.getByRole("button", { name: "Start Game" }));
+    expect(screen.getAllByRole("button", { name: /empty/ })).toHaveLength(9);
   });
 
   it("starts the decoded pass-and-play position when the offer is accepted", () => {
