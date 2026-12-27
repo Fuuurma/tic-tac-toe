@@ -416,6 +416,8 @@ export const es: Record<StringKey, string> = {
   "daily.shareText": "Resolví el puzle diario del {date} — racha: {streak}. ¿Puedes resolverlo?",
   "daily.shareCta": "Compartir el puzle de hoy",
   "daily.shareInviteText": "¿Puedes resolver el puzle diario del {date}? Es una victoria forzada.",
+  "daily.shareImageCta": "Compartir el puzle de hoy como imagen",
+  "daily.shareImageFailed": "No se pudo crear la imagen del puzle.",
   "daily.freezeKept": "Racha conservada",
   "daily.freezeReady_one": "{count} protector de racha listo",
   "daily.freezeReady_other": "{count} protectores de racha listos",
