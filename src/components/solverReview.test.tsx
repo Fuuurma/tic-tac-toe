@@ -213,6 +213,19 @@ describe("SolverReviewStrip", () => {
 });
 
 describe("the local game-over surface", () => {
+  it("places the final board ahead of the solver review", () => {
+    render(<App />);
+    fireEvent.click(screen.getByRole("radio", { name: /Friend/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Start Game" }));
+    BLUNDER_GAME.forEach(clickCell);
+
+    const board = screen.getByRole("group", { name: "Tic Tac Toe game board" });
+    const strip = review()!;
+    expect(
+      board.compareDocumentPosition(strip) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
   it("reviews a pass-and-play game and leaves focus on Play again", () => {
     render(<App />);
     fireEvent.click(screen.getByRole("radio", { name: /Friend/ }));

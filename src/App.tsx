@@ -670,16 +670,12 @@ function LocalGameSurface({
             />
           </div>
         )}
-        <SolverReviewStrip
-          gameState={gameState}
-          resumed={Boolean(resumeLocal)}
-          retryContext={retryContext}
-        />
       </div>
       <div className={cn("flex min-h-0 flex-1 flex-col justify-center max-sm:order-5 landscape-short:min-w-0 landscape-short:flex-1", REVIEW_BOARD_COLUMN)}>
         {config.gameMode === GameModes.VS_COMPUTER &&
           config.variant === GameVariants.VANISH &&
-          config.challenge !== true && (
+          config.challenge !== true &&
+          gameState.gameStatus !== GameStatus.COMPLETED && (
             <CoachPanel
               gameState={gameState}
               humanSymbol={humanSymbol}
@@ -710,6 +706,11 @@ function LocalGameSurface({
             onCancelSelection={cancelSelection}
           />
         </div>
+        <SolverReviewStrip
+          gameState={gameState}
+          resumed={Boolean(resumeLocal)}
+          retryContext={retryContext}
+        />
       </div>
       <HelpDrawer
         inline

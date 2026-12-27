@@ -242,7 +242,7 @@ export function SolverReviewStrip({
     : t(review.counts.unknown > 0 ? "review.incomplete" : "review.clean");
 
   return (
-    <div data-solver-review className="max-sm:order-4 max-sm:px-4 sm:mt-3">
+    <div data-solver-review className="mt-2 max-sm:px-4 sm:mt-3">
       <section
         ref={sectionRef}
         aria-label={t("review.title")}
