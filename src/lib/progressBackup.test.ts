@@ -7,7 +7,12 @@ import {
   createProgressBackup,
   parseProgressBackup,
   planProgressRestore,
+  type ProgressBackup,
 } from "./progressBackup";
+import {
+  USAGE_CONSENT_STORAGE_KEY,
+  USAGE_QUEUE_STORAGE_KEY,
+} from "./usageCounter";
 
 function memoryStorage(initial: Record<string, string> = {}) {
   const data = new Map<string, string>(Object.entries(initial));
@@ -49,6 +54,19 @@ function encodePayload(payload: string): string {
 function craftCode(value: unknown): string {
   const payload = encodePayload(JSON.stringify(value));
   return `TTT1.${payload}.${checksumOf(payload)}`;
+}
+
+function decodePayload(payload: string): unknown {
+  let base64 = payload.replaceAll("-", "+").replaceAll("_", "/");
+  while (base64.length % 4 !== 0) {
+    base64 += "=";
+  }
+  const binary = atob(base64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i += 1) {
+    bytes[i] = binary.charCodeAt(i) & 0xff;
+  }
+  return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
 }
 
 describe("progress backup constants", () => {
@@ -118,6 +136,60 @@ describe("createProgressBackup and parseProgressBackup", () => {
       "tic-tac-toe:guestId": "guest:old-1",
       "tic-tac-toe:language": "es",
     });
+  });
+
+  it("omits the usage consent key from new exports for both consent values", () => {
+    for (const consent of ["usage_opted_in", "usage_opted_out"]) {
+      const { storage } = memoryStorage({
+        "tic-tac-toe:guestId": "guest:old-1",
+        [USAGE_CONSENT_STORAGE_KEY]: consent,
+        "tic-tac-toe:language": "es",
+      });
+      const code = createProgressBackup(storage);
+      const raw = decodePayload(code.split(".")[1]) as ProgressBackup;
+      expect(raw.entries).not.toHaveProperty(USAGE_CONSENT_STORAGE_KEY);
+      const parsed = parseProgressBackup(code);
+      expect(parsed?.entries).not.toHaveProperty(USAGE_CONSENT_STORAGE_KEY);
+      expect(parsed?.entries["tic-tac-toe:language"]).toBe("es");
+    }
+  });
+
+  it("drops a consent entry from an otherwise valid legacy code but keeps legitimate records", () => {
+    for (const consent of ["usage_opted_in", "usage_opted_out"]) {
+      const parsed = parseProgressBackup(
+        craftCode({
+          v: 1,
+          guestId: "guest:old-1",
+          savedAt: 1700000000000,
+          entries: {
+            [USAGE_CONSENT_STORAGE_KEY]: consent,
+            "tic-tac-toe:stats:guest:old-1": '{"wins":3}',
+            "tic-tac-toe:language": "es",
+          },
+        }),
+      );
+      expect(parsed).not.toBeNull();
+      expect(parsed?.entries).toEqual({
+        "tic-tac-toe:stats:guest:old-1": '{"wins":3}',
+        "tic-tac-toe:language": "es",
+      });
+    }
+  });
+
+  it("still rejects a legacy code that also carries transient session state", () => {
+    const parsed = parseProgressBackup(
+      craftCode({
+        v: 1,
+        guestId: "guest:old-1",
+        savedAt: 1700000000000,
+        entries: {
+          [USAGE_CONSENT_STORAGE_KEY]: "usage_opted_in",
+          "tic-tac-toe:online-session": "{}",
+          "tic-tac-toe:language": "es",
+        },
+      }),
+    );
+    expect(parsed).toBeNull();
   });
 
   it("reports an empty guest id when none is stored", () => {
@@ -325,4 +397,73 @@ describe("planProgressRestore and applyProgressRestore", () => {
     expect(target.storage.getItem("tic-tac-toe:language")).toBeNull();
     expect(target.storage.getItem("tic-tac-toe:preferences")).toBeNull();
   });
+
+  it("never plans a consent write even when a supplied backup carries the key", () => {
+    const plan = planProgressRestore(
+      {
+        v: 1,
+        guestId: "guest:old-1",
+        savedAt: 1700000000000,
+        entries: {
+          [USAGE_CONSENT_STORAGE_KEY]: "usage_opted_in",
+          "tic-tac-toe:stats:guest:old-1": '{"wins":9}',
+          "tic-tac-toe:language": "es",
+        },
+      },
+      "guest:new-2",
+    );
+    expect(plan.writes).toEqual([
+      { key: "tic-tac-toe:stats:guest:new-2", value: '{"wins":9}' },
+      { key: "tic-tac-toe:language", value: "es" },
+    ]);
+    expect(plan.skipped).toContain(USAGE_CONSENT_STORAGE_KEY);
+  });
+
+  it.each([
+    { source: "usage_opted_in", targetConsent: null },
+    { source: "usage_opted_in", targetConsent: "usage_opted_out" },
+    { source: "usage_opted_in", targetConsent: "usage_opted_in" },
+    { source: "usage_opted_out", targetConsent: null },
+    { source: "usage_opted_out", targetConsent: "usage_opted_out" },
+    { source: "usage_opted_out", targetConsent: "usage_opted_in" },
+  ])(
+    "restore of a $source backup into consent=$targetConsent leaves the target's choice untouched",
+    ({ source, targetConsent }) => {
+      const pendingQueue = '["app_started","daily_puzzle_solved"]';
+      const code = craftCode({
+        v: 1,
+        guestId: "guest:old-1",
+        savedAt: 1700000000000,
+        entries: {
+          [USAGE_CONSENT_STORAGE_KEY]: source,
+          "tic-tac-toe:stats:guest:old-1": '{"wins":9}',
+          "tic-tac-toe:language": "es",
+        },
+      });
+      const backup = parseProgressBackup(code);
+      expect(backup).not.toBeNull();
+      if (!backup) return;
+      const plan = planProgressRestore(backup, "guest:new-2");
+      expect(plan.writes).toEqual([
+        { key: "tic-tac-toe:stats:guest:new-2", value: '{"wins":9}' },
+        { key: "tic-tac-toe:language", value: "es" },
+      ]);
+
+      const initial: Record<string, string> = {
+        "tic-tac-toe:guestId": "guest:new-2",
+        "tic-tac-toe:stats:guest:new-2": '{"wins":1}',
+        [USAGE_QUEUE_STORAGE_KEY]: pendingQueue,
+      };
+      if (targetConsent !== null) {
+        initial[USAGE_CONSENT_STORAGE_KEY] = targetConsent;
+      }
+      const target = memoryStorage(initial);
+      expect(applyProgressRestore(target.storage, plan)).toBe(true);
+      expect(target.storage.getItem(USAGE_CONSENT_STORAGE_KEY)).toBe(targetConsent);
+      expect(target.storage.getItem(USAGE_QUEUE_STORAGE_KEY)).toBe(pendingQueue);
+      expect(target.storage.getItem("tic-tac-toe:stats:guest:new-2")).toBe('{"wins":9}');
+      expect(target.storage.getItem("tic-tac-toe:language")).toBe("es");
+      expect(target.storage.getItem("tic-tac-toe:guestId")).toBe("guest:new-2");
+    },
+  );
 });

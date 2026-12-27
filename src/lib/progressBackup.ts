@@ -1,4 +1,7 @@
-import { USAGE_QUEUE_STORAGE_KEY } from "./usageCounter";
+import {
+  USAGE_CONSENT_STORAGE_KEY,
+  USAGE_QUEUE_STORAGE_KEY,
+} from "./usageCounter";
 
 export const PROGRESS_KEY_PREFIX = "tic-tac-toe:";
 
@@ -94,6 +97,7 @@ export function createProgressBackup(storage: Storage): string {
       for (const key of keys) {
         if (!key.startsWith(PROGRESS_KEY_PREFIX)) continue;
         if (TRANSIENT_PROGRESS_KEYS.includes(key)) continue;
+        if (key === USAGE_CONSENT_STORAGE_KEY) continue;
         const value = safeGetItem(storage, key);
         if (typeof value === "string") entries[key] = value;
       }
@@ -137,6 +141,7 @@ export function parseProgressBackup(code: string): ProgressBackup | null {
     const entries: Record<string, string> = {};
     for (const [key, value] of Object.entries(rawEntries as Record<string, unknown>)) {
       if (!key.startsWith(PROGRESS_KEY_PREFIX)) return null;
+      if (key === USAGE_CONSENT_STORAGE_KEY) continue;
       if (TRANSIENT_PROGRESS_KEYS.includes(key)) return null;
       if (typeof value !== "string") return null;
       entries[key] = value;
@@ -161,7 +166,11 @@ export function planProgressRestore(
   const entries = backup?.entries ?? {};
   const guestSuffix = sourceGuestId ? `:${sourceGuestId}` : null;
   for (const [key, value] of Object.entries(entries)) {
-    if (key === GUEST_ID_KEY || key === DISPLAY_NAME_KEY) {
+    if (
+      key === GUEST_ID_KEY ||
+      key === DISPLAY_NAME_KEY ||
+      key === USAGE_CONSENT_STORAGE_KEY
+    ) {
       skipped.push(key);
       continue;
     }
