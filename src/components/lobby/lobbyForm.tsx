@@ -418,6 +418,7 @@ export function LobbyForm({ roomInvite, initialOnlineSetup, onStart, onReplayTut
         variant,
         aiDifficulty: tier,
         opponentType: PlayerTypes.COMPUTER,
+        gauntlet: true,
       }),
     [startPayload, payload, variant],
   );

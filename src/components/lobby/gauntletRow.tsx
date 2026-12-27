@@ -1,114 +1,20 @@
 import { useState } from "react";
 import { Check, ChevronRight, Lock, Swords, Trophy } from "lucide-react";
 import {
-  GameModes,
   GameVariants,
   type AI_Difficulty,
   type GameVariant,
 } from "@/game/constants";
 import { LADDER_TIERS, nextOpponent, type LadderState } from "@/game/ladder";
-import { loadLadder, recordLadderResult } from "@/lib/ladderProgress";
-import { readStats } from "@/hooks/useGameStats";
-import { getOrCreateGuestIdentity } from "@/lib/identity";
-import { getBrowserStorage } from "@/lib/storage";
+import { loadLadder } from "@/lib/ladderProgress";
 import { getDifficultyLabel, t, useStrings } from "@/i18n/language";
 import type { StringKey } from "@/i18n/en";
 import { cn } from "@/lib/utils";
-
-const PENDING_KEY_PREFIX = "tic-tac-toe:gauntlet-pending:";
-
-interface PendingRung {
-  variant: GameVariant;
-  tier: AI_Difficulty;
-  tierWins: number;
-  variantWins: number;
-}
 
 const VARIANT_LABEL_KEYS: Record<GameVariant, StringKey> = {
   [GameVariants.VANISH]: "variant.vanish",
   [GameVariants.MOVE]: "variant.move",
   [GameVariants.SLIDE]: "variant.slide",
-};
-
-const isVariant = (value: unknown): value is GameVariant =>
-  typeof value === "string" &&
-  (Object.values(GameVariants) as string[]).includes(value);
-
-const isTier = (value: unknown): value is AI_Difficulty =>
-  typeof value === "string" &&
-  (LADDER_TIERS as readonly string[]).includes(value);
-
-const isCount = (value: unknown): value is number =>
-  typeof value === "number" && Number.isFinite(value) && value >= 0;
-
-const pendingKey = (storage: Storage): string =>
-  `${PENDING_KEY_PREFIX}${getOrCreateGuestIdentity(storage).guestId}`;
-
-const readPending = (storage: Storage | null): PendingRung | null => {
-  if (!storage) return null;
-  try {
-    const raw = storage.getItem(pendingKey(storage));
-    if (!raw) return null;
-    const parsed: unknown = JSON.parse(raw);
-    if (typeof parsed !== "object" || parsed === null) return null;
-    const entry = parsed as Partial<PendingRung>;
-    if (!isVariant(entry.variant) || !isTier(entry.tier)) return null;
-    if (!isCount(entry.tierWins) || !isCount(entry.variantWins)) return null;
-    return {
-      variant: entry.variant,
-      tier: entry.tier,
-      tierWins: entry.tierWins,
-      variantWins: entry.variantWins,
-    };
-  } catch {
-    return null;
-  }
-};
-
-const writePending = (storage: Storage | null, pending: PendingRung): void => {
-  if (!storage) return;
-  try {
-    storage.setItem(pendingKey(storage), JSON.stringify(pending));
-  } catch {
-    return;
-  }
-};
-
-const clearPending = (storage: Storage | null): void => {
-  if (!storage) return;
-  try {
-    storage.removeItem(pendingKey(storage));
-  } catch {
-    return;
-  }
-};
-
-const settleLadder = (
-  storage: Storage | null = getBrowserStorage(),
-): LadderState => {
-  const pending = readPending(storage);
-  if (!pending) return loadLadder(storage);
-  clearPending(storage);
-  const stats = readStats(getOrCreateGuestIdentity(storage).guestId);
-  const tierWins =
-    stats.breakdown[`${GameModes.VS_COMPUTER}:${pending.tier}`]?.wins ?? 0;
-  const variantWins = stats.variantBreakdown?.[pending.variant]?.wins ?? 0;
-  if (tierWins <= pending.tierWins || variantWins <= pending.variantWins) {
-    return loadLadder(storage);
-  }
-  return recordLadderResult(pending.variant, pending.tier, true, storage);
-};
-
-const rememberRungStart = (variant: GameVariant, tier: AI_Difficulty): void => {
-  const storage = getBrowserStorage();
-  const stats = readStats(getOrCreateGuestIdentity(storage).guestId);
-  writePending(storage, {
-    variant,
-    tier,
-    tierWins:
-      stats.breakdown[`${GameModes.VS_COMPUTER}:${tier}`]?.wins ?? 0,
-    variantWins: stats.variantBreakdown?.[variant]?.wins ?? 0,
-  });
 };
 
 export function GauntletRow({
@@ -119,15 +25,14 @@ export function GauntletRow({
   onPlay: (tier: AI_Difficulty) => boolean;
 }) {
   useStrings();
-  const [ladder] = useState<LadderState>(() => settleLadder());
+  const [ladder] = useState<LadderState>(() => loadLadder());
   const next = nextOpponent(ladder, variant);
   const beaten = ladder[variant];
   const variantLabel = t(VARIANT_LABEL_KEYS[variant]);
 
   const handlePlay = () => {
     if (!next) return;
-    if (!onPlay(next)) return;
-    rememberRungStart(variant, next);
+    onPlay(next);
   };
 
   const summary = (

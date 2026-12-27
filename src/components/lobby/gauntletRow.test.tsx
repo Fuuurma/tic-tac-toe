@@ -152,28 +152,26 @@ describe("GauntletRow", () => {
     expect(onPlay).toHaveBeenCalledWith(AI_Difficulty.HARD);
   });
 
-  it("advances the rung after a win at the played rung", () => {
+  it("advances the rung when the finished gauntlet game records the win", () => {
     startRung();
-    recordGame({ won: true });
+    recordLadderResult(GameVariants.VANISH, AI_Difficulty.EASY, true);
 
     renderRow();
 
     expect(screen.getByText("Vanish · next: Normal")).toBeTruthy();
   });
 
-  it("keeps the rung after a loss", () => {
+  it("keeps the rung when the finished gauntlet game records a loss", () => {
     startRung();
-    recordGame({ won: false });
+    recordLadderResult(GameVariants.VANISH, AI_Difficulty.EASY, false);
 
     renderRow();
 
     expect(screen.getByText("Vanish · next: Easy")).toBeTruthy();
   });
 
-  it("consumes the rung without advancing when the round was abandoned", () => {
+  it("does not move the rung for a stats win with no gauntlet game", () => {
     startRung();
-    renderRow();
-    cleanup();
     recordGame({ won: true });
 
     renderRow();
@@ -181,25 +179,34 @@ describe("GauntletRow", () => {
     expect(screen.getByText("Vanish · next: Easy")).toBeTruthy();
   });
 
-  it("ignores a win recorded for another variant", () => {
+  it("does not move the rung for separate wins at the tier and the variant", () => {
     startRung();
-    recordGame({ won: true, variant: GameVariants.MOVE });
+    recordGame({ won: true, variant: GameVariants.MOVE, tier: AI_Difficulty.EASY });
+    recordGame({ won: true, variant: GameVariants.VANISH, tier: AI_Difficulty.HARD });
 
     renderRow();
 
     expect(screen.getByText("Vanish · next: Easy")).toBeTruthy();
   });
 
-  it("ignores a win recorded at another tier", () => {
-    startRung();
-    recordGame({ won: true, tier: AI_Difficulty.HARD });
+  it("does not move the rung for a free-play win with no rung in flight", () => {
+    recordGame({ won: true });
 
     renderRow();
 
     expect(screen.getByText("Vanish · next: Easy")).toBeTruthy();
   });
 
-  it("does not advance from a free-play win with no rung in flight", () => {
+  it("ignores a leftover pending rung marker from an older build", () => {
+    window.localStorage.setItem(
+      `tic-tac-toe:gauntlet-pending:${GUEST}`,
+      JSON.stringify({
+        variant: GameVariants.VANISH,
+        tier: AI_Difficulty.EASY,
+        tierWins: 0,
+        variantWins: 0,
+      }),
+    );
     recordGame({ won: true });
 
     renderRow();
@@ -235,6 +242,7 @@ describe("LobbyForm gauntlet wiring", () => {
         variant: GameVariants.VANISH,
         aiDifficulty: AI_Difficulty.EASY,
         opponentType: "COMPUTER",
+        gauntlet: true,
       }),
     );
     expect(screen.queryByRole("dialog")).toBeNull();

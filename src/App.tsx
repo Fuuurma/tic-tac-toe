@@ -55,6 +55,7 @@ import {
 } from "@/lib/dailyPuzzleRecord";
 import { dailyPuzzleShareUrl } from "@/lib/dailyPuzzleLink";
 import { useGameStats } from "@/hooks/useGameStats";
+import { useRecordGauntletResult } from "@/hooks/useRecordGauntletResult";
 import { useRecordLocalResult } from "@/hooks/useRecordLocalResult";
 import { useDocumentHidden } from "@/hooks/useDocumentHidden";
 import { NO_ROOM_INVITE, readRoomInvite } from "@/lib/roomId";
@@ -500,6 +501,11 @@ function LocalGameSurface({
     sharedPuzzle ? NO_RECORD_STATE : gameState,
     humanSymbol,
     gameStats,
+  );
+  useRecordGauntletResult(
+    sharedPuzzle ? NO_RECORD_STATE : gameState,
+    humanSymbol,
+    config,
   );
   const challenge = useChallenge(gameState, config.challenge === true);
 

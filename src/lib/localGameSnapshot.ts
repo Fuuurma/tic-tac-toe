@@ -89,6 +89,9 @@ const isLocalGameSetup = (value: unknown): value is GameSetup => {
   if (value.dailyPuzzle !== undefined && typeof value.dailyPuzzle !== "boolean") {
     return false;
   }
+  if (value.gauntlet !== undefined && typeof value.gauntlet !== "boolean") {
+    return false;
+  }
   if (
     value.turnDurationMs !== undefined &&
     value.turnDurationMs !== null &&

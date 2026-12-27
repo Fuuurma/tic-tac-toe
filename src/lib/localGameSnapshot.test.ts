@@ -278,6 +278,31 @@ describe("localGameSnapshot", () => {
     );
   });
 
+  it("keeps a boolean gauntlet flag through a reload", () => {
+    const { storage } = fakeStorage();
+    seedRaw(
+      storage,
+      snapshotFixture({ setup: setupFixture({ gauntlet: true }) }),
+    );
+
+    expect(
+      loadLocalGameSnapshot(localIsoDate(), storage)?.setup.gauntlet,
+    ).toBe(true);
+  });
+
+  it("rejects a non-boolean gauntlet flag and clears it", () => {
+    const { storage } = fakeStorage();
+    for (const gauntlet of ["yes", 1, null]) {
+      const snapshot = JSON.parse(JSON.stringify(snapshotFixture())) as {
+        setup: Record<string, unknown>;
+      };
+      snapshot.setup.gauntlet = gauntlet;
+      seedRaw(storage, snapshot);
+      expect(loadLocalGameSnapshot(localIsoDate(), storage)).toBeNull();
+      expect(storage.getItem(LOCAL_GAME_SNAPSHOT_STORAGE_KEY)).toBeNull();
+    }
+  });
+
   it("never throws on corrupt storage", () => {
     const storage = throwingStorage();
     expect(() => saveLocalGameSnapshot(snapshotFixture(), storage)).not.toThrow();

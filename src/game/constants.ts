@@ -136,6 +136,7 @@ export interface GameSetup {
   variant: GameVariant;
   challenge?: boolean;
   dailyPuzzle?: boolean;
+  gauntlet?: boolean;
   turnDurationMs?: number | null;
   aiDifficulty: AI_Difficulty;
   opponentName: string;
