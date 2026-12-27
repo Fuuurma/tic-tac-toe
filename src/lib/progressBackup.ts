@@ -2,6 +2,8 @@ import { USAGE_QUEUE_STORAGE_KEY } from "./usageCounter";
 
 export const PROGRESS_KEY_PREFIX = "tic-tac-toe:";
 
+export const PROGRESS_BACKUP_MAX_LENGTH = 262_144;
+
 export const TRANSIENT_PROGRESS_KEYS: readonly string[] = [
   "tic-tac-toe:online-session",
   "tic-tac-toe:host-snapshot",
@@ -114,7 +116,9 @@ export function createProgressBackup(storage: Storage): string {
 export function parseProgressBackup(code: string): ProgressBackup | null {
   try {
     if (typeof code !== "string") return null;
+    if (code.length > PROGRESS_BACKUP_MAX_LENGTH) return null;
     const stripped = code.replace(/\s+/g, "");
+    if (stripped.length > PROGRESS_BACKUP_MAX_LENGTH) return null;
     const parts = stripped.split(".");
     if (parts.length !== 3) return null;
     const [header, payload, checksum] = parts;

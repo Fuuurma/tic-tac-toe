@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  PROGRESS_BACKUP_MAX_LENGTH,
   PROGRESS_KEY_PREFIX,
   TRANSIENT_PROGRESS_KEYS,
   applyProgressRestore,
@@ -147,6 +148,22 @@ describe("createProgressBackup and parseProgressBackup", () => {
     const code = createProgressBackup(storage);
     const wrapped = `  ${code.slice(0, 9)} \n${code.slice(9, 21)}\r\n\t${code.slice(21)}  `;
     expect(parseProgressBackup(wrapped)).toEqual(parseProgressBackup(code));
+  });
+
+  it("returns null without throwing on an oversized pasted code", () => {
+    const limit = PROGRESS_BACKUP_MAX_LENGTH;
+    expect(PROGRESS_BACKUP_MAX_LENGTH).toBe(262_144);
+    expect(() => parseProgressBackup("A".repeat(limit + 1))).not.toThrow();
+    expect(parseProgressBackup("A".repeat(limit + 1))).toBeNull();
+    const oversizedValid = craftCode({
+      v: 1,
+      guestId: "guest:old-1",
+      savedAt: 1700000000000,
+      entries: { "tic-tac-toe:language": "x".repeat(limit) },
+    });
+    expect(oversizedValid.length).toBeGreaterThan(limit);
+    expect(() => parseProgressBackup(oversizedValid)).not.toThrow();
+    expect(parseProgressBackup(oversizedValid)).toBeNull();
   });
 
   it("returns null on a corrupted checksum, a truncated code and a foreign string", () => {
