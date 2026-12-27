@@ -122,8 +122,10 @@ export function startLocalTurnTimer(deps: LocalTurnTimerDeps) {
       );
       return;
     }
-    if (prev.turnDeadlineAt === undefined) {
-      prev.turnDeadlineAt = deadline;
+    if (displaySubscribers.size === 0 || prev.turnDeadlineAt === undefined) {
+      const next = { ...prev, turnTimeRemaining: remaining, turnDeadlineAt: deadline };
+      setGameState((cur) => (cur === prev ? next : cur));
+      return;
     }
     publishTurnTimeRemaining(prev, remaining);
   }, 1000);

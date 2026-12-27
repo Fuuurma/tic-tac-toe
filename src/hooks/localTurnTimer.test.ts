@@ -219,62 +219,63 @@ describe("clockless games (turnDurationMs null)", () => {
 });
 
 describe("startLocalTurnTimer display ticks", () => {
-  it("keeps the committed state identity stable without committing on live ticks", () => {
-    const start = activeGame({
-      turnTimeRemaining: 5_000,
-      turnDeadlineAt: Date.now() + 5_000,
-    });
-    const { deps, setGameState, getGame } = makeDeps(start);
+  const cleanups: Array<() => void> = [];
+  const subscribe = (listener: () => void = () => {}) => {
+    const unsubscribe = subscribeTurnTimeRemainingForDisplay(listener);
+    cleanups.push(unsubscribe);
+    return unsubscribe;
+  };
+  const liveGame = () =>
+    activeGame({ turnTimeRemaining: 5_000, turnDeadlineAt: Date.now() + 5_000 });
 
-    startLocalTurnTimer(deps);
-    vi.advanceTimersByTime(1_000);
-    expect(getGame()).toBe(start);
-    expect(setGameState).not.toHaveBeenCalled();
-
-    vi.advanceTimersByTime(1_000);
-    expect(getGame()).toBe(start);
-    expect(setGameState).not.toHaveBeenCalled();
+  afterEach(() => {
+    for (const cleanup of cleanups.splice(0)) cleanup();
   });
 
-  it("publishes every second of remaining time to display subscribers", () => {
-    const start = activeGame({
-      turnTimeRemaining: 5_000,
-      turnDeadlineAt: Date.now() + 5_000,
-    });
-    const { deps, getGame } = makeDeps(start);
+  it("publishes each second to a subscribed display without committing state", () => {
+    const start = liveGame();
+    const { deps, setGameState, getGame } = makeDeps(start);
     const seen: Array<number | undefined> = [];
-    const unsubscribe = subscribeTurnTimeRemainingForDisplay(() => {
-      seen.push(getTurnTimeRemainingForDisplay(getGame()));
-    });
+    subscribe(() => seen.push(getTurnTimeRemainingForDisplay(getGame())));
 
-    try {
-      startLocalTurnTimer(deps);
-      vi.advanceTimersByTime(1_000);
-      expect(getTurnTimeRemainingForDisplay(start)).toBe(4_000);
-      vi.advanceTimersByTime(1_000);
-      expect(getTurnTimeRemainingForDisplay(start)).toBe(3_000);
-    } finally {
-      unsubscribe();
-    }
+    startLocalTurnTimer(deps);
+    vi.advanceTimersByTime(2_000);
 
     expect(seen).toEqual([4_000, 3_000]);
     expect(getGame()).toBe(start);
+    expect(setGameState).not.toHaveBeenCalled();
   });
 
-  it("rebuilds a missing absolute deadline and still expires on it", () => {
-    const start = activeGame({
-      turnTimeRemaining: 3_000,
-      turnDeadlineAt: undefined,
-    });
-    const { deps, setGameState, getGame } = makeDeps(start);
+  it("keeps the countdown on state while no display is subscribed", () => {
+    const { deps, getGame } = makeDeps(liveGame());
+    const unsubscribe = subscribe();
 
     startLocalTurnTimer(deps);
-    vi.advanceTimersByTime(2_000);
-    expect(getGame()).toBe(start);
-    expect(getGame().moveCount).toBe(0);
-    expect(setGameState).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1_000);
+    expect(getGame().turnTimeRemaining).toBe(5_000);
+
+    unsubscribe();
+    vi.advanceTimersByTime(1_000);
+    expect(getGame().turnTimeRemaining).toBe(3_000);
+    expect(getTurnTimeRemainingForDisplay(getGame())).toBe(3_000);
+  });
+
+  it("commits a missing deadline once, then ticks without committing until it expires", () => {
+    const start = activeGame({ turnTimeRemaining: 3_000, turnDeadlineAt: undefined });
+    const { deps, setGameState, getGame } = makeDeps(start);
+    subscribe();
+
+    startLocalTurnTimer(deps);
+    vi.advanceTimersByTime(1_000);
+    const rebuilt = getGame();
+    expect(rebuilt.turnDeadlineAt).toBe(Date.now() + 3_000);
+    expect(start.turnDeadlineAt).toBeUndefined();
 
     vi.advanceTimersByTime(2_000);
+    expect(getGame()).toBe(rebuilt);
+    expect(setGameState).toHaveBeenCalledTimes(1);
+
+    vi.advanceTimersByTime(1_000);
     expect(getGame().moveCount).toBe(1);
     expect(getGame().turnNotice).toBe("Ada ran out of time");
   });
