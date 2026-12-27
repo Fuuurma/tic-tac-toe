@@ -83,6 +83,42 @@ function buildInitialState(input: LocalGameInput, humanSymbol: PlayerSymbol): Ga
   });
 }
 
+const friendSeededGameState = (
+  state: GameState,
+  input: LocalGameInput,
+): GameState => {
+  const human = state.currentPlayer;
+  const other = oppositeSymbol(human);
+  return {
+    ...state,
+    players: {
+      ...state.players,
+      [human]: {
+        ...state.players[human],
+        username: input.playerName,
+        color: input.playerColor,
+        shape: input.playerShape ?? state.players[human].shape,
+        type: PlayerTypes.HUMAN,
+      },
+      [other]: {
+        ...state.players[other],
+        username: input.opponentName,
+        color: input.opponentColor,
+        shape: input.opponentShape ?? state.players[other].shape,
+        type: PlayerTypes.HUMAN,
+      },
+    },
+  };
+};
+
+const seededOpeningState = (input: LocalGameInput): GameState | null => {
+  const seeded = input.seeded ?? null;
+  if (seeded === null) return null;
+  return input.gameMode === GameModes.VS_FRIEND
+    ? friendSeededGameState(seeded, input)
+    : seeded;
+};
+
 export function useLocalGame(input: LocalGameInput) {
   const resumed = input.resume ?? null;
   const seeded = input.seeded ?? null;
@@ -98,7 +134,7 @@ export function useLocalGame(input: LocalGameInput) {
   const [gameState, setGameState] = useState<GameState>(() =>
     resumed
       ? restoreLocalGameClock(resumed.gameState)
-      : seeded ?? buildInitialState(input, humanSymbol),
+      : seededOpeningState(input) ?? buildInitialState(input, humanSymbol),
   );
   const [roundId, setRoundId] = useState(0);
   const [paused, setPausedState] = useState(false);
@@ -206,17 +242,19 @@ export function useLocalGame(input: LocalGameInput) {
     setRoundId((id) => id + 1);
     setGameState(
       input.seeded
-        ? puzzleGameState(input.seeded, {
-            displayName: input.playerName,
-            color: input.playerColor,
-            playerShape:
-              input.playerShape ?? input.seeded.players[input.seeded.currentPlayer].shape,
-            opponentName: input.opponentName,
-            opponentColor: input.opponentColor,
-            opponentShape:
-              input.opponentShape ??
-              input.seeded.players[oppositeSymbol(input.seeded.currentPlayer)].shape,
-          })
+        ? input.gameMode === GameModes.VS_FRIEND
+          ? friendSeededGameState(input.seeded, input)
+          : puzzleGameState(input.seeded, {
+              displayName: input.playerName,
+              color: input.playerColor,
+              playerShape:
+                input.playerShape ?? input.seeded.players[input.seeded.currentPlayer].shape,
+              opponentName: input.opponentName,
+              opponentColor: input.opponentColor,
+              opponentShape:
+                input.opponentShape ??
+                input.seeded.players[oppositeSymbol(input.seeded.currentPlayer)].shape,
+            })
         : buildInitialState(input, newSymbol),
     );
     // The fresh game is ACTIVE again, so gameIsActive stays true and the

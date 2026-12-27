@@ -649,7 +649,7 @@ function LocalGameSurface({
           }}
           paused={paused}
         />
-        {config.seeded !== undefined && (
+        {config.seeded !== undefined && config.gameMode === GameModes.VS_COMPUTER && (
           <div className="max-sm:order-4 max-sm:px-4 sm:mt-3">
             <DuelResult
               seeded={config.seeded}
