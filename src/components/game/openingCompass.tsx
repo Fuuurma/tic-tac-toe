@@ -11,6 +11,7 @@ import {
   summarizeVariantMastery,
   type OpeningMasteryStore,
 } from "@/lib/openingMastery";
+import { useSolverReady } from "@/hooks/useSolverReady";
 import { pickerTileClass } from "@/lib/pickerClasses";
 import { handleRadioGroupKeyDown } from "@/lib/radioGroup";
 import { cn } from "@/lib/utils";
@@ -115,11 +116,17 @@ export function OpeningCompass({
   const [variant, setVariant] = useState<GameVariant>(initialVariant);
   const [selectedCell, setSelectedCell] = useState<number | null>(null);
 
-  const atlas = useMemo(() => buildOpeningAtlas(variant), [variant]);
+  const solverReady = useSolverReady(variant);
+  const atlas = useMemo(
+    () => buildOpeningAtlas(variant),
+    [variant, solverReady],
+  );
   const replies = useMemo(
     () =>
-      selectedCell === null ? [] : evaluateReplies(variant, selectedCell),
-    [variant, selectedCell],
+      selectedCell === null || !solverReady
+        ? []
+        : evaluateReplies(variant, selectedCell),
+    [variant, selectedCell, solverReady],
   );
   const masterySummary = useMemo(
     () => (mastery ? summarizeVariantMastery(mastery, variant) : null),

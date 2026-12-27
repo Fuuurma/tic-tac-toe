@@ -1,12 +1,12 @@
 "@vitest-environment jsdom";
 
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { bestMoves } from "@/game/challenge";
 import { Color, GameModes, GameVariants } from "@/game/constants";
 import { applyMove, createInitialGameState, isGameActive } from "@/game/logic";
 import { decodePuzzle, encodePuzzle } from "@/game/puzzleCode";
-import { solve } from "@/game/solver";
+import { solve, type SolverTables } from "@/game/solver";
 import { IDENTITY_STORAGE_KEYS } from "@/lib/identity";
 import { MISTAKE_DRILLS_STORAGE_PREFIX } from "@/lib/mistakeDrills";
 import { LobbyForm } from "@/components/lobby/lobbyForm";
@@ -117,6 +117,58 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("MistakeDrills", () => {
+  it("shows the drill board once the Worker finishes building tables", async () => {
+    vi.resetModules();
+    const instances: Array<{
+      onmessage: ((event: { data: { variant: typeof GameVariants.VANISH; tables: SolverTables } }) => void) | null;
+      onerror: ((event: unknown) => void) | null;
+      posted: unknown[];
+    }> = [];
+    const original = (globalThis as { Worker?: unknown }).Worker;
+    class MockWorker {
+      onmessage: (typeof instances)[number]["onmessage"] = null;
+      onerror: ((event: unknown) => void) | null = null;
+      posted: unknown[] = [];
+      constructor() {
+        instances.push(this);
+      }
+      postMessage(message: unknown) {
+        this.posted.push(message);
+      }
+    }
+    vi.stubGlobal("Worker", MockWorker);
+    try {
+      const solver = await import("@/game/solver");
+      const { MistakeDrills: FreshDrills } = await import("./mistakeDrills");
+      seedDrills([CODE]);
+      render(<FreshDrills open onClose={vi.fn()} />);
+      expect(
+        screen.getByText(
+          "No saved missed wins yet. Thrown wins from your Vanish reviews show up here.",
+        ),
+      ).toBeTruthy();
+      expect(
+        screen.queryByRole("group", { name: "Tic Tac Toe game board" }),
+      ).toBeNull();
+      expect(instances[0]?.posted).toContainEqual([GameVariants.VANISH]);
+
+      const { tables } = solver.buildTables(GameVariants.VANISH);
+      act(() => {
+        instances[0].onmessage?.({ data: { variant: GameVariants.VANISH, tables } });
+      });
+
+      expect(await screen.findByText("Drill 1 of 1")).toBeTruthy();
+      expect(cells()).toHaveLength(9);
+    } finally {
+      if (original === undefined) {
+        delete (globalThis as { Worker?: unknown }).Worker;
+      } else {
+        (globalThis as { Worker?: unknown }).Worker = original;
+      }
+      vi.resetModules();
+    }
+  }, 30_000);
+
   it("renders the saved position with its progress", () => {
     seedDrills([CODE]);
     render(<MistakeDrills open onClose={vi.fn()} />);

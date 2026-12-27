@@ -16,7 +16,7 @@ import {
 } from "@/game/constants";
 import { createInitialGameState, isGameActive, makeMove, type GameState } from "@/game/logic";
 import { encodePuzzle } from "@/game/puzzleCode";
-import { solve } from "@/game/solver";
+import { solve, type SolverTables } from "@/game/solver";
 import { setLocale } from "@/i18n/language";
 import { IDENTITY_STORAGE_KEYS } from "@/lib/identity";
 import { saveLocalGameSnapshot } from "@/lib/localGameSnapshot";
@@ -95,6 +95,37 @@ const clickCell = (cell: number) =>
       name: new RegExp(`Row ${Math.floor(cell / 3) + 1} column ${(cell % 3) + 1}`),
     }),
   );
+
+interface StubWorker {
+  onmessage: ((event: { data: { variant: GameVariant; tables: SolverTables } }) => void) | null;
+  onerror: ((event: unknown) => void) | null;
+  posted: unknown[];
+}
+
+const stubWorker = () => {
+  const instances: StubWorker[] = [];
+  const original = (globalThis as { Worker?: unknown }).Worker;
+  class MockWorker implements StubWorker {
+    onmessage: StubWorker["onmessage"] = null;
+    onerror: StubWorker["onerror"] = null;
+    posted: unknown[] = [];
+    constructor() {
+      instances.push(this);
+    }
+    postMessage(message: unknown) {
+      this.posted.push(message);
+    }
+  }
+  vi.stubGlobal("Worker", MockWorker);
+  const restore = () => {
+    if (original === undefined) {
+      delete (globalThis as { Worker?: unknown }).Worker;
+    } else {
+      (globalThis as { Worker?: unknown }).Worker = original;
+    }
+  };
+  return { instances, restore };
+};
 
 const seedRound = (cells: number[], variant: GameVariant = GameVariants.VANISH) =>
   saveLocalGameSnapshot({
@@ -210,6 +241,66 @@ describe("SolverReviewStrip", () => {
     );
     expect(verdict.className).not.toContain("line-clamp");
   });
+});
+
+describe("solver readiness transitions", () => {
+  it("fills the opening compass once the Worker builds the variant tables", async () => {
+    vi.resetModules();
+    const { instances, restore } = stubWorker();
+    try {
+      const solver = await import("@/game/solver");
+      const { OpeningCompass } = await import("./game/openingCompass");
+      render(<OpeningCompass />);
+      expect(
+        within(screen.getByTestId("opening-grid")).queryAllByRole("button"),
+      ).toHaveLength(0);
+      expect(instances[0]?.posted).toEqual([[GameVariants.VANISH]]);
+
+      const { tables } = solver.buildTables(GameVariants.VANISH);
+      act(() => {
+        instances[0].onmessage?.({ data: { variant: GameVariants.VANISH, tables } });
+      });
+
+      expect(
+        await within(screen.getByTestId("opening-grid")).findAllByRole("button"),
+      ).toHaveLength(9);
+      fireEvent.click(screen.getByTestId("opening-cell-4"));
+      expect(
+        within(screen.getByTestId("reply-panel")).getAllByTestId(/^reply-\d+$/),
+      ).toHaveLength(8);
+    } finally {
+      restore();
+      vi.resetModules();
+    }
+  }, 30_000);
+
+  it("shows the post-game review once the Worker finishes building tables", async () => {
+    vi.resetModules();
+    const { instances, restore } = stubWorker();
+    try {
+      const solver = await import("@/game/solver");
+      const { SolverReviewStrip: FreshStrip } = await import("./solverReview");
+      let state = newGame();
+      const view = render(<FreshStrip gameState={state} />);
+      for (const cell of BLUNDER_GAME) {
+        state = after(state, cell);
+        view.rerender(<FreshStrip gameState={state} />);
+      }
+      expect(review()).toBeNull();
+      expect(instances[0]?.posted).toContainEqual([GameVariants.VANISH]);
+
+      const { tables } = solver.buildTables(GameVariants.VANISH);
+      act(() => {
+        instances[0].onmessage?.({ data: { variant: GameVariants.VANISH, tables } });
+      });
+
+      expect(await screen.findByRole("region", { name: "Solver review" })).toBeTruthy();
+      expect(counts()).toEqual(["Best 1", "Good 4", "Mistake 0", "Blunder 1"]);
+    } finally {
+      restore();
+      vi.resetModules();
+    }
+  }, 30_000);
 });
 
 describe("the local game-over surface", () => {

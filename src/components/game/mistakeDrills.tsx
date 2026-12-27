@@ -1,7 +1,9 @@
 import { useCallback, useMemo, useState } from "react";
 import { bestMoves } from "@/game/challenge";
+import { GameVariants } from "@/game/constants";
 import { isValidMove } from "@/game/logic";
 import { decodePuzzle } from "@/game/puzzleCode";
+import { useSolverReady } from "@/hooks/useSolverReady";
 import {
   readMistakeDrills,
   removeMistakeDrill,
@@ -39,15 +41,21 @@ function DrillSession({
   onChange?: () => void;
 }) {
   useStrings();
-  const [drills, setDrills] = useState<MistakeDrill[]>(readMistakeDrills);
+  const solverReady = useSolverReady(GameVariants.VANISH);
+  const storedDrills = useMemo(
+    () => (solverReady ? readMistakeDrills() : []),
+    [solverReady],
+  );
+  const [removedDrills, setDrills] = useState<MistakeDrill[] | null>(null);
   const [solvedCount, setSolvedCount] = useState(0);
   const [feedback, setFeedback] = useState<DrillFeedback | null>(null);
   const [hintIndex, setHintIndex] = useState<number | null>(null);
+  const drills = removedDrills ?? storedDrills;
 
   const current = drills[0] ?? null;
   const state = useMemo(
-    () => (current ? decodePuzzle(current.code) : null),
-    [current],
+    () => (current && solverReady ? decodePuzzle(current.code) : null),
+    [current, solverReady],
   );
 
   const handleCellClick = useCallback(

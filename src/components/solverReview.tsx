@@ -5,6 +5,7 @@ import { makeMove, variantOf, type GameState } from "@/game/logic";
 import { encodePuzzle } from "@/game/puzzleCode";
 import { reviewGame, type ReviewGrade } from "@/game/review";
 import { missedWin } from "@/game/retryWin";
+import { useSolverReady } from "@/hooks/useSolverReady";
 import { t, useStrings } from "@/i18n/language";
 import type { StringKey } from "@/i18n/en";
 import { addMistakeDrills, extractMissedWinCodes } from "@/lib/mistakeDrills";
@@ -146,12 +147,13 @@ export function SolverReviewStrip({
 
   const finished = reviewable && gameState.gameStatus === GameStatus.COMPLETED;
   const { start, cells, dismissed } = log;
+  const solverReady = useSolverReady(GameVariants.VANISH);
   const review = useMemo(
     () =>
-      finished && start !== null && cells.length > 0
+      finished && solverReady && start !== null && cells.length > 0
         ? reviewGame(start, cells.map((to) => ({ from: null, to })))
         : null,
-    [finished, start, cells],
+    [finished, start, cells, solverReady],
   );
 
   const sectionRef = useRef<HTMLElement>(null);
