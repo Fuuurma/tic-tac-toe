@@ -301,7 +301,19 @@ test("the record breakdown stays above the board after a win", async ({ page }) 
   await page.getByRole("button", { name: "Show record breakdown" }).click();
   const panel = page.getByRole("group", { name: /record by mode/i });
   await expect(panel).toBeVisible();
-  await expect(panel.locator("dt")).toHaveCount(6);
+  const modeRows = panel.locator("dl").first().locator("dt");
+  const ruleRows = panel.locator("section dl dt");
+  await expect(modeRows).toHaveCount(6);
+  await expect(ruleRows).toHaveCount(3);
+  await expect(modeRows).toContainText([
+    "vs Friend",
+    "Easy",
+    "Normal",
+    "Hard",
+    "Master",
+    "Online",
+  ]);
+  await expect(ruleRows).toContainText(["Vanish", "Move", "Slide"]);
 
   const covered = await panel.locator("dt").evaluateAll((rows) =>
     rows
@@ -327,22 +339,57 @@ test.describe("on a phone", () => {
   test("a bottom sheet follows the finger and dismisses on a long drag", async ({ page }) => {
     await page.goto("/");
     await page.getByRole("button", { name: "Settings", exact: true }).click();
-    const sheet = page.getByRole("dialog", { name: "Settings", exact: true });
-    await expect(sheet).toBeVisible();
-    // Let the rise finish; the bug only exists once the animation has ended.
+    const settings = page.getByRole("dialog", { name: "Settings", exact: true });
+    await expect(settings).toBeVisible();
     await page.waitForTimeout(600);
 
     const cdp = await page.context().newCDPSession(page);
-    const top = async () => (await sheet.boundingBox())!.y;
-    const rest = await top();
-    // The body of a short sheet is draggable too, not just the grabber.
     const x = 195;
-    const y0 = rest + 150;
     const touch = (type: "touchStart" | "touchMove" | "touchEnd", y: number) =>
       cdp.send("Input.dispatchTouchEvent", {
         type,
         touchPoints: type === "touchEnd" ? [] : [{ x, y }],
       });
+    const topOf = async (dialog: import("@playwright/test").Locator) =>
+      (await dialog.boundingBox())!.y;
+    const sheetBody = (dialog: import("@playwright/test").Locator) =>
+      dialog.locator(".overflow-y-auto");
+
+    const settingsTop = await topOf(settings);
+    const bodyBox = (await sheetBody(settings).boundingBox())!;
+    const swipeY = bodyBox.y + bodyBox.height / 2;
+    await touch("touchStart", swipeY);
+    for (let i = 1; i <= 8; i++) {
+      await touch("touchMove", swipeY - i * 15);
+      await page.waitForTimeout(30);
+    }
+    await touch("touchEnd", swipeY - 120);
+    await expect
+      .poll(() => sheetBody(settings).evaluate((el) => el.scrollTop))
+      .toBeGreaterThan(0);
+    await expect
+      .poll(async () => Math.round((await topOf(settings)) - settingsTop))
+      .toBe(0);
+
+    await page.getByRole("button", { name: "Reset record" }).click();
+    const sheet = page.getByRole("dialog", { name: "Reset your record?" });
+    await expect(sheet).toBeVisible();
+    // Let the rise finish; the bug only exists once the animation has ended.
+    await page.waitForTimeout(600);
+    expect(
+      await sheetBody(sheet).evaluate(
+        (el) => el.scrollHeight <= el.clientHeight + 1,
+      ),
+    ).toBe(true);
+
+    const rest = await topOf(sheet);
+    // The body of a short sheet is draggable too, not just the grabber.
+    const hint = sheet.getByText(
+      "Wins, losses and streaks on this device go back to zero.",
+    );
+    const hintBox = (await hint.boundingBox())!;
+    const y0 = hintBox.y + hintBox.height / 2;
+    const top = () => topOf(sheet);
 
     await touch("touchStart", y0);
     for (let i = 1; i <= 5; i++) {
