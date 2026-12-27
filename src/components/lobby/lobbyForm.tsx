@@ -14,7 +14,6 @@ import {
   SymbolShape,
   localIsoDate,
   oppositeColor,
-  oppositeSymbol,
   type AI_Difficulty as AI_DifficultyType,
   type GameMode,
   type GameSetup,
@@ -77,7 +76,6 @@ import {
   Swords,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import type { GameState } from "@/game/logic";
 import type { MoveLink } from "@/lib/moveLink";
 import { dailyPuzzleMoves } from "@/game/dailyPuzzle";
 import { dailyPuzzleCode, dailyPuzzleShareUrl } from "@/lib/dailyPuzzleLink";
@@ -225,32 +223,6 @@ const lobbyDisabledModes = (
   return onlineDisabledReason
     ? ({ [GameModes.ONLINE]: onlineDisabledReason } as Partial<Record<GameMode, string>>)
     : undefined;
-};
-
-const playLinkGameState = (
-  state: GameState,
-  setup: LobbyFormPayload,
-): GameState => {
-  const mover = state.currentPlayer;
-  const other = oppositeSymbol(mover);
-  return {
-    ...state,
-    players: {
-      ...state.players,
-      [mover]: {
-        ...state.players[mover],
-        username: setup.displayName,
-        color: setup.color,
-        shape: setup.playerShape,
-      },
-      [other]: {
-        ...state.players[other],
-        username: setup.opponentName,
-        color: setup.opponentColor,
-        shape: setup.opponentShape,
-      },
-    },
-  };
 };
 
 const lobbyStartGate = ({
@@ -478,7 +450,7 @@ export function LobbyForm({ roomInvite, initialOnlineSetup, onStart, onReplayTut
       };
       startPayload({
         ...shared,
-        seeded: playLinkGameState(link.state, shared),
+        seeded: link.state,
       });
     },
     [payload, startPayload],

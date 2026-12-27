@@ -308,6 +308,10 @@ describe("PlayLinkOffer", () => {
       }),
     );
 
+    expect(result.current.gameState.moveCount).toBe(SHARED_MOVES.length);
+    expect(result.current.gameState.players[PlayerSymbol.O].username).toBe("Ada");
+    expect(result.current.gameState.players[PlayerSymbol.X].username).toBe("Player 2");
+
     act(() => {
       result.current.handleReset();
     });
