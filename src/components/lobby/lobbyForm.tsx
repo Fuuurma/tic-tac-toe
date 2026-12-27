@@ -14,6 +14,7 @@ import {
   SymbolShape,
   localIsoDate,
   oppositeColor,
+  oppositeSymbol,
   type AI_Difficulty as AI_DifficultyType,
   type GameMode,
   type GameSetup,
@@ -51,6 +52,7 @@ import { WeeklyChampionshipSheet } from "@/components/game/weeklyChampionshipSur
 import { TournamentSurfaceSheet } from "@/components/game/tournamentSurface";
 import { MistakeDrills } from "@/components/game/mistakeDrills";
 import { DailyArchive } from "./dailyArchive";
+import { PlayLinkOffer } from "./playLinkOffer";
 import { PreferencesSheet } from "./preferencesSheet";
 import {
   Play,
@@ -75,6 +77,8 @@ import {
   Swords,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import type { GameState } from "@/game/logic";
+import type { MoveLink } from "@/lib/moveLink";
 import { dailyPuzzleMoves } from "@/game/dailyPuzzle";
 import { dailyPuzzleCode, dailyPuzzleShareUrl } from "@/lib/dailyPuzzleLink";
 import { dailyFreezeSummary, dailyStreak, hasSolvedDaily } from "@/lib/dailyPuzzleRecord";
@@ -270,6 +274,34 @@ const lobbyStartGate = ({
       ? validationError
       : null;
   return { onlineUnavailable, startDisabled, startTitle, roomFieldError, startReason };
+};
+
+const playLinkGameState = (
+  state: GameState,
+  setup: LobbyFormPayload,
+): GameState => {
+  const mover = state.currentPlayer;
+  const other = oppositeSymbol(mover);
+  return {
+    ...state,
+    players: {
+      ...state.players,
+      [mover]: {
+        ...state.players[mover],
+        username: setup.displayName,
+        color: setup.color,
+        shape: setup.playerShape,
+        type: PlayerTypes.HUMAN,
+      },
+      [other]: {
+        ...state.players[other],
+        username: setup.opponentName,
+        color: setup.opponentColor,
+        shape: setup.opponentShape,
+        type: PlayerTypes.HUMAN,
+      },
+    },
+  };
 };
 
 export function LobbyForm({ roomInvite, initialOnlineSetup, onStart, onReplayTutorial, autoFocusStart }: LobbyFormProps) {
@@ -473,6 +505,21 @@ export function LobbyForm({ roomInvite, initialOnlineSetup, onStart, onReplayTut
     });
   }, [payload, onStart]);
 
+  const startPlayLink = useCallback(
+    (link: MoveLink) => {
+      startPayload({
+        ...payload,
+        gameMode: GameModes.VS_FRIEND,
+        variant: link.variant,
+        turnDurationMs: null,
+        opponentType: PlayerTypes.HUMAN,
+        onlineRoomId: "",
+        seeded: playLinkGameState(link.state, payload),
+      });
+    },
+    [payload, startPayload],
+  );
+
   const todayIso = localIsoDate();
   const dailySolved = hasSolvedDaily(todayIso);
   const dailySolvedStreak = dailyStreak(todayIso);
@@ -583,6 +630,8 @@ export function LobbyForm({ roomInvite, initialOnlineSetup, onStart, onReplayTut
               setSettingsOpen(true);
             }}
           />
+
+          <PlayLinkOffer onPlay={startPlayLink} />
 
           <GameModeSelector
             selectedMode={gameMode}
