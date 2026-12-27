@@ -13,12 +13,8 @@ import {
   type Board,
   type GameState,
 } from "./logic";
-import {
-  isSupportedPosition,
-  lookupEntry,
-  solve,
-  type SolverOutcome,
-} from "./solver";
+import { isSupportedPosition, lookupEntry, type SolverOutcome } from "./solver";
+import { ensureSolution } from "@/lib/solverClient";
 
 export interface AnalysisPositionSetup {
   variant: GameVariant;
@@ -155,7 +151,7 @@ export const evaluateAnalysisPosition = (
     if (!isSupportedPosition(state)) return { kind: "unsupported" };
     const variant = variantOf(state);
     if (!isKnownVariant(variant)) return { kind: "unsupported" };
-    solve(variant);
+    if (!ensureSolution(variant)) return { kind: "unsupported" };
     const entry = lookupEntry(variant, state);
     if (entry === null) return { kind: "unsupported" };
     return {

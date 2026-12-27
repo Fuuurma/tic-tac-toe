@@ -6,7 +6,8 @@ import {
   type GameState,
   type Move,
 } from "./logic";
-import { lookupEntry, solve } from "./solver";
+import { lookupEntry } from "./solver";
+import { ensureSolution } from "@/lib/solverClient";
 
 export type OpeningSymmetry = "edge" | "corner" | "center";
 export type OpeningOutcome = "win" | "loss" | "draw";
@@ -87,7 +88,7 @@ const evaluateMove = (
 };
 
 export const buildOpeningAtlas = (variant: GameVariant): OpeningAtlas => {
-  solve(variant);
+  if (!ensureSolution(variant)) return { variant, openings: [] };
   const state = openingState(variant);
   const openings = BOARD_CELLS.map((cell) => {
     const evaluation = evaluateMove(variant, state, { from: null, to: cell });
@@ -116,7 +117,7 @@ export const evaluateReplies = (
   ) {
     return [];
   }
-  solve(variant);
+  if (!ensureSolution(variant)) return [];
   const opening = applyMove(openingState(variant), { from: null, to: openingCell }, 0);
   if (!opening) return [];
   const replies = legalMoves(opening).map((move) => {

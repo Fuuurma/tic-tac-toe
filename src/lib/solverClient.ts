@@ -1,5 +1,11 @@
 import type { GameVariant } from "@/game/constants";
-import { installSolution, readySolution, type SolverTables } from "@/game/solver";
+import {
+  installSolution,
+  readySolution,
+  solve,
+  type Solution,
+  type SolverTables,
+} from "@/game/solver";
 
 let worker: Worker | null = null;
 const inFlight = new Set<GameVariant>();
@@ -40,4 +46,12 @@ export const requestSolutions = (variants: readonly GameVariant[]): void => {
   }
   for (const variant of missing) inFlight.add(variant);
   worker.postMessage(missing);
+};
+
+export const ensureSolution = (variant: GameVariant): Solution | null => {
+  const ready = readySolution(variant);
+  if (ready !== null) return ready;
+  if (typeof Worker === "undefined") return solve(variant);
+  requestSolutions([variant]);
+  return null;
 };

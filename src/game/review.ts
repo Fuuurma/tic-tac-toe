@@ -6,13 +6,8 @@ import {
   type GameState,
   type Move,
 } from "./logic";
-import {
-  lookup,
-  readySolution,
-  solve,
-  type SolverEntry,
-  type SolverOutcome,
-} from "./solver";
+import { lookup, type SolverEntry, type SolverOutcome } from "./solver";
+import { ensureSolution } from "@/lib/solverClient";
 
 export type ReviewGrade = "best" | "good" | "mistake" | "blunder" | "unknown";
 
@@ -80,8 +75,8 @@ export const reviewGame = (
 ): GameReview => {
   const variant = variantOf(initial);
   const counts = emptyCounts();
-  if (!readySolution(variant)) {
-    solve(variant);
+  if (!ensureSolution(variant)) {
+    return { supported: false, variant, plies: [], counts, biggestSwing: null };
   }
   const plies: PlyReview[] = [];
   let current = initial;

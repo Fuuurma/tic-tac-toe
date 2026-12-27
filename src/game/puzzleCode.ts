@@ -14,7 +14,8 @@ import {
   type Board,
   type GameState,
 } from "./logic";
-import { isSupportedPosition, lookup, solve } from "./solver";
+import { isSupportedPosition, lookup } from "./solver";
+import { ensureSolution } from "@/lib/solverClient";
 
 const VERSION_PREFIX = "v";
 const PAYLOAD_BYTES = 5;
@@ -217,7 +218,7 @@ export const encodePuzzle = (state: GameState): string | null => {
           : null;
       if (state.board[cell] !== expected) return null;
     }
-    solve(GameVariants.VANISH);
+    if (!ensureSolution(GameVariants.VANISH)) return null;
     if (lookup(state)?.outcome !== "win") return null;
     const head =
       (state.currentPlayer === PlayerSymbol.O ? FLAG_SIDE_O : 0) |
@@ -269,7 +270,7 @@ export const decodePuzzle = (code: string): GameState | null => {
       oLedger,
     );
     if (state === null) return null;
-    solve(GameVariants.VANISH);
+    if (!ensureSolution(GameVariants.VANISH)) return null;
     return lookup(state)?.outcome === "win" ? state : null;
   } catch {
     return null;

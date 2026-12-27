@@ -16,7 +16,7 @@ import {
   type GameState,
   type Move,
 } from "./logic";
-import { solve } from "./solver";
+import { ensureSolution } from "@/lib/solverClient";
 
 const DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
 const MIN_MOVES_LEFT = 2;
@@ -132,7 +132,7 @@ const verifiedPuzzleMoves = (
   moves: readonly Move[],
   range: PuzzleRange,
 ): Move[] | null => {
-  solve(variant);
+  if (!ensureSolution(variant)) return null;
   let state = freshPuzzleGame(variant);
   for (const move of moves) {
     const next = applyMove(state, move, 0);
@@ -201,7 +201,7 @@ const seededPuzzleMovesForVariant = (
   variant: GameVariant,
   range: PuzzleRange,
 ): Move[] | null => {
-  solve(variant);
+  if (!ensureSolution(variant)) return null;
   let attempt = 0;
   for (const phase of SEARCH_PHASES) {
     for (let i = 0; i < phase.attempts; i += 1) {

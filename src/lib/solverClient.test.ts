@@ -1,7 +1,44 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { GameVariants } from "@/game/constants";
+import { Color, GameModes, GameVariants } from "@/game/constants";
+import { createInitialGameState } from "@/game/logic";
 import { buildTables, installSolution, readySolution, solve } from "@/game/solver";
 import { installWorkerMessage, requestSolutions, subscribeSolverReady } from "./solverClient";
+
+interface StubWorker {
+  onmessage: ((event: unknown) => void) | null;
+  onerror: ((event: unknown) => void) | null;
+  posted: unknown[];
+}
+
+const stubWorker = (): StubWorker[] => {
+  const instances: StubWorker[] = [];
+  class MockWorker implements StubWorker {
+    onmessage: ((event: unknown) => void) | null = null;
+    onerror: ((event: unknown) => void) | null = null;
+    posted: unknown[] = [];
+    constructor() {
+      instances.push(this);
+    }
+    postMessage(message: unknown) {
+      this.posted.push(message);
+    }
+  }
+  vi.stubGlobal("Worker", MockWorker);
+  return instances;
+};
+
+const startState = (variant: (typeof GameVariants)[keyof typeof GameVariants]) =>
+  createInitialGameState(
+    {
+      gameMode: GameModes.VS_FRIEND,
+      variant,
+      playerXName: "X",
+      playerOName: "O",
+      playerColor: Color.RED,
+      opponentColor: Color.BLUE,
+    },
+    0,
+  );
 
 describe("solverClient", () => {
   afterEach(() => {
@@ -59,6 +96,75 @@ describe("solverClient", () => {
     expect(notified).toBe(1);
     const solution = solve(GameVariants.MOVE);
     expect(solution.entry(copies.keys[0])).toBeDefined();
+  }, 30_000);
+
+  it("ensureSolution falls back to a synchronous solve only without Worker support", async () => {
+    vi.resetModules();
+    const solver = await import("@/game/solver");
+    const client = await import("./solverClient");
+    expect(solver.readySolution(GameVariants.MOVE)).toBeNull();
+    const solution = client.ensureSolution(GameVariants.MOVE);
+    expect(solution?.stateCount).toBe(5_390);
+    expect(solver.readySolution(GameVariants.MOVE)).not.toBeNull();
+    expect(client.ensureSolution(GameVariants.MOVE)).toBe(
+      solver.readySolution(GameVariants.MOVE),
+    );
+  }, 30_000);
+
+  it("ensureSolution requests a Worker build and returns null until tables are installed", async () => {
+    vi.resetModules();
+    const instances = stubWorker();
+    const solver = await import("@/game/solver");
+    const client = await import("./solverClient");
+    expect(client.ensureSolution(GameVariants.MOVE)).toBeNull();
+    expect(client.ensureSolution(GameVariants.MOVE)).toBeNull();
+    expect(instances).toHaveLength(1);
+    expect(instances[0].posted).toEqual([[GameVariants.MOVE]]);
+    expect(solver.readySolution(GameVariants.MOVE)).toBeNull();
+
+    const { tables } = solver.buildTables(GameVariants.MOVE);
+    instances[0].onmessage?.({ data: { variant: GameVariants.MOVE, tables } });
+    const solution = client.ensureSolution(GameVariants.MOVE);
+    expect(solution?.entry(tables.keys[0])?.plies).toBe(tables.plies[0]);
+    expect(instances[0].posted).toHaveLength(1);
+  }, 30_000);
+
+  it("lobby, daily, review and puzzle callers request tables instead of solving synchronously", async () => {
+    vi.resetModules();
+    const instances = stubWorker();
+    const solver = await import("@/game/solver");
+    const openings = await import("@/game/openings");
+    const review = await import("@/game/review");
+    const daily = await import("@/game/dailyPuzzle");
+    const analysis = await import("@/game/analysisPosition");
+    const puzzleCode = await import("@/game/puzzleCode");
+    const vanishState = startState(GameVariants.VANISH);
+    const moveState = startState(GameVariants.MOVE);
+
+    expect(openings.buildOpeningAtlas(GameVariants.MOVE)).toEqual({
+      variant: GameVariants.MOVE,
+      openings: [],
+    });
+    expect(openings.evaluateReplies(GameVariants.MOVE, 0)).toEqual([]);
+    expect(review.reviewGame(moveState, [{ from: null, to: 0 }]).supported).toBe(false);
+    expect(analysis.evaluateAnalysisPosition(moveState)).toEqual({ kind: "unsupported" });
+    expect(daily.dailyPuzzleMoves("2026-03-01")).toBeNull();
+    expect(puzzleCode.encodePuzzle(vanishState)).toBeNull();
+    expect(solver.readySolution(GameVariants.MOVE)).toBeNull();
+    expect(solver.readySolution(GameVariants.VANISH)).toBeNull();
+    expect(instances).toHaveLength(1);
+    expect(instances[0].posted).toEqual([[GameVariants.MOVE], [GameVariants.VANISH]]);
+
+    const { tables } = solver.buildTables(GameVariants.MOVE);
+    instances[0].onmessage?.({ data: { variant: GameVariants.MOVE, tables } });
+    const atlas = openings.buildOpeningAtlas(GameVariants.MOVE);
+    expect(atlas.openings).toHaveLength(9);
+    for (const opening of atlas.openings) {
+      expect(opening.outcome).not.toBe("loss");
+    }
+    expect(openings.evaluateReplies(GameVariants.MOVE, 0)).toHaveLength(8);
+    expect(review.reviewGame(moveState, [{ from: null, to: 0 }]).supported).toBe(true);
+    expect(analysis.evaluateAnalysisPosition(moveState).kind).toBe("evaluated");
   }, 30_000);
 });
 
