@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   act,
   cleanup,
@@ -12,6 +12,7 @@ import {
 import { PlayersPanel } from "./playersPanel";
 import { freshGameState, type GameState } from "@/game/logic";
 import { Color, GameModes, GameStatus, GameVariants, PlayerSymbol, PlayerTypes, AI_Difficulty } from "@/game/constants";
+import { useLocalGame, type LocalGameInput } from "@/hooks/useLocalGame";
 
 // The orbs animate on canvas, which jsdom does not implement. They only
 // mount mid-game (isCurrent) and are unrelated to the rematch CTA wiring
@@ -588,5 +589,132 @@ describe("PlayersPanel win state", () => {
     expect(status.getAttribute("role")).toBe("status");
     // ...and rendered off-screen, because the board and the crown already say it.
     expect(status.className).toContain("sr-only");
+  });
+});
+
+describe("PlayersPanel local countdown", () => {
+  const timerName = (seconds: number) => `Time remaining: ${seconds} seconds`;
+
+  const localInput = (
+    overrides: Partial<LocalGameInput> = {},
+  ): LocalGameInput => ({
+    gameMode: GameModes.VS_FRIEND,
+    playerName: "Ada",
+    opponentName: "Bob",
+    playerColor: Color.BLUE,
+    opponentColor: Color.RED,
+    ...overrides,
+  });
+
+  function mountLocalPanel(input: LocalGameInput) {
+    const api: { current: ReturnType<typeof useLocalGame> | null } = {
+      current: null,
+    };
+    function Harness() {
+      const game = useLocalGame(input);
+      api.current = game;
+      return (
+        <PlayersPanel
+          gameState={game.gameState}
+          gameMode={input.gameMode}
+          message={game.gameState.turnNotice ?? ""}
+          onExit={vi.fn()}
+          onNewGame={game.handleReset}
+          paused={game.paused}
+        />
+      );
+    }
+    render(<Harness />);
+    return api;
+  }
+
+  const stepSecond = () => {
+    act(() => {
+      vi.advanceTimersByTime(1000);
+    });
+  };
+
+  beforeEach(() => {
+    vi.useFakeTimers({
+      toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "Date"],
+    });
+    vi.spyOn(Math, "random").mockReturnValue(0);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("counts the local turn down one second at a time on a stable game state", () => {
+    const api = mountLocalPanel(localInput());
+    const mounted = api.current!.gameState;
+
+    expect(screen.getByRole("timer", { name: timerName(10) })).toBeTruthy();
+    stepSecond();
+    expect(screen.getByRole("timer", { name: timerName(9) })).toBeTruthy();
+    stepSecond();
+    expect(screen.getByRole("timer", { name: timerName(8) })).toBeTruthy();
+    stepSecond();
+    expect(screen.getByRole("timer", { name: timerName(7) })).toBeTruthy();
+
+    expect(api.current!.gameState).toBe(mounted);
+  });
+
+  it("freezes the countdown while paused and resumes where it left off", () => {
+    const api = mountLocalPanel(localInput());
+    stepSecond();
+    expect(screen.getByRole("timer", { name: timerName(9) })).toBeTruthy();
+
+    act(() => api.current!.setPaused(true));
+    stepSecond();
+    stepSecond();
+    stepSecond();
+    expect(screen.getByRole("timer", { name: timerName(9) })).toBeTruthy();
+
+    act(() => api.current!.setPaused(false));
+    stepSecond();
+    expect(screen.getByRole("timer", { name: timerName(8) })).toBeTruthy();
+  });
+
+  it("restores the full countdown when the turn changes", () => {
+    const api = mountLocalPanel(localInput());
+    stepSecond();
+    expect(screen.getByRole("timer", { name: timerName(9) })).toBeTruthy();
+
+    act(() => api.current!.handleCellClick(0));
+    expect(screen.getByRole("timer", { name: timerName(10) })).toBeTruthy();
+
+    stepSecond();
+    expect(screen.getByRole("timer", { name: timerName(9) })).toBeTruthy();
+  });
+
+  it("renders no countdown for an untimed round", () => {
+    mountLocalPanel(localInput({ turnDurationMs: null }));
+
+    expect(screen.queryByRole("timer")).toBeNull();
+  });
+
+  it("keeps following prop-driven values for online games", () => {
+    const online = activeOnlineState();
+    online.turnTimeRemaining = 9_000;
+    const { rerender } = render(
+      <PlayersPanel
+        gameState={online}
+        gameMode={GameModes.ONLINE}
+        message=""
+        onExit={vi.fn()}
+      />,
+    );
+    expect(screen.getByRole("timer", { name: timerName(9) })).toBeTruthy();
+
+    rerender(
+      <PlayersPanel
+        gameState={{ ...online, turnTimeRemaining: 8_000 }}
+        gameMode={GameModes.ONLINE}
+        message=""
+        onExit={vi.fn()}
+      />,
+    );
+    expect(screen.getByRole("timer", { name: timerName(8) })).toBeTruthy();
   });
 });

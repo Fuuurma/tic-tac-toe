@@ -30,6 +30,26 @@ export interface LocalTurnTimerDeps {
   setGameState: React.Dispatch<React.SetStateAction<GameState>>;
 }
 
+const displayRemainingByState = new WeakMap<GameState, number>();
+const displaySubscribers = new Set<() => void>();
+
+export function getTurnTimeRemainingForDisplay(state: GameState): number | undefined {
+  return displayRemainingByState.get(state) ?? state.turnTimeRemaining;
+}
+
+export function subscribeTurnTimeRemainingForDisplay(listener: () => void): () => void {
+  displaySubscribers.add(listener);
+  return () => {
+    displaySubscribers.delete(listener);
+  };
+}
+
+function publishTurnTimeRemaining(state: GameState, remaining: number) {
+  if (getTurnTimeRemainingForDisplay(state) === remaining) return;
+  displayRemainingByState.set(state, remaining);
+  for (const listener of [...displaySubscribers]) listener();
+}
+
 /** Stops the turn-clock interval (no-op when not running). */
 export function stopLocalTurnTimer(deps: Pick<LocalTurnTimerDeps, "tickRef">) {
   if (deps.tickRef.current !== null) {
@@ -102,7 +122,9 @@ export function startLocalTurnTimer(deps: LocalTurnTimerDeps) {
       );
       return;
     }
-    const next = { ...prev, turnTimeRemaining: remaining, turnDeadlineAt: deadline };
-    setGameState((cur) => (cur === prev ? next : cur));
+    if (prev.turnDeadlineAt === undefined) {
+      prev.turnDeadlineAt = deadline;
+    }
+    publishTurnTimeRemaining(prev, remaining);
   }, 1000);
 }

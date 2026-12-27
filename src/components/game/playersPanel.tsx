@@ -1,4 +1,4 @@
-import { memo, useEffect, useLayoutEffect, useRef, useState, type Ref, type RefObject } from "react";
+import { memo, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type Ref, type RefObject } from "react";
 import {
   AI_Difficulty,
   COLOR_BG_CLASSES,
@@ -19,6 +19,10 @@ import {
 import { mustRelocate, turnDurationOf, variantOf, type GameState } from "@/game/logic";
 import { RIVAL_START_LEVEL } from "@/game/rival";
 import type { GameStats } from "@/hooks/useGameStats";
+import {
+  getTurnTimeRemainingForDisplay,
+  subscribeTurnTimeRemainingForDisplay,
+} from "@/hooks/localTurnTimer";
 import { Button } from "@/components/ui/button";
 import { GameMark } from "@/components/lobby/gameMark";
 import { Confirm } from "./confirm";
@@ -146,7 +150,6 @@ export function PlayersPanel({
 
   // Subscribes so a language switch re-renders the HUD.
   useStrings();
-  const seconds = formatTime(gameState.turnTimeRemaining);
   const isActive =
     gameState.gameStatus === GameStatus.ACTIVE && gameState.winner === null;
   /** The colour of whoever won, or null for a draw: the win surfaces (line,
@@ -283,8 +286,8 @@ export function PlayersPanel({
       )}
       {isActive && turnDurationOf(gameState) !== null && (
         <TurnTimerOverlay
+          gameState={gameState}
           panelSize={panelSize}
-          seconds={seconds}
           paused={paused}
           duration={turnDurationOf(gameState) ?? TURN_DURATION_MS}
           turnKey={`${gameState.moveCount}-${gameState.currentPlayer}`}
@@ -483,18 +486,23 @@ function useTerminalFocus({
 }
 
 function TurnTimerOverlay({
+  gameState,
   panelSize,
-  seconds,
   paused,
   duration,
   turnKey,
 }: {
+  gameState: GameState;
   panelSize: { width: number; height: number };
-  seconds: number;
   paused?: boolean;
   duration: number;
   turnKey: string;
 }) {
+  const seconds = formatTime(
+    useSyncExternalStore(subscribeTurnTimeRemainingForDisplay, () =>
+      getTurnTimeRemainingForDisplay(gameState),
+    ),
+  );
   return (
     <>
       {/* Phones drop the bump-tab ring and mask: the ring pokes above
