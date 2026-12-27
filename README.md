@@ -3,13 +3,7 @@
 A strategic three-piece Tic Tac Toe with AI, local two-player, host-first
 online rooms, and quick-match pairing.
 
-## Current slice
-
-The public URL is a preview, not a production launch:
-https://tic-tac-toe-1ou.pages.dev
-
-The web client uses the shared `fuurma-matchmaking` Cloudflare Worker for quick
-matchmaking and a per-room Durable Object WebSocket relay. No account is required.
+**Play the preview:** https://tic-tac-toe-1ou.pages.dev. No account.
 
 Privacy policy (required by app-store listings): served at
 <https://tic-tac-toe-1ou.pages.dev/privacy.html> — `/privacy` redirects there;
@@ -20,7 +14,7 @@ source is `public/privacy.html`.
 - Vite 8 + React 19 + TypeScript
 - Tailwind CSS v4
 - Shared Cloudflare Worker + Durable Object WebSocket relay
-- Client-side AI with three levels: Easy (weighted random with center/corner preference), Normal (depth-4 eviction-aware alpha-beta Minimax with varied equal-score choices), Hard (depth-8 cycle-safe alpha-beta Minimax), and Master (perfect play from an exhaustive retrograde solver over all three rule variants)
+- Client-side AI with four levels: Easy (weighted random with center/corner preference), Normal (depth-4 eviction-aware alpha-beta Minimax with varied equal-score choices), Hard (depth-8 cycle-safe alpha-beta Minimax), and Master (perfect play from an exhaustive retrograde solver over all three rule variants)
 - Master Challenge (vs Computer): play X in Vanish against Master and find the 7-move forced win; a Hint button shows a fastest-winning cell, and unassisted solves keep a best score
 - Vitest + Playwright
 - Cloudflare Pages for the static build
@@ -73,7 +67,8 @@ Worker at `~/Projects/fuurma-matchmaking` on `127.0.0.1:8787`.
 - Three rule sets, picked in the lobby (the room creator picks for online
   create/join games; quick match is always Vanish). **Vanish**: each player
   can place three marks; on a fourth move, that player's oldest mark is
-  removed automatically. **Slide** — place (oldest vanishes) or slide a mark one step in any direction; **Move**: each player places three marks, then every
+  removed automatically. **Slide**: place (the oldest vanishes) or slide a mark one step in any
+  direction. **Move**: each player places three marks, then every
   turn picks up one of their own marks and moves it to any empty cell.
 - The turn timer is configurable: 5, 10 (default) or 20 seconds, or Off for
   local games. Run out of time and a random legal move is played for you.
@@ -83,20 +78,6 @@ Worker at `~/Projects/fuurma-matchmaking` on `127.0.0.1:8787`.
   stay out of text inputs and dialogs.
 - Display names persist after starting a game, and invalid room codes explain
   the required format inline.
-
-## Project layout
-
-```text
-src/game/               pure rules, state, and AI
-src/hooks/              useLocalGame, usePeerRoom, useGameStats
-src/lib/                peer protocol, RoomClient, identity, matchmaking, utils
-src/components/         board, lobby, panels, selectors, online surface
-  components/lobby/     lobby form, settings sheet, pickers
-  components/game/      board, cells, panels, online surface, help
-  components/ui/        button, card primitives
-e2e/                    Playwright smoke tests
-public/                 static assets and Cloudflare Pages config
-```
 
 ## Before launch
 
