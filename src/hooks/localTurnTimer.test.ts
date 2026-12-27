@@ -6,6 +6,7 @@ import {
   commitLocalMove,
   getTurnTimeRemainingForDisplay,
   startLocalTurnTimer,
+  stopLocalTurnTimer,
   subscribeTurnTimeRemainingForDisplay,
   type LocalTurnTimerDeps,
 } from "./localTurnTimer";
@@ -261,6 +262,26 @@ describe("startLocalTurnTimer display ticks", () => {
     expect(getGame()).toBe(start);
   });
 
+  it("does not charge a pause against a rebuilt deadline", () => {
+    const start = activeGame({
+      turnTimeRemaining: 3_000,
+      turnDeadlineAt: undefined,
+    });
+    const { deps, getGame } = makeDeps(start);
+
+    startLocalTurnTimer(deps);
+    vi.advanceTimersByTime(2_500);
+    stopLocalTurnTimer(deps);
+    vi.advanceTimersByTime(10_000);
+    startLocalTurnTimer(deps);
+    vi.advanceTimersByTime(1_000);
+
+    expect(getGame()).toBe(start);
+    expect(getTurnTimeRemainingForDisplay(start)).toBe(500);
+    vi.advanceTimersByTime(1_000);
+    expect(getGame().moveCount).toBe(1);
+  });
+
   it("rebuilds a missing absolute deadline and still expires on it", () => {
     const start = activeGame({
       turnTimeRemaining: 3_000,
@@ -271,6 +292,8 @@ describe("startLocalTurnTimer display ticks", () => {
     startLocalTurnTimer(deps);
     vi.advanceTimersByTime(2_000);
     expect(getGame()).toBe(start);
+    expect(getGame().turnDeadlineAt).toBeUndefined();
+    expect(getTurnTimeRemainingForDisplay(start)).toBe(2_000);
     expect(getGame().moveCount).toBe(0);
     expect(setGameState).not.toHaveBeenCalled();
 

@@ -1,7 +1,7 @@
 import { freezeRemaining, rebuildDeadline } from "@/game/turnClock";
 import { applyMove, randomLegalMove, turnDurationOf } from "@/game/logic";
 import type { GameState } from "@/game/logic";
-import { GameStatus, TURN_DURATION_MS } from "@/game/constants";
+import { GameStatus } from "@/game/constants";
 import { t } from "@/i18n/language";
 
 /**
@@ -30,6 +30,8 @@ export interface LocalTurnTimerDeps {
   setGameState: React.Dispatch<React.SetStateAction<GameState>>;
 }
 
+const stoppedAt = new WeakMap<LocalTurnTimerDeps["tickRef"], number>();
+const rebuiltDeadlines = new WeakMap<GameState, number>();
 const displayRemainingByState = new WeakMap<GameState, number>();
 const displaySubscribers = new Set<() => void>();
 
@@ -53,27 +55,12 @@ function publishTurnTimeRemaining(state: GameState, remaining: number) {
 /** Stops the turn-clock interval (no-op when not running). */
 export function stopLocalTurnTimer(deps: Pick<LocalTurnTimerDeps, "tickRef">) {
   if (deps.tickRef.current !== null) {
+    stoppedAt.set(deps.tickRef, Date.now());
     window.clearInterval(deps.tickRef.current);
     deps.tickRef.current = null;
   }
 }
 
-/**
- * Applies a move precomputed off `prev` (the latest committed
- * snapshot). The guarded updater drops the commit when a concurrent
- * update landed first; the notice the move clears lives on the game
- * state, so a stale snapshot means another commit already ran and owns
- * the status line.
- *
- * `rebase` handles the case where the concurrent update is *not* a rival
- * move. The turn clock rewrites `turnTimeRemaining` onto a fresh object
- * every second, and the AI's move is scheduled 700–1300ms after the turn
- * starts — so roughly half of all AI moves land in the same batch as a
- * clock tick. Dropping them stranded the AI's turn until it expired, so
- * `rebase` re-derives the same move from whatever state did commit. It
- * must stay pure (StrictMode double-invokes updaters) and must return the
- * state unchanged when another move genuinely owns the board.
- */
 export function commitLocalMove(
   deps: Pick<LocalTurnTimerDeps, "setGameState">,
   prev: GameState,
@@ -88,6 +75,13 @@ export function commitLocalMove(
 export function startLocalTurnTimer(deps: LocalTurnTimerDeps) {
   const { stateRef, tickRef, pausedRef, setGameState } = deps;
   stopLocalTurnTimer(deps);
+  const stopped = stoppedAt.get(tickRef);
+  const state = stateRef.current;
+  const rebuilt = rebuiltDeadlines.get(state);
+  if (stopped !== undefined && rebuilt !== undefined) {
+    rebuiltDeadlines.set(state, rebuildDeadline(freezeRemaining(rebuilt, stopped), Date.now()));
+  }
+  stoppedAt.delete(tickRef);
   tickRef.current = window.setInterval(() => {
     // Updaters must stay pure (StrictMode double-invokes them), so the
     // impure work — Date.now() and the random forced move — runs here
@@ -98,13 +92,15 @@ export function startLocalTurnTimer(deps: LocalTurnTimerDeps) {
     if (pausedRef.current) return;
     const prev = stateRef.current;
     if (prev.winner !== null || prev.gameStatus !== GameStatus.ACTIVE) return;
-    if (turnDurationOf(prev) === null) return;
-    // Use the absolute deadline so the timer stays correct even when
-    // the browser throttles setInterval in background tabs. Falls back
-    // to decrementing turnTimeRemaining when no deadline is set.
-    const budget = turnDurationOf(prev) ?? TURN_DURATION_MS;
-    const deadline = prev.turnDeadlineAt ?? rebuildDeadline(prev.turnTimeRemaining, Date.now(), budget);
-    const remaining = freezeRemaining(deadline, Date.now());
+    const budget = turnDurationOf(prev);
+    if (budget === null) return;
+    const now = Date.now();
+    let deadline = prev.turnDeadlineAt ?? rebuiltDeadlines.get(prev);
+    if (deadline === undefined) {
+      deadline = rebuildDeadline(prev.turnTimeRemaining, now, budget);
+      rebuiltDeadlines.set(prev, deadline);
+    }
+    const remaining = freezeRemaining(deadline, now);
     if (remaining <= 0) {
       const random = randomLegalMove(prev);
       if (random === null) return;
@@ -121,9 +117,6 @@ export function startLocalTurnTimer(deps: LocalTurnTimerDeps) {
           : cur,
       );
       return;
-    }
-    if (prev.turnDeadlineAt === undefined) {
-      prev.turnDeadlineAt = deadline;
     }
     publishTurnTimeRemaining(prev, remaining);
   }, 1000);
