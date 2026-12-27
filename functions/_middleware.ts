@@ -25,6 +25,7 @@ export const onRequest = async (
   const html = await response.text();
   const headers = new Headers(response.headers);
   headers.delete("content-length");
+  headers.set("cache-control", "public, max-age=3600");
   return new Response(rewriteSharePreviewHtml(html, preview), {
     status: response.status,
     statusText: response.statusText,

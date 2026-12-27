@@ -151,7 +151,7 @@ describe("ogPreview per-link rewrites", () => {
     expect(ogDescriptionOf(body)).toContain("forced win");
     expect(body).toContain('name="twitter:title" content="Puzzle: X to move can force a win"');
     expect(response.headers.get("cache-control")).toBe(
-      "no-cache, no-store, must-revalidate",
+      "public, max-age=3600",
     );
     expect(response.headers.get("content-length")).toBeNull();
   });
@@ -261,6 +261,18 @@ describe("ogPreview per-link rewrites", () => {
     expect(ogTitleOf(body)).toBe(
       `${en["variant.move"]} variant — Tic Tac Toe Disappear`,
     );
+  });
+
+  it("caches a preview response when the rewrite leaves the html unchanged", async () => {
+    const code = puzzleCodeFor([1, 0, 3, 2]);
+    const url = `https://example.test/?puzzle=${encodeURIComponent(code)}`;
+    const first = await runHandler(url);
+    const rewritten = await first.response.text();
+    const second = await runHandler(url, rewritten);
+    expect(second.response.headers.get("cache-control")).toBe(
+      "public, max-age=3600",
+    );
+    expect(await second.response.text()).toBe(rewritten);
   });
 });
 
