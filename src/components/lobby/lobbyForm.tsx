@@ -14,6 +14,7 @@ import {
   SymbolShape,
   localIsoDate,
   oppositeColor,
+  oppositeSymbol,
   type AI_Difficulty as AI_DifficultyType,
   type GameMode,
   type GameSetup,
@@ -51,6 +52,7 @@ import { WeeklyChampionshipSheet } from "@/components/game/weeklyChampionshipSur
 import { TournamentSurfaceSheet } from "@/components/game/tournamentSurface";
 import { MistakeDrills } from "@/components/game/mistakeDrills";
 import { DailyArchive } from "./dailyArchive";
+import { PlayLinkOffer } from "./playLinkOffer";
 import { PreferencesSheet } from "./preferencesSheet";
 import {
   Play,
@@ -75,6 +77,8 @@ import {
   Swords,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import type { GameState } from "@/game/logic";
+import type { MoveLink } from "@/lib/moveLink";
 import { dailyPuzzleMoves } from "@/game/dailyPuzzle";
 import { dailyPuzzleCode, dailyPuzzleShareUrl } from "@/lib/dailyPuzzleLink";
 import { dailyFreezeSummary, dailyStreak, hasSolvedDaily } from "@/lib/dailyPuzzleRecord";
@@ -221,6 +225,32 @@ const lobbyDisabledModes = (
   return onlineDisabledReason
     ? ({ [GameModes.ONLINE]: onlineDisabledReason } as Partial<Record<GameMode, string>>)
     : undefined;
+};
+
+const playLinkGameState = (
+  state: GameState,
+  setup: LobbyFormPayload,
+): GameState => {
+  const mover = state.currentPlayer;
+  const other = oppositeSymbol(mover);
+  return {
+    ...state,
+    players: {
+      ...state.players,
+      [mover]: {
+        ...state.players[mover],
+        username: setup.displayName,
+        color: setup.color,
+        shape: setup.playerShape,
+      },
+      [other]: {
+        ...state.players[other],
+        username: setup.opponentName,
+        color: setup.opponentColor,
+        shape: setup.opponentShape,
+      },
+    },
+  };
 };
 
 const lobbyStartGate = ({
@@ -430,6 +460,30 @@ export function LobbyForm({ roomInvite, initialOnlineSetup, onStart, onReplayTut
     [startPayload, payload, variant],
   );
 
+  const startPlayLink = useCallback(
+    (link: MoveLink) => {
+      const opponentName =
+        payload.gameMode === GameModes.VS_FRIEND
+          ? payload.opponentName
+          : t("lobby.defaultPlayer2");
+      const shared = {
+        ...payload,
+        gameMode: GameModes.VS_FRIEND,
+        variant: link.variant,
+        turnDurationMs: null,
+        opponentName,
+        opponentType: PlayerTypes.HUMAN,
+        onlineRoomId: "",
+        onlineAction: "create" as const,
+      };
+      startPayload({
+        ...shared,
+        seeded: playLinkGameState(link.state, shared),
+      });
+    },
+    [payload, startPayload],
+  );
+
   const startChallenge = useCallback(() => {
     const err = validate(payload);
     if (err) {
@@ -565,6 +619,8 @@ export function LobbyForm({ roomInvite, initialOnlineSetup, onStart, onReplayTut
               {error}
             </div>
           )}
+
+          <PlayLinkOffer onPlay={startPlayLink} />
 
           <MatchupRow
             settings={playerSettings}
