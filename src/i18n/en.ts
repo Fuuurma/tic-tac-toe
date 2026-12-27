@@ -666,7 +666,7 @@ export const en = {
   "moveConfirm.title": "Confirm move",
   "moveConfirm.confirm": "Play move",
   "moveConfirm.cancel": "Cancel",
-  "moveConfirm.pending": "Move selected. Confirm to play it.",
+  "moveConfirm.pending": "Play this move?",
 } as const;
 
 export type StringKey = keyof typeof en;

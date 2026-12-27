@@ -668,5 +668,5 @@ export const es: Record<StringKey, string> = {
   "moveConfirm.title": "Confirmar jugada",
   "moveConfirm.confirm": "Hacer jugada",
   "moveConfirm.cancel": "Cancelar",
-  "moveConfirm.pending": "Jugada seleccionada. Confírmala para hacerla.",
+  "moveConfirm.pending": "¿Hacer esta jugada?",
 };

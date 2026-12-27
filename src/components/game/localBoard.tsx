@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { GameModes, GameStatus, PlayerSymbol, PlayerTypes } from "@/game/constants";
-import type { GameState } from "@/game/logic";
+import { applyMove, isValidMove, type GameState } from "@/game/logic";
 import { t, useStrings } from "@/i18n/language";
 import { Board } from "./board";
 import { MoveConfirmation } from "./MoveConfirmation";
@@ -22,6 +22,12 @@ type PendingMove =
   | { kind: "place"; to: number }
   | { kind: "shift"; from: number; to: number };
 
+type PendingState = {
+  gameState: GameState;
+  active: boolean;
+  move: PendingMove | null;
+};
+
 /**
  * The board of a game played on this device, wired from its game state.
  *
@@ -31,14 +37,9 @@ type PendingMove =
 export function LocalBoard({ gameState, paused, onCellClick, selectableIndices, selectedIndex, targetIndices, targetsAreSlides, hintIndex, onCancelSelection }: LocalBoardProps) {
   useStrings();
   const [confirmMoves, setConfirmMoves] = useState(false);
-  const [pending, setPending] = useState<{ key: string; move: PendingMove | null }>({
-    key: "",
-    move: null,
-  });
-
   const isUntimedLocal =
     gameState.gameMode === GameModes.VS_FRIEND &&
-    gameState.turnDurationMs == null &&
+    gameState.turnDurationMs === null &&
     gameState.players[PlayerSymbol.X].type === PlayerTypes.HUMAN &&
     gameState.players[PlayerSymbol.O].type === PlayerTypes.HUMAN;
   const confirmVisible = isUntimedLocal;
@@ -48,12 +49,19 @@ export function LocalBoard({ gameState, paused, onCellClick, selectableIndices, 
     !paused &&
     gameState.gameStatus === GameStatus.ACTIVE &&
     gameState.players[gameState.currentPlayer].type === PlayerTypes.HUMAN;
+  const [pending, setPending] = useState<PendingState>(() => ({
+    gameState,
+    active: confirmActive,
+    move: null,
+  }));
 
-  const pendingKey = `${gameState.moveCount}:${gameState.gameStatus}:${gameState.currentPlayer}:${confirmMoves ? 1 : 0}:${paused ? 1 : 0}`;
-  if (pending.key !== pendingKey) {
-    setPending({ key: pendingKey, move: null });
+  if (pending.gameState !== gameState || pending.active !== confirmActive) {
+    setPending({ gameState, active: confirmActive, move: null });
   }
-  const pendingMove = pending.key === pendingKey ? pending.move : null;
+  const pendingMove =
+    confirmActive && pending.gameState === gameState && pending.active === confirmActive
+      ? pending.move
+      : null;
   const pendingMoveRef = useRef<PendingMove | null>(null);
   useEffect(() => {
     pendingMoveRef.current = pendingMove;
@@ -93,25 +101,25 @@ export function LocalBoard({ gameState, paused, onCellClick, selectableIndices, 
       if (isShiftCommit) {
         const next: PendingMove = { kind: "shift", from: selectedIndex as number, to: index };
         pendingMoveRef.current = next;
-        setPending((cur) => ({ ...cur, move: next }));
+        setPending({ gameState, active: confirmActive, move: next });
         return;
       }
       const isRelocatePick = selectableIndices?.includes(index) ?? false;
       const isPlaceCommit =
         (selectedIndex === null || selectedIndex === undefined) &&
         !isRelocatePick &&
-        gameState.board[index] === null;
+        isValidMove(gameState, index, gameState.currentPlayer);
       if (isPlaceCommit) {
         const next: PendingMove = { kind: "place", to: index };
         pendingMoveRef.current = next;
-        setPending((cur) => ({ ...cur, move: next }));
+        setPending({ gameState, active: confirmActive, move: next });
         return;
       }
       pendingMoveRef.current = null;
       setPending((cur) => ({ ...cur, move: null }));
       onCellClick(index);
     },
-    [confirmActive, onCellClick, selectedIndex, targetIndices, selectableIndices, gameState.board],
+    [confirmActive, onCellClick, selectedIndex, targetIndices, selectableIndices, gameState],
   );
 
   const confirmPending = useCallback(() => {
@@ -151,13 +159,16 @@ export function LocalBoard({ gameState, paused, onCellClick, selectableIndices, 
 
   const displayBoard = useMemo(() => {
     if (!pendingMove) return gameState.board;
-    const next = gameState.board.slice();
-    if (pendingMove.kind === "shift") {
-      next[pendingMove.from] = null;
-    }
-    next[pendingMove.to] = gameState.currentPlayer;
-    return next;
-  }, [pendingMove, gameState.board, gameState.currentPlayer]);
+    const preview = applyMove(
+      gameState,
+      {
+        from: pendingMove.kind === "shift" ? pendingMove.from : null,
+        to: pendingMove.to,
+      },
+      0,
+    );
+    return preview?.board ?? gameState.board;
+  }, [pendingMove, gameState]);
 
   const isAITurn =
     gameState.gameStatus === GameStatus.ACTIVE &&

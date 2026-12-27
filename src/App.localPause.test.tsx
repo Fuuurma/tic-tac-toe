@@ -89,16 +89,25 @@ describe("local turn clock while the tab is hidden", () => {
   });
 });
 
-function startUntimedFriendGame() {
+function startUntimedFriendGame(variantLabel?: string) {
   window.localStorage.clear();
   window.sessionStorage.clear();
   window.localStorage.setItem(IDENTITY_STORAGE_KEYS.guestId, "guest:returning");
   render(<App />);
   fireEvent.click(screen.getByRole("radio", { name: /vs Friend/i }));
   fireEvent.click(screen.getByRole("button", { name: "Game options" }));
+  if (variantLabel) {
+    fireEvent.click(screen.getByRole("radio", { name: variantLabel }));
+  }
   fireEvent.click(screen.getByRole("radio", { name: "No clock" }));
   fireEvent.keyDown(window, { key: "Escape" });
   fireEvent.click(screen.getByRole("button", { name: "Start Game" }));
+}
+
+function playDigits(keys: string) {
+  for (const key of keys) {
+    fireEvent.keyDown(window, { key });
+  }
 }
 
 describe("optional move confirmation in untimed local play", () => {
@@ -110,11 +119,11 @@ describe("optional move confirmation in untimed local play", () => {
     fireEvent.pointerEnter(cell, { pointerType: "mouse" });
     fireEvent.click(cell);
 
-    expect(screen.getByText("Move selected. Confirm to play it.")).toBeTruthy();
+    expect(screen.getByText("Play this move?")).toBeTruthy();
     expect(screen.getAllByRole("button", { name: /empty/i })).toHaveLength(8);
 
     fireEvent.keyDown(window, { key: "Escape" });
-    expect(screen.queryByText("Move selected. Confirm to play it.")).toBeNull();
+    expect(screen.queryByText("Play this move?")).toBeNull();
     expect(screen.getAllByRole("button", { name: /empty/i })).toHaveLength(9);
 
     const next = screen.getAllByRole("button", { name: /empty/i })[1];
@@ -122,7 +131,59 @@ describe("optional move confirmation in untimed local play", () => {
     fireEvent.click(screen.getByRole("button", { name: "Play move" }));
 
     expect(screen.getAllByRole("button", { name: /empty/i })).toHaveLength(8);
-    expect(screen.queryByText("Move selected. Confirm to play it.")).toBeNull();
+    expect(screen.queryByText("Play this move?")).toBeNull();
+  });
+
+
+
+  it("stays out of timed local play", () => {
+    window.localStorage.clear();
+    window.sessionStorage.clear();
+    window.localStorage.setItem(IDENTITY_STORAGE_KEYS.guestId, "guest:returning");
+    render(<App />);
+    fireEvent.click(screen.getByRole("radio", { name: /vs Friend/i }));
+    fireEvent.click(screen.getByRole("button", { name: "Start Game" }));
+
+    expect(screen.queryByRole("switch", { name: "Confirm moves" })).toBeNull();
+  });
+
+  it("previews the vanished mark instead of adding a fourth mark", () => {
+    startUntimedFriendGame();
+    playDigits("123468");
+    fireEvent.click(screen.getByRole("switch", { name: "Confirm moves" }));
+
+    expect(screen.getAllByRole("button", { name: /empty/i })).toHaveLength(3);
+    fireEvent.keyDown(window, { key: "7" });
+
+    expect(screen.getByText("Play this move?")).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: /empty/i })).toHaveLength(3);
+    expect(screen.getByRole("button", { name: "Row 1 column 1, empty" })).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: "Row 3 column 1, occupied by X" }),
+    ).toBeTruthy();
+  });
+
+  it("does not offer confirmation for an illegal placement in Move", () => {
+    startUntimedFriendGame("Move");
+    playDigits("539426");
+    fireEvent.click(screen.getByRole("switch", { name: "Confirm moves" }));
+
+    fireEvent.keyDown(window, { key: "7" });
+
+    expect(screen.queryByText("Play this move?")).toBeNull();
+    expect(screen.getAllByRole("button", { name: /empty/i })).toHaveLength(3);
+  });
+
+  it("clears a pending first move when restart begins another fresh game", () => {
+    startUntimedFriendGame();
+    fireEvent.click(screen.getByRole("switch", { name: "Confirm moves" }));
+    fireEvent.keyDown(window, { key: "5" });
+
+    expect(screen.getByText("Play this move?")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Start a new game" }));
+
+    expect(screen.queryByText("Play this move?")).toBeNull();
+    expect(screen.getAllByRole("button", { name: /empty/i })).toHaveLength(9);
   });
 
   it("confirms a digit-selected move and clears pending on new game", () => {
@@ -130,19 +191,19 @@ describe("optional move confirmation in untimed local play", () => {
     fireEvent.click(screen.getByRole("switch", { name: "Confirm moves" }));
 
     fireEvent.keyDown(window, { key: "5" });
-    expect(screen.getByText("Move selected. Confirm to play it.")).toBeTruthy();
+    expect(screen.getByText("Play this move?")).toBeTruthy();
     expect(screen.getAllByRole("button", { name: /empty/i })).toHaveLength(8);
 
     fireEvent.click(screen.getByRole("button", { name: "Play move" }));
     expect(screen.getAllByRole("button", { name: /empty/i })).toHaveLength(8);
 
     fireEvent.keyDown(window, { key: "1" });
-    expect(screen.getByText("Move selected. Confirm to play it.")).toBeTruthy();
+    expect(screen.getByText("Play this move?")).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: "Start a new game" }));
     fireEvent.click(screen.getByRole("button", { name: "Restart" }));
 
-    expect(screen.queryByText("Move selected. Confirm to play it.")).toBeNull();
+    expect(screen.queryByText("Play this move?")).toBeNull();
     expect(screen.getAllByRole("button", { name: /empty/i })).toHaveLength(9);
   });
 });
