@@ -64,7 +64,7 @@ export function MoveConfirmation({
               <span className="block text-xs font-medium text-foreground">
                 {t(MOVE_CONFIRM_KEYS.toggle)}
               </span>
-              <span className="block text-[11px] leading-snug text-muted-foreground">
+              <span className="block text-sm leading-snug text-muted-foreground">
                 {t(MOVE_CONFIRM_KEYS.toggleHint)}
               </span>
             </span>

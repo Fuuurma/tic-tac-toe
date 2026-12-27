@@ -16,11 +16,6 @@ const PX_PER_UNIT: Record<string, number> = {
 };
 const FLOOR_PX = 12;
 
-const PENDING: Record<string, string[]> = {
-  "src/components/game/MoveConfirmation.tsx": ["text-[11px]"],
-  "src/components/game/analysisBoard.tsx": ["text-[11px]", "text-[11px]"],
-};
-
 function collectTsxFiles(dir: string): string[] {
   const files: string[] = [];
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -56,9 +51,6 @@ describe("type floor", () => {
   });
 
   it("keeps every font size at or above 12px at every breakpoint", () => {
-    const expected = Object.fromEntries(
-      Object.entries(PENDING).map(([file, tokens]) => [file, [...tokens].sort()]),
-    );
-    expect(violationsByFile()).toEqual(expected);
+    expect(violationsByFile()).toEqual({});
   });
 });

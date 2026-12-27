@@ -315,7 +315,7 @@ function SetupBoard({
                     <span
                       aria-hidden="true"
                       className={cn(
-                        "absolute right-1.5 top-1.5 flex size-5 items-center justify-center rounded-full border text-[11px] font-bold tabular-nums",
+                        "absolute right-1.5 top-1.5 flex size-5 items-center justify-center rounded-full border text-xs font-bold tabular-nums",
                         info.nextToVanish
                           ? info.symbol === X
                             ? "border-blue-500 bg-blue-500 text-white"
@@ -760,7 +760,7 @@ export function AnalysisLabSurface({
                 value={visibleCopyOutcome.link}
                 aria-label={strings.linkLabel}
                 onFocus={(event) => event.currentTarget.select()}
-                className="min-h-11 w-full min-w-0 rounded-md border border-border bg-background px-2 py-1 font-mono text-[11px] text-foreground focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none sm:min-h-0"
+                className="min-h-11 w-full min-w-0 rounded-md border border-border bg-background px-2 py-1 font-mono text-field text-foreground focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none sm:min-h-0"
               />
             </div>
           )}
