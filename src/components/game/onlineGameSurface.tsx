@@ -1,5 +1,7 @@
 import { SocialReactions } from "./socialReactions";
 import {
+  Suspense,
+  lazy,
   useCallback,
   useEffect,
   useMemo,
@@ -38,12 +40,17 @@ import { useDeviceOnline } from "@/hooks/useDeviceOnline";
 import { useGameStats, type GameStats } from "@/hooks/useGameStats";
 import { saveDisplayName } from "@/lib/identity";
 import { loadPreferences, savePreferences } from "@/lib/preferences";
-import { PreferencesSheet } from "@/components/lobby/preferencesSheet";
-import {
-  SettingsSheet,
-  type PlayerSettings,
-} from "@/components/lobby/playerSettingsSheet";
-import { HelpDrawer } from "@/components/game/helpDrawer";
+import type { PlayerSettings } from "@/game/constants";
+
+const HelpDrawer = lazy(() =>
+  import("@/components/game/helpDrawer").then((m) => ({ default: m.HelpDrawer })),
+);
+const PreferencesSheet = lazy(() =>
+  import("@/components/lobby/preferencesSheet").then((m) => ({ default: m.PreferencesSheet })),
+);
+const SettingsSheet = lazy(() =>
+  import("@/components/lobby/playerSettingsSheet").then((m) => ({ default: m.SettingsSheet })),
+);
 import { QueueStrip, QueueWarmup, WarmupInvite } from "./queuePlay";
 import { waitPhase, type WaitPhase } from "@/lib/room-protocol/waitPhase";
 import {
@@ -1172,58 +1179,74 @@ function OnlineSheets({
   setPreferencesOpen: (open: boolean) => void;
   setHowToPlayOpen: (open: boolean) => void;
 }) {
+  const [everSettings, setEverSettings] = useState(false);
+  const [everPreferences, setEverPreferences] = useState(false);
+  const [everHowToPlay, setEverHowToPlay] = useState(false);
+  if (settingsOpen && !everSettings) setEverSettings(true);
+  if (preferencesOpen && !everPreferences) setEverPreferences(true);
+  if (howToPlayOpen && !everHowToPlay) setEverHowToPlay(true);
   return (
     <>
-      <SettingsSheet
-        isOpen={settingsOpen && peer.state.role === "host"}
-        gameMode={GameModes.ONLINE}
-        tab="player"
-        onTabChange={() => undefined}
-        player={pendingPlayerSettings}
-        opponent={{
-          opponentName: t("settings.opponentFallback"),
-          opponentColor: Color.GRAY,
-          opponentShape: SymbolShape.O,
-          opponentType: PlayerTypes.HUMAN,
-          aiDifficulty: AI_Difficulty.EASY,
-        }}
-        onPlayerChange={setPendingPlayerSettings}
-        onOpponentChange={() => undefined}
-        onClose={() => {
-          // Persist the edits so the next rematch picks them up, and store
-          // them locally so the next session keeps the same setup.
-          if (peer.state.role === "host") {
-            peer.updatePendingSettings({
-              displayName: pendingPlayerSettings.displayName,
-              color: pendingPlayerSettings.color,
-              playerShape: pendingPlayerSettings.playerShape,
-            });
-            saveDisplayName(pendingPlayerSettings.displayName);
-            savePreferences({
-              color: pendingPlayerSettings.color,
-              playerShape: pendingPlayerSettings.playerShape,
-            });
-          }
-          setSettingsOpen(false);
-        }}
-      />
+      {(everSettings || settingsOpen) && (
+        <Suspense fallback={null}>
+          <SettingsSheet
+            isOpen={settingsOpen && peer.state.role === "host"}
+            gameMode={GameModes.ONLINE}
+            tab="player"
+            onTabChange={() => undefined}
+            player={pendingPlayerSettings}
+            opponent={{
+              opponentName: t("settings.opponentFallback"),
+              opponentColor: Color.GRAY,
+              opponentShape: SymbolShape.O,
+              opponentType: PlayerTypes.HUMAN,
+              aiDifficulty: AI_Difficulty.EASY,
+            }}
+            onPlayerChange={setPendingPlayerSettings}
+            onOpponentChange={() => undefined}
+            onClose={() => {
+              if (peer.state.role === "host") {
+                peer.updatePendingSettings({
+                  displayName: pendingPlayerSettings.displayName,
+                  color: pendingPlayerSettings.color,
+                  playerShape: pendingPlayerSettings.playerShape,
+                });
+                saveDisplayName(pendingPlayerSettings.displayName);
+                savePreferences({
+                  color: pendingPlayerSettings.color,
+                  playerShape: pendingPlayerSettings.playerShape,
+                });
+              }
+              setSettingsOpen(false);
+            }}
+          />
+        </Suspense>
+      )}
 
-      <PreferencesSheet
-        inMatch
-        isOpen={preferencesOpen}
-        onClose={() => setPreferencesOpen(false)}
-        onHowToPlay={() => {
-          setPreferencesOpen(false);
-          setHowToPlayOpen(true);
-        }}
-      />
-      <HelpDrawer
-        inline
-        variant={variantOf(peer.state.gameState)}
-        isOpen={howToPlayOpen}
-        onClose={() => setHowToPlayOpen(false)}
-        turnDurationMs={turnDurationOf(peer.state.gameState)}
-      />
+      {(everPreferences || preferencesOpen) && (
+        <Suspense fallback={null}>
+          <PreferencesSheet
+            inMatch
+            isOpen={preferencesOpen}
+            onClose={() => setPreferencesOpen(false)}
+            onHowToPlay={() => {
+              setPreferencesOpen(false);
+              setHowToPlayOpen(true);
+            }}
+          />
+        </Suspense>
+      )}
+      {(everHowToPlay || howToPlayOpen) && (
+        <Suspense fallback={null}>
+          <HelpDrawer
+            inline
+            variant={variantOf(peer.state.gameState)}
+            isOpen={howToPlayOpen}
+            onClose={() => setHowToPlayOpen(false)}
+            turnDurationMs={turnDurationOf(peer.state.gameState)}
+          />
+        </Suspense>
+      )}
     </>
   );
 }

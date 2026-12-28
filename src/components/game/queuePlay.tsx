@@ -1,5 +1,5 @@
 import { turnDurationOf, variantOf } from "@/game/logic";
-import { useEffect, useMemo, useState } from "react";
+import { Suspense, lazy, useEffect, useMemo, useState } from "react";
 import { Bot, Check, Link2, Loader2, Share2, UserCheck } from "lucide-react";
 import {
   AI_Difficulty,
@@ -10,7 +10,6 @@ import {
   oppositeColor,
   Color,
   type AI_Difficulty as AI_DifficultyType,
-  type PlayerSettings,
   COPY_FLASH_MS,
 } from "@/game/constants";
 import { getDifficultyLabel, t } from "@/i18n/language";
@@ -23,12 +22,18 @@ import { handleRadioGroupKeyDown } from "@/lib/radioGroup";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { ctaStyle } from "@/lib/ctaStyle";
-import { HelpDrawer } from "./helpDrawer";
-import { PreferencesSheet } from "@/components/lobby/preferencesSheet";
 import { LocalBoard } from "./localBoard";
 import { PlayersPanel } from "./playersPanel";
 import type { WaitPhase } from "@/lib/room-protocol/waitPhase";
 import { pickerTileClass } from "@/lib/pickerClasses";
+import type { PlayerSettings } from "@/game/constants";
+
+const HelpDrawer = lazy(() =>
+  import("./helpDrawer").then((m) => ({ default: m.HelpDrawer })),
+);
+const PreferencesSheet = lazy(() =>
+  import("@/components/lobby/preferencesSheet").then((m) => ({ default: m.PreferencesSheet })),
+);
 
 /**
  * Play the computer while an online game is still being found.
@@ -320,6 +325,10 @@ export function QueueWarmup({
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [howToPlayOpen, setHowToPlayOpen] = useState(false);
   const [panelPaused, setPanelPaused] = useState(false);
+  const [everSettings, setEverSettings] = useState(false);
+  const [everHowToPlay, setEverHowToPlay] = useState(false);
+  if (settingsOpen && !everSettings) setEverSettings(true);
+  if (howToPlayOpen && !everHowToPlay) setEverHowToPlay(true);
   const hidden = useDocumentHidden();
   useEffect(() => {
     setPaused(handoff || settingsOpen || howToPlayOpen || panelPaused || hidden);
@@ -362,25 +371,31 @@ export function QueueWarmup({
           </div>
         )}
       </div>
-      {/* Warm-up is a local vs-Computer game: identity is the one chosen in
-          the lobby, so this surface offers app preferences only. */}
-      <PreferencesSheet
-        inMatch
-        isOpen={settingsOpen}
-        onClose={() => setSettingsOpen(false)}
-        onHowToPlay={() => {
-          setSettingsOpen(false);
-          setHowToPlayOpen(true);
-        }}
-      />
+      {(everSettings || settingsOpen) && (
+        <Suspense fallback={null}>
+          <PreferencesSheet
+            inMatch
+            isOpen={settingsOpen}
+            onClose={() => setSettingsOpen(false)}
+            onHowToPlay={() => {
+              setSettingsOpen(false);
+              setHowToPlayOpen(true);
+            }}
+          />
+        </Suspense>
+      )}
 
-      <HelpDrawer
-        inline
-        variant={variantOf(gameState)}
-        isOpen={howToPlayOpen}
-        onClose={() => setHowToPlayOpen(false)}
-        turnDurationMs={turnDurationOf(gameState)}
-      />
+      {(everHowToPlay || howToPlayOpen) && (
+        <Suspense fallback={null}>
+          <HelpDrawer
+            inline
+            variant={variantOf(gameState)}
+            isOpen={howToPlayOpen}
+            onClose={() => setHowToPlayOpen(false)}
+            turnDurationMs={turnDurationOf(gameState)}
+          />
+        </Suspense>
+      )}
     </>
   );
 }

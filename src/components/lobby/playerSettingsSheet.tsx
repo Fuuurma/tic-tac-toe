@@ -6,11 +6,10 @@ import {
   GameModes,
   PlayerTypes,
   SymbolShape,
-  type AI_Difficulty as AI_DifficultyType,
   type PlayerType,
-  type PlayerSettings,
   COLOR_MARK_TEXT,
 } from "@/game/constants";
+import type { OpponentSettings, PlayerSettings, SettingsTab } from "@/components/lobby/lobbyForm";
 import { Sheet } from "@/components/ui/sheet";
 import { AppearancePickers } from "./appearancePickers";
 import { t, useStrings } from "@/i18n/language";
@@ -27,17 +26,7 @@ type GameModeValue =
   | typeof GameModes.VS_FRIEND
   | typeof GameModes.ONLINE;
 
-export type { PlayerSettings };
-
-export interface OpponentSettings {
-  opponentName: string;
-  opponentColor: Color;
-  opponentShape: SymbolShape;
-  opponentType: PlayerType;
-  aiDifficulty: AI_DifficultyType;
-}
-
-export type SettingsTab = "player" | "opponent";
+export type { OpponentSettings, PlayerSettings, SettingsTab };
 
 interface SettingsSheetProps {
   isOpen: boolean;
@@ -264,144 +253,6 @@ function OpponentTab({
         onShapeChange={(shape) => onChange({ ...value, opponentShape: shape })}
       />
     </>
-  );
-}
-
-export function PlayerSummaryCard({
-  settings,
-  onEdit,
-}: {
-  settings: PlayerSettings;
-  onEdit?: () => void;
-}) {
-  const colorBg = COLOR_BG_CLASSES[settings.color];
-  const shape = settings.playerShape;
-  const content = (
-    <>
-      <span
-        aria-hidden="true"
-        className={cn(
-          "flex size-11 shrink-0 items-center justify-center rounded-xl shadow-md",
-          COLOR_MARK_TEXT[settings.color],
-          colorBg,
-        )}
-      >
-        <SymbolShapeRenderer shape={shape} strokeWidth={8} className="h-6 w-6" />
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="block truncate text-base font-bold text-foreground">
-          {settings.displayName || t("settings.youFallback")}
-        </span>
-      </span>
-      {onEdit && <Pencil className="size-4 shrink-0 text-muted-foreground/70" aria-hidden="true" />}
-    </>
-  );
-
-  if (!onEdit) {
-    return (
-      <div
-        className="glass flex w-full items-center gap-3.5 rounded-xl px-4 py-3.5"
-        style={{ "--glass-sweep-color": COLOR_RGB[settings.color] } as React.CSSProperties}
-      >
-        {content}
-      </div>
-    );
-  }
-
-  return (
-    <button
-      type="button"
-      onClick={onEdit}
-      aria-label={t("settings.editPlayer")}
-      className="glass-interactive flex w-full items-center gap-3.5 rounded-xl px-4 py-3.5 text-left"
-      style={{ "--glass-sweep-color": COLOR_RGB[settings.color] } as React.CSSProperties}
-    >
-      {content}
-    </button>
-  );
-}
-
-
-export function MatchupRow({
-  settings,
-  opponentName,
-  opponentColor,
-  opponentShape,
-  opponentType,
-  aiDifficultyLabel,
-  showOpponent,
-  onEditPlayer,
-  onEditOpponent,
-}: {
-  settings: PlayerSettings;
-  opponentName: string;
-  opponentColor: Color;
-  opponentShape: SymbolShape;
-  opponentType: PlayerType;
-  aiDifficultyLabel?: string;
-  showOpponent: boolean;
-  onEditPlayer: () => void;
-  onEditOpponent: () => void;
-}) {
-  const isAI = opponentType === PlayerTypes.COMPUTER;
-  const opponentDisplay =
-    opponentName || (isAI ? t("settings.aiFallback") : t("settings.opponentFallback"));
-  return (
-    <div className="glass flex h-16 items-stretch rounded-xl px-2 py-2">
-      <button
-        type="button"
-        onClick={onEditPlayer}
-        aria-label={t("settings.editPlayer")}
-        className="flex min-w-0 flex-1 items-center gap-2.5 rounded-lg px-2 text-left transition-colors duration-150 hover:bg-foreground/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-      >
-        <span
-          aria-hidden="true"
-          className={cn(
-            "flex size-10 shrink-0 items-center justify-center rounded-lg shadow-md",
-            COLOR_MARK_TEXT[settings.color],
-            COLOR_BG_CLASSES[settings.color],
-          )}
-        >
-          <SymbolShapeRenderer shape={settings.playerShape} strokeWidth={8} className="h-5 w-5" />
-        </span>
-        <span className="min-w-0 line-clamp-2 text-sm leading-tight font-bold text-foreground [overflow-wrap:anywhere]">
-          {settings.displayName || t("settings.youFallback")}
-        </span>
-      </button>
-      {showOpponent && (
-        <>
-          <span
-            aria-hidden="true"
-            className="flex shrink-0 items-center px-1 text-xs font-medium text-muted-foreground"
-          >
-            {t("lobby.vs")}
-          </span>
-          <button
-            type="button"
-            onClick={onEditOpponent}
-            aria-label={t("settings.editOpponent")}
-            className="flex min-w-0 flex-1 items-center justify-end gap-2.5 rounded-lg px-2 text-right transition-colors duration-150 hover:bg-foreground/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-          >
-            <span className="flex min-w-0 flex-col items-end leading-tight">
-              <span className={cn("max-w-full text-sm font-bold leading-tight text-foreground", isAI ? "truncate" : "line-clamp-2 [overflow-wrap:anywhere]")}>{opponentDisplay}</span>
-              {isAI && aiDifficultyLabel && (
-                <span className="text-xs font-medium text-muted-foreground">{aiDifficultyLabel}</span>
-              )}
-            </span>
-            <span
-              aria-hidden="true"
-              className={cn(
-                "flex size-10 shrink-0 items-center justify-center rounded-lg shadow-md",
-                COLOR_MARK_TEXT[opponentColor],
-                COLOR_BG_CLASSES[opponentColor],
-              )}
-            >
-              <SymbolShapeRenderer shape={opponentShape} strokeWidth={8} className="h-5 w-5" />
-            </span>
-          </button>
-        </>
-      )}
-    </div>
   );
 }
 
