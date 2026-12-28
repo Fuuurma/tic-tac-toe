@@ -8,6 +8,7 @@ import { decodePuzzle } from "../game/puzzleCode";
 import { installSolution, readySolution } from "../game/solver";
 import { decodeMoveLink, replayLinkState } from "./moveLink";
 import { decodeAnalysisPosition } from "./positionLink";
+import { normalizeRoomId } from "./roomId";
 import { decodeReplayCode } from "./replayCode";
 import { OG_WIN_BITS_0 } from "../../functions/_og/winBits0";
 import { OG_WIN_BITS_1 } from "../../functions/_og/winBits1";
@@ -228,6 +229,15 @@ const previewPuzzle = (raw: string): SharePreview | null => {
   }
 };
 
+const previewRoom = (raw: string): SharePreview | null => {
+  if (normalizeRoomId(raw) === "") return null;
+  return {
+    title: "A friend is waiting — Tic Tac Toe Disappear",
+    description:
+      "Your friend opened a private room and is waiting for you. Join as a guest in seconds — no account needed.",
+  };
+};
+
 const previewVariant = (raw: string): SharePreview | null => {
   const variant = (Object.values(GameVariants) as GameVariant[]).find(
     (candidate) => candidate === raw,
@@ -243,6 +253,8 @@ const previewVariant = (raw: string): SharePreview | null => {
 export const sharePreviewFor = (url: URL): SharePreview | null => {
   try {
     if (url.pathname !== "/" && url.pathname !== "/index.html") return null;
+    const room = url.searchParams.get("room");
+    if (room !== null) return previewRoom(room);
     const puzzle = url.searchParams.get("puzzle");
     if (puzzle !== null) return previewPuzzle(puzzle);
     const position = url.searchParams.get("position");
@@ -290,7 +302,8 @@ const setMetaContent = (
   return html.replace("</head>", `${inserted}\n</head>`);
 };
 
-export const SHARE_IMAGE_PATH = "/icon-512.png";
+export const SHARE_IMAGE_URL =
+  "https://tic-tac-toe-1ou.pages.dev/icon-512.png";
 
 export const rewriteSharePreviewHtml = (
   html: string,
@@ -298,9 +311,9 @@ export const rewriteSharePreviewHtml = (
 ): string => {
   let out = setMetaContent(html, "property", "og:title", preview.title);
   out = setMetaContent(out, "property", "og:description", preview.description);
-  out = setMetaContent(out, "property", "og:image", SHARE_IMAGE_PATH);
+  out = setMetaContent(out, "property", "og:image", SHARE_IMAGE_URL);
   out = setMetaContent(out, "name", "twitter:title", preview.title);
   out = setMetaContent(out, "name", "twitter:description", preview.description);
-  out = setMetaContent(out, "name", "twitter:image", SHARE_IMAGE_PATH);
+  out = setMetaContent(out, "name", "twitter:image", SHARE_IMAGE_URL);
   return out;
 };

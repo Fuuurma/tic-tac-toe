@@ -63,7 +63,10 @@ const metaContentOf = (
     new RegExp(`<meta\\b[^>]*\\b${attribute}="${key}"[^>]*\\bcontent="([^"]*)"`),
   )?.[1] ?? null;
 
-const SHARE_IMAGE = "/icon-512.png";
+const SHARE_IMAGE = "https://tic-tac-toe-1ou.pages.dev/icon-512.png";
+const PRODUCTION_ROOT = "https://tic-tac-toe-1ou.pages.dev/";
+const ROOT_PROMISE =
+  "Tic-tac-toe with a memory: each player keeps only three marks, so every move costs one. Play in seconds as a guest.";
 
 interface HandlerRun {
   response: Response;
@@ -271,6 +274,49 @@ describe("ogPreview per-link rewrites", () => {
     expect(ogDescriptionOf(body)).toContain(en["variant.slide.desc"]);
   });
 
+  it("invites the recipient into a private room as a guest", async () => {
+    const { response } = await runHandler(
+      "https://example.test/?room=friday-game",
+    );
+    const body = await response.text();
+    expect(ogTitleOf(body)).toContain("friend");
+    expect(ogDescriptionOf(body)).toContain("friend");
+    expect(ogDescriptionOf(body)).toContain("guest");
+    expect(body).not.toContain("friday-game");
+    expect(metaContentOf(body, "name", "twitter:title")).toBe(ogTitleOf(body));
+    expect(metaContentOf(body, "name", "twitter:description")).toBe(
+      ogDescriptionOf(body),
+    );
+  });
+
+  it("gives a room invite precedence over sibling share params", async () => {
+    const position = encodeAnalysisPosition({
+      variant: GameVariants.VANISH,
+      xQueue: [0, 2, 6],
+      oQueue: [1, 3, 5],
+      sideToMove: PlayerSymbol.X,
+    })!;
+    const code = encodeMoveLink(GameVariants.MOVE, OPENING_MOVES);
+    const url =
+      `https://example.test/?position=${encodeURIComponent(position)}` +
+      `&play=${encodeURIComponent(code)}` +
+      "&room=friday-game&variant=SLIDE";
+    const { response } = await runHandler(url);
+    const body = await response.text();
+    expect(ogTitleOf(body)).toContain("friend");
+    expect(ogTitleOf(body)).not.toContain("Shared position");
+  });
+
+  it("leaves invalid room values untouched", async () => {
+    for (const room of ["abc", "bad code", "../admin"]) {
+      const { response, asset } = await runHandler(
+        `https://example.test/?room=${encodeURIComponent(room)}`,
+      );
+      expect(response, room).toBe(asset);
+      expect(await response.text(), room).toBe(FIXTURE_HTML);
+    }
+  });
+
   it("inserts og meta when the served HTML has none", async () => {
     const bare = "<!doctype html><html><head><title>x</title></head><body></body></html>";
     const { response } = await runHandler(
@@ -301,7 +347,7 @@ describe("ogPreview hostile and oversized params", () => {
   const OVERSIZED = "A".repeat(5000);
 
   it("passes hostile values through untouched for every family", async () => {
-    for (const param of ["puzzle", "position", "play", "replay", "variant"]) {
+    for (const param of ["puzzle", "position", "play", "replay", "variant", "room"]) {
       const url = `https://example.test/?${param}=${encodeURIComponent(HOSTILE)}`;
       const { response, asset } = await runHandler(url);
       expect(response, param).toBe(asset);
@@ -312,7 +358,7 @@ describe("ogPreview hostile and oversized params", () => {
   });
 
   it("ignores oversized values instead of echoing them", async () => {
-    for (const param of ["puzzle", "position", "play", "replay", "variant"]) {
+    for (const param of ["puzzle", "position", "play", "replay", "variant", "room"]) {
       const { response, asset } = await runHandler(
         `https://example.test/?${param}=${OVERSIZED}`,
       );
@@ -431,6 +477,7 @@ describe("ogPreview share image and crawl surface", () => {
       play: `https://example.test/?play=${encodeURIComponent(encodeMoveLink(GameVariants.MOVE, OPENING_MOVES))}`,
       replay: `https://example.test/?replay=${encodeURIComponent(encodeMoveLink(GameVariants.VANISH, WINNING_MOVES))}`,
       variant: "https://example.test/?variant=MOVE",
+      room: "https://example.test/?room=friday-game",
     };
     for (const [family, url] of Object.entries(urls)) {
       const { response } = await runHandler(url);
@@ -464,6 +511,25 @@ describe("ogPreview share image and crawl surface", () => {
     expect(metaContentOf(indexHtml, "name", "twitter:description")).toBe(
       metaContentOf(indexHtml, "property", "og:description"),
     );
+  });
+
+  it("ships the plain-language root promise and absolute crawl URLs in index.html", () => {
+    const html = readRepoFile("index.html");
+    expect(html, "index.html is missing").not.toBeNull();
+    const indexHtml = html!;
+    expect(metaContentOf(indexHtml, "name", "description")).toBe(ROOT_PROMISE);
+    expect(metaContentOf(indexHtml, "property", "og:description")).toBe(
+      ROOT_PROMISE,
+    );
+    expect(metaContentOf(indexHtml, "name", "twitter:description")).toBe(
+      ROOT_PROMISE,
+    );
+    expect(metaContentOf(indexHtml, "property", "og:url")).toBe(PRODUCTION_ROOT);
+    const canonical = indexHtml
+      .match(/<link\b[^>]*>/g)
+      ?.find((tag) => tag.includes('rel="canonical"'));
+    expect(canonical, "canonical link is missing").toBeDefined();
+    expect(canonical).toContain(`href="${PRODUCTION_ROOT}"`);
   });
 
   it("allows crawling of the root in robots.txt", () => {
