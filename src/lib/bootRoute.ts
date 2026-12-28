@@ -48,7 +48,7 @@ export type BootRoute =
       playLink: PlayLink;
     }
   | { kind: "resume-guest"; session: OnlineSession }
-  | { kind: "resume-host"; hostSnapshot: HostSnapshot }
+  | { kind: "resume-host"; hostSnapshot: HostSnapshot; onlineAction: "create" | "quick" }
   | { kind: "resume-local"; localSnapshot: LocalGameSnapshot }
   | { kind: "onboarding" }
   | { kind: "lobby" };
@@ -73,7 +73,13 @@ export function classifyBootRoute(inputs: BootRouteInputs): BootRoute {
     }
     const hostSnapshot = inputs.loadHostSnapshot();
     if (hostSnapshot && hostSnapshot.gameState.gameStatus !== GameStatus.COMPLETED) {
-      return { kind: "resume-host", hostSnapshot };
+      const onlineAction =
+        session?.role === "host" &&
+        session.roomId === hostSnapshot.roomId &&
+        session.onlineAction === "quick"
+          ? "quick"
+          : "create";
+      return { kind: "resume-host", hostSnapshot, onlineAction };
     }
   }
   const localSnapshot = inputs.loadLocalGameSnapshot();

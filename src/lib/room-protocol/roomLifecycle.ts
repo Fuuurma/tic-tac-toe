@@ -261,6 +261,7 @@ export function startAsHost(
   wsUrl?: string,
   slotToken?: string,
   resume?: HostSnapshot,
+  quickMatch?: boolean,
 ) {
   const {
     roomRef,
@@ -274,7 +275,7 @@ export function startAsHost(
   } = deps;
   stopTimer();
   closeExistingRoom(roomRef);
-  deps.quickMatchHostRef.current = Boolean(slotToken);
+  deps.quickMatchHostRef.current = quickMatch ?? Boolean(slotToken);
   // A stale pending-rematch flag must not leak into the new room —
   // without this a stray rematchAccept arriving right after the room
   // swap is honored against a game that never asked for one

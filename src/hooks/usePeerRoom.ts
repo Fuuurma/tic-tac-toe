@@ -437,9 +437,15 @@ export function usePeerRoom(options: PeerRoomOptions) {
   );
 
   const startAsHost = useCallback(
-    (providedRoomId?: string, wsUrl?: string, slotToken?: string, resume?: HostSnapshot) => {
+    (
+      providedRoomId?: string,
+      wsUrl?: string,
+      slotToken?: string,
+      resume?: HostSnapshot,
+      quickMatch?: boolean,
+    ) => {
       setState((prev) => ({ ...prev, series: EMPTY_SERIES }));
-      startAsHostImpl(lifecycleDeps(), providedRoomId, wsUrl, slotToken, resume);
+      startAsHostImpl(lifecycleDeps(), providedRoomId, wsUrl, slotToken, resume, quickMatch);
     },
     [lifecycleDeps],
   );
@@ -453,9 +459,6 @@ export function usePeerRoom(options: PeerRoomOptions) {
   );
 
 
-  // F738 follow-up: the absent-peer deadline's mode flag comes from the
-  // matchmaking caller, not from slotToken presence — a token-less matched
-  // response must not silently disarm the quick-match host's deadline.
   const markQuickMatchHost = useCallback(() => {
     quickMatchHostRef.current = true;
   }, []);

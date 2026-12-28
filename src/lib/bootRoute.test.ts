@@ -229,7 +229,11 @@ describe("classifyBootRoute resume precedence", () => {
       }),
     );
 
-    expect(route).toEqual({ kind: "resume-host", hostSnapshot: hostSnapshot() });
+    expect(route).toEqual({
+      kind: "resume-host",
+      hostSnapshot: hostSnapshot(),
+      onlineAction: "create",
+    });
   });
 
   it("ignores a stored host session when no host snapshot exists", () => {
@@ -238,6 +242,74 @@ describe("classifyBootRoute resume precedence", () => {
     );
 
     expect(route).toEqual({ kind: "lobby" });
+  });
+
+  it("resumes a quick-match host when the stored host session matches the snapshot room", () => {
+    const route = classifyBootRoute(
+      inputs({
+        readOnlineSession: () => ({
+          ...guestSession,
+          role: "host",
+          onlineAction: "quick",
+          roomId: "ROOM42",
+        }),
+        loadHostSnapshot: () => hostSnapshot(),
+      }),
+    );
+
+    expect(route).toEqual({
+      kind: "resume-host",
+      hostSnapshot: hostSnapshot(),
+      onlineAction: "quick",
+    });
+  });
+
+  it("keeps a mismatched or missing host session from turning a private snapshot into quick match", () => {
+    const mismatchedRoom = classifyBootRoute(
+      inputs({
+        readOnlineSession: () => ({
+          ...guestSession,
+          role: "host",
+          onlineAction: "quick",
+          roomId: "OTHER1",
+        }),
+        loadHostSnapshot: () => hostSnapshot(),
+      }),
+    );
+    const missingSession = classifyBootRoute(
+      inputs({
+        readOnlineSession: () => null,
+        loadHostSnapshot: () => hostSnapshot(),
+      }),
+    );
+
+    expect(mismatchedRoom).toMatchObject({
+      kind: "resume-host",
+      onlineAction: "create",
+    });
+    expect(missingSession).toMatchObject({
+      kind: "resume-host",
+      onlineAction: "create",
+    });
+  });
+
+  it("keeps a matching create host session from turning into quick match", () => {
+    const route = classifyBootRoute(
+      inputs({
+        readOnlineSession: () => ({
+          ...guestSession,
+          role: "host",
+          onlineAction: "create",
+          roomId: "ROOM42",
+        }),
+        loadHostSnapshot: () => hostSnapshot(),
+      }),
+    );
+
+    expect(route).toMatchObject({
+      kind: "resume-host",
+      onlineAction: "create",
+    });
   });
 
   it("resumes a host snapshot over a local snapshot without reading it", () => {
@@ -250,7 +322,11 @@ describe("classifyBootRoute resume precedence", () => {
       }),
     );
 
-    expect(route).toEqual({ kind: "resume-host", hostSnapshot: hostSnapshot() });
+    expect(route).toEqual({
+      kind: "resume-host",
+      hostSnapshot: hostSnapshot(),
+      onlineAction: "create",
+    });
     expect(loadLocalGameSnapshot).not.toHaveBeenCalled();
   });
 

@@ -189,6 +189,54 @@ describe("reloading into an online room", () => {
     expect(peer.startQuickMatch).not.toHaveBeenCalled();
   });
 
+  it("reopens a quick-match host room from its snapshot instead of searching again", async () => {
+    const peer = makePeer("host", {
+      hostSymbol: PlayerSymbol.X,
+      roomId: "QMATCH1",
+      gameState: {
+        ...freshGameState(),
+        gameMode: GameModes.ONLINE,
+        gameStatus: GameStatus.ACTIVE,
+        moveCount: 3,
+      },
+    });
+    mocks.usePeerRoom.mockReturnValue(peer);
+    store({
+      ...guestSession,
+      role: "host",
+      onlineAction: "quick",
+      roomId: "QMATCH1",
+    });
+    window.sessionStorage.setItem(
+      HOST_SNAPSHOT_STORAGE_KEY,
+      JSON.stringify({
+        version: 1,
+        roomId: "QMATCH1",
+        hostSymbol: PlayerSymbol.X,
+        gameState: {
+          ...freshGameState(),
+          gameMode: GameModes.ONLINE,
+          gameStatus: GameStatus.ACTIVE,
+          moveCount: 3,
+        },
+      }),
+    );
+
+    render(<App />);
+
+    await waitFor(() =>
+      expect(peer.startAsHost).toHaveBeenCalledWith(
+        "QMATCH1",
+        undefined,
+        undefined,
+        expect.objectContaining({ roomId: "QMATCH1", hostSymbol: PlayerSymbol.X }),
+        true,
+      ),
+    );
+    expect(peer.startQuickMatch).not.toHaveBeenCalled();
+    expect(peer.joinAsGuest).not.toHaveBeenCalled();
+  });
+
   it("lets an explicit invite win over the stored session", async () => {
     store(guestSession);
     window.history.replaceState({}, "", "/?room=invite-room");
@@ -387,6 +435,7 @@ describe("host snapshot resume", () => {
       undefined,
       undefined,
       expect.objectContaining({ version: 1, roomId: "ROOM42" }),
+      false,
     );
     expect(peer.joinAsGuest).not.toHaveBeenCalled();
     expect(peer.startQuickMatch).not.toHaveBeenCalled();

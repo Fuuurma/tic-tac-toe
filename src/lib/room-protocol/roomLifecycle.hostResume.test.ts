@@ -132,7 +132,7 @@ describe("startAsHost resume", () => {
     pendingConnect();
     const { deps, update } = lifecycleDeps();
 
-    startAsHost(deps, "QUICK123", "ws://127.0.0.1:1", "slot-token", resumeSnapshot());
+    startAsHost(deps, "QUICK123", "ws://127.0.0.1:1", "slot-token", resumeSnapshot(), true);
 
     const patch = firstUpdate(update);
     expect(patch.roomId).toBe("QUICK123");
@@ -170,5 +170,28 @@ describe("startAsHost resume", () => {
     startAsHost(deps, undefined, "ws://127.0.0.1:1", undefined, snapshot);
 
     expect(deps.stateRef.current.turnDeadlineAt).toBe(futureDeadline);
+  });
+
+  it("keeps the quick-match absent-peer deadline armed when a quick host resumes without a slot token", () => {
+    pendingConnect();
+    const { deps, update } = lifecycleDeps();
+    const snapshot = resumeSnapshot();
+
+    startAsHost(deps, undefined, "ws://127.0.0.1:1", undefined, snapshot, true);
+
+    const patch = firstUpdate(update);
+    expect(patch.roomId).toBe("RESUME42");
+    expect(patch.gameState.board).toEqual(snapshot.gameState.board);
+    expect(patch.gameState.gameStatus).toBe(GameStatus.ACTIVE);
+    expect(deps.quickMatchHostRef.current).toBe(true);
+  });
+
+  it("keeps a resumed private-room host on the unbounded invite wait", () => {
+    pendingConnect();
+    const { deps } = lifecycleDeps();
+
+    startAsHost(deps, undefined, "ws://127.0.0.1:1", undefined, resumeSnapshot(), false);
+
+    expect(deps.quickMatchHostRef.current).toBe(false);
   });
 });

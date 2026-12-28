@@ -353,6 +353,122 @@ describe("OnlineGameSurface reload resume", () => {
     expect(loadHostSnapshot()).toBeNull();
   });
 
+  it("writes a host snapshot for a quick-match host and clears it on terminal disconnect", () => {
+    const peer = makePeer("host", {
+      status: "connected",
+      roomId: "QMATCH1",
+      gameState: liveGame(),
+    });
+    mocks.usePeerRoom.mockReturnValue(peer);
+    const surfaceConfig = {
+      ...config,
+      onlineAction: "quick" as const,
+      onlineRoomId: "QMATCH1",
+      resumeRole: "host" as const,
+    };
+
+    const view = render(
+      <OnlineGameSurface config={surfaceConfig} onExit={vi.fn()} />,
+    );
+    expect(loadHostSnapshot()).toMatchObject({
+      roomId: "QMATCH1",
+      hostSymbol: PlayerSymbol.X,
+    });
+
+    peer.state = {
+      ...peer.state,
+      status: "disconnected",
+      canRetryReconnect: false,
+    };
+    view.rerender(<OnlineGameSurface config={surfaceConfig} onExit={vi.fn()} />);
+
+    expect(loadHostSnapshot()).toBeNull();
+  });
+
+  it("does not write a host snapshot for a guest quick match", () => {
+    const peer = makePeer("guest", {
+      status: "connected",
+      roomId: "QMATCH1",
+      gameState: liveGame(),
+    });
+    mocks.usePeerRoom.mockReturnValue(peer);
+
+    render(
+      <OnlineGameSurface
+        config={{ ...config, onlineAction: "quick", onlineRoomId: "QMATCH1" }}
+        onExit={vi.fn()}
+      />,
+    );
+
+    expect(loadHostSnapshot()).toBeNull();
+  });
+
+  it("resumes a quick-match host from its snapshot instead of searching again", () => {
+    const snapshot = hostSnapshotFixture("QMATCH1");
+    saveHostSnapshot(snapshot);
+    const peer = makePeer("host", {
+      hostSymbol: null,
+      roomId: "",
+      status: "idle",
+      gameState: freshGameState(),
+    });
+    mocks.usePeerRoom.mockReturnValue(peer);
+
+    render(
+      <OnlineGameSurface
+        config={{
+          ...config,
+          onlineAction: "quick",
+          onlineRoomId: "QMATCH1",
+          resumeRole: "host",
+        }}
+        onExit={vi.fn()}
+      />,
+    );
+
+    expect(peer.startAsHost).toHaveBeenCalledWith(
+      "QMATCH1",
+      undefined,
+      undefined,
+      snapshot,
+      true,
+    );
+    expect(peer.startQuickMatch).not.toHaveBeenCalled();
+  });
+
+  it("resumes a private-room host from its snapshot", () => {
+    const snapshot = hostSnapshotFixture("ROOM42");
+    saveHostSnapshot(snapshot);
+    const peer = makePeer("host", {
+      hostSymbol: null,
+      roomId: "",
+      status: "idle",
+      gameState: freshGameState(),
+    });
+    mocks.usePeerRoom.mockReturnValue(peer);
+
+    render(
+      <OnlineGameSurface
+        config={{
+          ...config,
+          onlineAction: "create",
+          onlineRoomId: "ROOM42",
+          resumeRole: "host",
+        }}
+        onExit={vi.fn()}
+      />,
+    );
+
+    expect(peer.startAsHost).toHaveBeenCalledWith(
+      "ROOM42",
+      undefined,
+      undefined,
+      snapshot,
+      false,
+    );
+    expect(peer.startQuickMatch).not.toHaveBeenCalled();
+  });
+
   it("ignores a stored snapshot when a fresh room is created from the lobby", () => {
     saveHostSnapshot(hostSnapshotFixture());
     const peer = makePeer("host", {

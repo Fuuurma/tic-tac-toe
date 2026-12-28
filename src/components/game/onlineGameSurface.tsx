@@ -118,23 +118,33 @@ export function OnlineGameSurface({ config, onExit }: OnlineGameSurfaceProps) {
   useEffect(() => {
     if (config.resumeRole === "guest" && config.onlineRoomId) {
       joinAsGuest(config.onlineRoomId);
+    } else if (config.resumeRole === "host" && config.onlineRoomId) {
+      const snapshot = loadHostSnapshot();
+      if (snapshot && config.onlineRoomId === snapshot.roomId) {
+        startAsHost(
+          config.onlineRoomId,
+          undefined,
+          undefined,
+          snapshot,
+          config.onlineAction === "quick",
+        );
+      } else if (config.onlineAction === "quick") {
+        startQuickMatch();
+      } else {
+        if (config.onlineAction === "create") {
+          clearHostSnapshot();
+        }
+        startAsHost(config.onlineRoomId || undefined);
+      }
     } else if (config.onlineAction === "quick") {
       startQuickMatch();
     } else if (config.onlineAction === "join" && config.onlineRoomId) {
       joinAsGuest(config.onlineRoomId);
     } else {
-      const snapshot =
-        config.onlineAction === "create" && config.resumeRole === "host"
-          ? loadHostSnapshot()
-          : null;
-      if (snapshot && config.onlineRoomId === snapshot.roomId) {
-        startAsHost(config.onlineRoomId, undefined, undefined, snapshot);
-      } else {
-        if (config.onlineAction === "create" && config.resumeRole !== "host") {
-          clearHostSnapshot();
-        }
-        startAsHost(config.onlineRoomId || undefined);
+      if (config.onlineAction === "create") {
+        clearHostSnapshot();
       }
+      startAsHost(config.onlineRoomId || undefined);
     }
     return () => {
       closeTransport();
@@ -246,7 +256,7 @@ export function OnlineGameSurface({ config, onExit }: OnlineGameSurfaceProps) {
     if (
       peer.state.role !== "host" ||
       !peer.state.roomId ||
-      config.onlineAction !== "create"
+      (config.onlineAction !== "create" && config.onlineAction !== "quick")
     ) {
       return;
     }
@@ -388,6 +398,7 @@ export function OnlineGameSurface({ config, onExit }: OnlineGameSurfaceProps) {
           peer={peer}
           deviceOnline={deviceOnline}
           warmupVisible={warmupVisible}
+          isQuick={isQuick}
           onExit={leaveAndExit}
         />
       </div>
@@ -1082,11 +1093,13 @@ function DisconnectedBanner({
   peer,
   deviceOnline,
   warmupVisible,
+  isQuick,
   onExit,
 }: {
   peer: PeerRoom;
   deviceOnline: boolean;
   warmupVisible: boolean;
+  isQuick: boolean;
   onExit: () => void;
 }) {
   if (peer.state.status !== "disconnected" || warmupVisible) return null;
@@ -1111,6 +1124,18 @@ function DisconnectedBanner({
             className="w-full sm:w-auto max-sm:h-12"
           >
             {t("online.retry")}
+          </Button>
+        )}
+        {!peer.state.canRetryReconnect && isQuick && (
+          <Button
+            size="sm"
+            variant="glass"
+            onClick={() => {
+              void peer.startQuickMatch();
+            }}
+            className="w-full sm:w-auto max-sm:h-12"
+          >
+            {t("queue.searchAgain")}
           </Button>
         )}
         <Button

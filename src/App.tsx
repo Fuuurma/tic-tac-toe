@@ -145,7 +145,10 @@ function prefsIdentity(): PreferencesIdentity {
   });
 }
 
-function resumedHostGameSetup(snapshot: HostSnapshot): GameSetup {
+function resumedHostGameSetup(
+  snapshot: HostSnapshot,
+  onlineAction: "create" | "quick",
+): GameSetup {
   const identity = prefsIdentity();
   return {
     displayName: identity.displayName,
@@ -160,7 +163,7 @@ function resumedHostGameSetup(snapshot: HostSnapshot): GameSetup {
     opponentName: identity.opponentName,
     opponentType: PlayerTypes.HUMAN,
     onlineRoomId: snapshot.roomId,
-    onlineAction: "create",
+    onlineAction,
     resumeRole: "host",
   };
 }
@@ -216,7 +219,7 @@ export default function App() {
       ? boot.playLink
       : NO_PLAY_LINK;
   const resumedSession = boot.kind === "resume-guest" ? boot.session : null;
-  const resumedHost = boot.kind === "resume-host" ? boot.hostSnapshot : null;
+  const resumedHostRoute = boot.kind === "resume-host" ? boot : null;
   const [resumedLocal, setResumedLocal] = useState<LocalGameSnapshot | null>(() =>
     boot.kind === "resume-local" ? boot.localSnapshot : null,
   );
@@ -234,8 +237,8 @@ export default function App() {
   const [config, setConfig] = useState<RoundSetup | null>(() =>
     resumedSession
       ? resumedGameSetup(resumedSession)
-      : resumedHost
-        ? resumedHostGameSetup(resumedHost)
+      : resumedHostRoute
+        ? resumedHostGameSetup(resumedHostRoute.hostSnapshot, resumedHostRoute.onlineAction)
         : resumedLocal
           ? resumedLocal.setup
           : null,

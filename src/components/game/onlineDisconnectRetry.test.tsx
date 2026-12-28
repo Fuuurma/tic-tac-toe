@@ -147,4 +147,22 @@ describe("OnlineGameSurface disconnected banner", () => {
 
     expect(peer.retryReconnect).toHaveBeenCalledTimes(1);
   });
+
+  it("offers a new quick-match search when a quick match is terminally disconnected", () => {
+    const peer = makePeer({
+      status: "disconnected",
+      message: t("mm.opponentNever"),
+      canRetryReconnect: false,
+    });
+    mocks.usePeerRoom.mockReturnValue(peer);
+    const view = render(
+      <OnlineGameSurface config={{ ...config, onlineAction: "quick" }} onExit={vi.fn()} />,
+    );
+    peer.startQuickMatch.mockClear();
+
+    fireEvent.click(view.getByRole("button", { name: "Search again" }));
+    expect(peer.startQuickMatch).toHaveBeenCalledTimes(1);
+    expect(view.queryByRole("button", { name: "Retry now" })).toBeNull();
+    expect(view.getByRole("button", { name: "Back to setup" })).toBeTruthy();
+  });
 });
