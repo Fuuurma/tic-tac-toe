@@ -382,7 +382,8 @@ describe("play link in the app", () => {
     openAt(`?play=${SHARED_CODE.slice(0, -1)}`);
     render(<App />);
 
-    expect(screen.getByRole("status").textContent).toContain("isn't valid");
+    const invalidNotice = screen.getByText(/game link isn't valid/i);
+    expect(invalidNotice.closest("[role='status']")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Start Game" }));
     await act(async () => {
       await vi.dynamicImportSettled();
