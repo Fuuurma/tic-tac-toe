@@ -5,7 +5,7 @@ import {
   type SymbolShape,
 } from "@/game/constants";
 import type { GameState } from "@/game/logic";
-import { CASING_LIGHT, PALETTE } from "@/game/palette";
+import { CASING_LIGHT, PALETTE, hexToRgb } from "@/game/palette";
 import { SHAPE_GEOMETRY, type ShapePath } from "@/game/shapeGeometry";
 import { t } from "@/i18n/language";
 
@@ -43,6 +43,13 @@ const MARK_UNITS = 7;
 const CASING_EXTRA = 4;
 const CUE_INSET = 6;
 const CUE_DASH: [number, number] = [6, 6];
+const TILE_RADIUS = 18;
+const WELL_RADIUS = 22;
+const WELL_PADDING = 12;
+const SURFACE_TINT_ALPHA = 0.06;
+const WELL_TINT_ALPHA = 0.12;
+const TILE_TINT_ALPHA = 0.08;
+const LIGHT_TILE = "#ffffff";
 const TITLE_SIZE = 32;
 const SUBTITLE_SIZE = 18;
 const FONT_STACK = "system-ui, -apple-system, sans-serif";
@@ -80,6 +87,54 @@ const cellRect = (index: number) => ({
   w: CELL_SIZE,
   h: CELL_SIZE,
 });
+
+const compositeOnLightTile = (hex: string, alpha: number): string =>
+  `#${hexToRgb(hex)
+    .map((channel) => Math.round(255 * (1 - alpha) + channel * alpha).toString(16).padStart(2, "0"))
+    .join("")}`;
+
+const alphaColor = (hex: string, alpha: number): string =>
+  `rgba(${hexToRgb(hex).join(", ")}, ${alpha})`;
+
+const traceRoundedRect = (
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  radius: number,
+): void => {
+  ctx.beginPath();
+  if (typeof ctx.roundRect === "function") {
+    ctx.roundRect(x, y, w, h, radius);
+    return;
+  }
+  ctx.rect(x, y, w, h);
+};
+
+const fillRoundedRect = (
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  radius: number,
+): void => {
+  traceRoundedRect(ctx, x, y, w, h, radius);
+  ctx.fill();
+};
+
+const strokeRoundedRect = (
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  radius: number,
+): void => {
+  traceRoundedRect(ctx, x, y, w, h, radius);
+  ctx.stroke();
+};
 
 const tracePath = (
   ctx: CanvasRenderingContext2D,
@@ -152,14 +207,16 @@ const drawMark = (
   }
 
   if (model.nextToRemove[symbol] === index) {
-    ctx.strokeStyle = PALETTE[side.color].chip;
-    ctx.lineWidth = 3;
+    ctx.strokeStyle = CASING_LIGHT[side.color] ?? PALETTE[side.color].markLight;
+    ctx.lineWidth = 4;
     ctx.setLineDash(CUE_DASH);
-    ctx.strokeRect(
+    strokeRoundedRect(
+      ctx,
       cell.x + CUE_INSET,
       cell.y + CUE_INSET,
       cell.w - CUE_INSET * 2,
       cell.h - CUE_INSET * 2,
+      TILE_RADIUS - CUE_INSET,
     );
     ctx.setLineDash([]);
   }
@@ -169,7 +226,7 @@ const drawDailyShareImage = (
   ctx: CanvasRenderingContext2D,
   model: DailyShareImageModel,
 ): void => {
-  ctx.fillStyle = "#ffffff";
+  ctx.fillStyle = compositeOnLightTile(PALETTE.gray.chip, SURFACE_TINT_ALPHA);
   ctx.fillRect(0, 0, CARD_WIDTH, CARD_HEIGHT);
 
   ctx.textAlign = "center";
@@ -188,16 +245,40 @@ const drawDailyShareImage = (
     CARD_WIDTH - PADDING * 2,
   );
 
+  const boardSpan = CARD_WIDTH - PADDING * 2;
+  const wellSize = boardSpan + WELL_PADDING * 2;
+  ctx.fillStyle = compositeOnLightTile(PALETTE.gray.chip, WELL_TINT_ALPHA);
+  fillRoundedRect(
+    ctx,
+    PADDING - WELL_PADDING,
+    BOARD_TOP - WELL_PADDING,
+    wellSize,
+    wellSize,
+    WELL_RADIUS,
+  );
+  ctx.strokeStyle = alphaColor(PALETTE.gray.chip, 0.18);
+  ctx.lineWidth = 1;
+  strokeRoundedRect(
+    ctx,
+    PADDING - WELL_PADDING,
+    BOARD_TOP - WELL_PADDING,
+    wellSize,
+    wellSize,
+    WELL_RADIUS,
+  );
+
   for (let index = 0; index < GAME_RULES.BOARD_SIZE; index += 1) {
     const cell = cellRect(index);
     const mark = model.cells[index];
     const side =
       mark === PlayerSymbol.X || mark === PlayerSymbol.O ? model.sides[mark] : null;
-    ctx.fillStyle = side ? PALETTE[side.color].chip : "#ffffff";
-    ctx.fillRect(cell.x, cell.y, cell.w, cell.h);
-    ctx.strokeStyle = PALETTE.gray.chip;
+    ctx.fillStyle = side
+      ? compositeOnLightTile(PALETTE[side.color].chip, TILE_TINT_ALPHA)
+      : LIGHT_TILE;
+    fillRoundedRect(ctx, cell.x, cell.y, cell.w, cell.h, TILE_RADIUS);
+    ctx.strokeStyle = alphaColor(PALETTE.gray.chip, side ? 0.28 : 0.2);
     ctx.lineWidth = 1.5;
-    ctx.strokeRect(cell.x, cell.y, cell.w, cell.h);
+    strokeRoundedRect(ctx, cell.x, cell.y, cell.w, cell.h, TILE_RADIUS);
     drawMark(ctx, model, index, cell);
   }
 };

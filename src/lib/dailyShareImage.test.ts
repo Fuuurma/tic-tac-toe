@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { Color, PlayerSymbol, SymbolShape } from "@/game/constants";
 import { freshGameState, type GameState } from "@/game/logic";
-import { PALETTE } from "@/game/palette";
+import { PALETTE, hexToRgb } from "@/game/palette";
 import { dailyPuzzlePosition } from "@/lib/dailyPuzzleLink";
 import { setLocale } from "@/i18n/language";
 import {
@@ -14,6 +14,8 @@ import {
 interface RecordedOp {
   op: string;
   args: unknown[];
+  fillStyle?: unknown;
+  strokeStyle?: unknown;
 }
 
 const recordingContext = () => {
@@ -23,12 +25,18 @@ const recordingContext = () => {
     get(t, prop) {
       if (prop in t) return t[prop as string];
       const value = (...args: unknown[]) => {
-        calls.push({ op: String(prop), args });
+        calls.push({
+          op: String(prop),
+          args,
+          fillStyle: t.fillStyle,
+          strokeStyle: t.strokeStyle,
+        });
       };
       t[prop as string] = value;
       return value;
     },
-    set(_t, prop, value) {
+    set(t, prop, value) {
+      t[prop as string] = value;
       calls.push({ op: `set ${String(prop)}`, args: [value] });
       return true;
     },
@@ -65,11 +73,90 @@ const modelWith = (
 const callsFor = (calls: RecordedOp[], op: string): RecordedOp[] =>
   calls.filter((call) => call.op === op);
 
-const fillRects = (calls: RecordedOp[]): number[][] =>
-  callsFor(calls, "fillRect").map((call) => call.args as number[]);
+interface RoundRectOutcome {
+  rect: number[];
+  action: "fill" | "stroke";
+  fillStyle?: unknown;
+  strokeStyle?: unknown;
+}
 
-const strokeRects = (calls: RecordedOp[]): number[][] =>
-  callsFor(calls, "strokeRect").map((call) => call.args as number[]);
+const roundRectOutcomes = (calls: RecordedOp[]): RoundRectOutcome[] =>
+  calls.flatMap((call, index) => {
+    if (call.op !== "roundRect") return [];
+    const action = calls[index + 1];
+    if (action?.op !== "fill" && action?.op !== "stroke") return [];
+    return [{
+      rect: call.args.slice(0, 4) as number[],
+      action: action.op,
+      fillStyle: action.fillStyle,
+      strokeStyle: action.strokeStyle,
+    }];
+  });
+
+const smallSquareOutcomes = (calls: RecordedOp[], action: "fill" | "stroke") =>
+  roundRectOutcomes(calls).filter(
+    (outcome) =>
+      outcome.action === action &&
+      outcome.rect[2] === outcome.rect[3] &&
+      outcome.rect[2] > 100 &&
+      outcome.rect[2] < 200,
+  );
+
+const sameRect = (a: number[], b: number[]): boolean =>
+  a.every((value, index) => value === b[index]);
+
+const filledCells = (calls: RecordedOp[]): RoundRectOutcome[] =>
+  smallSquareOutcomes(calls, "fill");
+
+const smallStrokedSquares = (calls: RecordedOp[]): RoundRectOutcome[] =>
+  smallSquareOutcomes(calls, "stroke");
+
+const strokedCellBorders = (calls: RecordedOp[]): RoundRectOutcome[] => {
+  const cells = filledCells(calls);
+  return smallStrokedSquares(calls).filter((outcome) =>
+    cells.some((cell) => sameRect(cell.rect, outcome.rect)),
+  );
+};
+
+const vanishRingOutcomes = (calls: RecordedOp[]): RoundRectOutcome[] => {
+  const cells = filledCells(calls);
+  return smallSquareOutcomes(calls, "stroke").filter(
+    (outcome) => !cells.some((cell) => sameRect(cell.rect, outcome.rect)),
+  );
+};
+
+const luminance = (hex: string): number => {
+  const linear = (channel: number) =>
+    (channel /= 255) <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+  const [r, g, b] = hexToRgb(hex).map(linear);
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+
+const contrast = (a: string, b: string): number => {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+};
+
+const ringContrastAgainstTile = (calls: RecordedOp[]): number[] => {
+  const cells = filledCells(calls);
+  return vanishRingOutcomes(calls).map((ring) => {
+    const tile = cells.find(
+      (cell) =>
+        ring.rect[0] > cell.rect[0] &&
+        ring.rect[1] > cell.rect[1] &&
+        ring.rect[0] + ring.rect[2] < cell.rect[0] + cell.rect[2] &&
+        ring.rect[1] + ring.rect[3] < cell.rect[1] + cell.rect[3],
+    );
+    if (
+      tile === undefined ||
+      typeof tile.fillStyle !== "string" ||
+      typeof ring.strokeStyle !== "string"
+    ) {
+      return 0;
+    }
+    return contrast(ring.strokeStyle, tile.fillStyle);
+  });
+};
 
 const fillTexts = (calls: RecordedOp[]): unknown[] =>
   callsFor(calls, "fillText").map((call) => call.args[0]);
@@ -86,7 +173,7 @@ const dashedRings = (calls: RecordedOp[]): unknown[] =>
   );
 
 const squareCells = (calls: RecordedOp[]): number[][] =>
-  fillRects(calls).filter(([, , w, h]) => w === h && w > 100);
+  filledCells(calls).map((outcome) => outcome.rect);
 
 beforeEach(() => {
   setLocale("en");
@@ -191,7 +278,11 @@ describe("dailyShareImageModel", () => {
     const flagged = [model.nextToRemove[PlayerSymbol.X], model.nextToRemove[PlayerSymbol.O]]
       .filter((index) => index !== null);
     expect(dashedRings(calls)).toHaveLength(flagged.length);
-    expect(strokeRects(calls)).toHaveLength(9 + flagged.length);
+    expect(smallStrokedSquares(calls)).toHaveLength(9 + flagged.length);
+    expect(vanishRingOutcomes(calls)).toHaveLength(flagged.length);
+    for (const ratio of ringContrastAgainstTile(calls)) {
+      expect(ratio).toBeGreaterThanOrEqual(3);
+    }
   });
 });
 
@@ -256,7 +347,28 @@ describe("renderDailyShareImagePng", () => {
 
     expect(dashedRings(calls)).toHaveLength(2);
     expect(lineDashes(calls)).toContainEqual([]);
-    expect(strokeRects(calls)).toHaveLength(9 + 2);
+    expect(smallStrokedSquares(calls)).toHaveLength(9 + 2);
+    expect(strokedCellBorders(calls)).toHaveLength(9);
+    expect(vanishRingOutcomes(calls)).toHaveLength(2);
+  });
+
+  it("keeps marked tiles light enough for the palette marks", async () => {
+    const { ctx, calls } = recordingContext();
+    await renderDailyShareImagePng(model(), fakeCanvas(ctx));
+
+    const cells = filledCells(calls);
+    const top = Math.min(...cells.map((cell) => cell.rect[1]));
+    const left = Math.min(...cells.map((cell) => cell.rect[0]));
+    const right = Math.max(...cells.map((cell) => cell.rect[0]));
+    const xTile = cells.find((cell) => cell.rect[0] === left && cell.rect[1] === top);
+    const oTile = cells.find((cell) => cell.rect[0] === right && cell.rect[1] === top);
+
+    expect(typeof xTile?.fillStyle).toBe("string");
+    expect(typeof oTile?.fillStyle).toBe("string");
+    expect(xTile?.fillStyle).not.toBe(PALETTE[Color.BLUE].chip);
+    expect(oTile?.fillStyle).not.toBe(PALETTE[Color.RED].chip);
+    expect(contrast(PALETTE[Color.BLUE].markLight, String(xTile?.fillStyle))).toBeGreaterThanOrEqual(2.9);
+    expect(contrast(PALETTE[Color.RED].markLight, String(oTile?.fillStyle))).toBeGreaterThanOrEqual(2.9);
   });
 
   it("leaves cells unringed when nothing is due to vanish", async () => {
@@ -268,7 +380,8 @@ describe("renderDailyShareImagePng", () => {
     await renderDailyShareImagePng(quiet, fakeCanvas(ctx));
 
     expect(dashedRings(calls)).toHaveLength(0);
-    expect(strokeRects(calls)).toHaveLength(9);
+    expect(smallStrokedSquares(calls)).toHaveLength(9);
+    expect(vanishRingOutcomes(calls)).toHaveLength(0);
   });
 
   it("resolves null instead of throwing when the canvas has no 2d context", async () => {

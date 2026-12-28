@@ -678,7 +678,7 @@ export function LobbyForm({ roomInvite, initialOnlineSetup, onStart, onReplayTut
       try {
         await navigator.clipboard.writeText(url);
         setDailyShareCopied(true);
-        window.setTimeout(() => setDailyShareCopied(false), 2000);
+        window.setTimeout(() => setDailyShareCopied(false), COPY_FLASH_MS);
       } catch {
         setDailyShareFailed(true);
       }
