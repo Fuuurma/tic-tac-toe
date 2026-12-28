@@ -88,6 +88,7 @@ import { HelpDrawer } from "@/components/game/helpDrawer";
 import { NO_ROOM_INVITE, ROOM_ID_PATTERN, normalizeRoomId, type RoomInvite } from "@/lib/roomId";
 import { handleRadioGroupKeyDown } from "@/lib/radioGroup";
 import { usePlayerCount, type PlayerCount } from "@/hooks/usePlayerCount";
+import { useSolverReady } from "@/hooks/useSolverReady";
 import { pickerTileClass } from "@/lib/pickerClasses";
 import { recordUsage } from "@/lib/usageCounter";
 
@@ -547,29 +548,37 @@ export function LobbyForm({ roomInvite, initialOnlineSetup, onStart, onReplayTut
     });
   }, [payload, onStart]);
 
+  const dailyReady = useSolverReady(GameVariants.VANISH);
+  const [dailyUnavailable, setDailyUnavailable] = useState(false);
+
   const startDailyPuzzle = useCallback(() => {
+    if (!dailyReady) return;
     const err = validate(payload);
     if (err) {
       setError(err);
       return;
     }
     setError(null);
+    setDailyUnavailable(false);
+    const puzzle = dailyPuzzleMoves(localIsoDate());
+    if (puzzle === null) {
+      setDailyUnavailable(true);
+      return;
+    }
     saveDisplayName(payload.displayName);
     recordUsage("daily_puzzle_started");
-    const puzzle = dailyPuzzleMoves(localIsoDate());
     onStart({
       ...payload,
       gameMode: GameModes.VS_COMPUTER,
       variant: GameVariants.VANISH,
       challenge: true,
-      ...(puzzle
-        ? { dailyPuzzle: true, turnDurationMs: null }
-        : {}),
+      dailyPuzzle: true,
+      turnDurationMs: null,
       aiDifficulty: AI_Difficulty.MASTER,
       opponentType: PlayerTypes.COMPUTER,
       onlineRoomId: "",
     });
-  }, [payload, onStart]);
+  }, [dailyReady, payload, onStart]);
 
   const todayIso = localIsoDate();
   const dailySolved = hasSolvedDaily(todayIso);
@@ -581,14 +590,21 @@ export function LobbyForm({ roomInvite, initialOnlineSetup, onStart, onReplayTut
   const dailyImageBusyRef = useRef(false);
 
   const shareDailyPuzzle = useCallback(async () => {
+    if (!dailyReady) return;
     const isoDate = localIsoDate();
-    if (dailyPuzzleCode(isoDate) === null) return;
-    const url = dailyPuzzleShareUrl(isoDate, window.location.origin, window.location.pathname);
-    if (!new URL(url).searchParams.get("puzzle")) return;
-
     setDailyShareCopied(false);
     setDailyShareFailed(false);
     setDailyImageFailed(false);
+    setDailyUnavailable(false);
+    if (dailyPuzzleCode(isoDate) === null) {
+      setDailyUnavailable(true);
+      return;
+    }
+    const url = dailyPuzzleShareUrl(isoDate, window.location.origin, window.location.pathname);
+    if (!new URL(url).searchParams.get("puzzle")) {
+      setDailyUnavailable(true);
+      return;
+    }
 
     if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
       try {
@@ -617,14 +633,15 @@ export function LobbyForm({ roomInvite, initialOnlineSetup, onStart, onReplayTut
     } catch {
       setDailyShareFailed(true);
     }
-  }, []);
+  }, [dailyReady]);
 
   const shareDailyPuzzleImage = useCallback(async () => {
-    if (dailyImageBusyRef.current) return;
+    if (!dailyReady || dailyImageBusyRef.current) return;
     dailyImageBusyRef.current = true;
     setDailyShareCopied(false);
     setDailyShareFailed(false);
     setDailyImageFailed(false);
+    setDailyUnavailable(false);
     try {
       const isoDate = localIsoDate();
       const state = dailyPuzzlePosition(isoDate);
@@ -634,7 +651,7 @@ export function LobbyForm({ roomInvite, initialOnlineSetup, onStart, onReplayTut
         window.location.pathname,
       );
       if (state === null || !new URL(url).searchParams.get("puzzle")) {
-        setDailyImageFailed(true);
+        setDailyUnavailable(true);
         return;
       }
       const blob = await renderDailyShareImagePng(dailyShareImageModel(state, isoDate));
@@ -674,7 +691,7 @@ export function LobbyForm({ roomInvite, initialOnlineSetup, onStart, onReplayTut
     } finally {
       dailyImageBusyRef.current = false;
     }
-  }, []);
+  }, [dailyReady]);
 
   const handleSubmit = useCallback(
     (event: React.FormEvent<HTMLFormElement>) => {
@@ -786,8 +803,9 @@ export function LobbyForm({ roomInvite, initialOnlineSetup, onStart, onReplayTut
                   <button
                     type="button"
                     onClick={startDailyPuzzle}
+                    disabled={!dailyReady}
                     className={cn(
-                      "glass-interactive flex min-w-0 flex-1 items-center gap-3 rounded-xl border border-black/10 px-4 py-2.5 text-left transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1 dark:border-white/10 max-sm:min-h-11",
+                      "glass-interactive flex min-w-0 flex-1 items-center gap-3 rounded-xl border border-black/10 px-4 py-2.5 text-left transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1 disabled:opacity-45 dark:border-white/10 max-sm:min-h-11",
                     )}
                   >
                     <CalendarDays className="size-5 shrink-0 text-amber-500" aria-hidden="true" />
@@ -797,10 +815,11 @@ export function LobbyForm({ roomInvite, initialOnlineSetup, onStart, onReplayTut
                   <button
                     type="button"
                     onClick={() => void shareDailyPuzzle()}
+                    disabled={!dailyReady}
                     aria-label={t("daily.shareCta")}
                     title={t("daily.shareCta")}
                     className={cn(
-                      "glass-interactive flex shrink-0 items-center justify-center rounded-xl border border-black/10 px-3 text-muted-foreground transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1 dark:border-white/10 max-sm:min-h-11",
+                      "glass-interactive flex shrink-0 items-center justify-center rounded-xl border border-black/10 px-3 text-muted-foreground transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1 disabled:opacity-45 dark:border-white/10 max-sm:min-h-11",
                     )}
                   >
                     <Share2 className="size-4" aria-hidden="true" />
@@ -808,15 +827,25 @@ export function LobbyForm({ roomInvite, initialOnlineSetup, onStart, onReplayTut
                   <button
                     type="button"
                     onClick={() => void shareDailyPuzzleImage()}
+                    disabled={!dailyReady}
                     aria-label={t("daily.shareImageCta")}
                     title={t("daily.shareImageCta")}
                     className={cn(
-                      "glass-interactive flex shrink-0 items-center justify-center rounded-xl border border-black/10 px-3 text-muted-foreground transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1 dark:border-white/10 max-sm:min-h-11",
+                      "glass-interactive flex shrink-0 items-center justify-center rounded-xl border border-black/10 px-3 text-muted-foreground transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1 disabled:opacity-45 dark:border-white/10 max-sm:min-h-11",
                     )}
                   >
                     <ImageDown className="size-4" aria-hidden="true" />
                   </button>
                 </div>
+                {!dailyReady ? (
+                  <p className="px-1 text-sm text-muted-foreground" role="status">
+                    {t("daily.preparing")}
+                  </p>
+                ) : dailyUnavailable ? (
+                  <p className="px-1 text-sm text-muted-foreground" role="status">
+                    {t("daily.unavailable")}
+                  </p>
+                ) : null}
                 {dailySolved && (
                   <p className="px-1 text-sm text-muted-foreground">
                     {t("daily.solved", { streak: dailySolvedStreak })}

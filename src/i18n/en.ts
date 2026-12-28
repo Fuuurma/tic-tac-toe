@@ -299,6 +299,8 @@ export const en = {
   "challenge.solved": "Solved in {count} moves (best: {best})",
   "challenge.held": "Master held",
   "daily.title": "Daily puzzle",
+  "daily.preparing": "Preparing today's puzzle…",
+  "daily.unavailable": "Today's puzzle isn't available right now.",
   "daily.solved": "Solved today's puzzle — streak: {streak}",
   "daily.shareTitle": "Tic Tac Toe — daily puzzle",
   "daily.shareText": "Solved the {date} daily puzzle — streak: {streak}. Think you can do it?",

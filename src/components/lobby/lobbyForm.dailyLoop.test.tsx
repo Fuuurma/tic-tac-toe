@@ -9,8 +9,12 @@ import { IDENTITY_STORAGE_KEYS } from "@/lib/identity";
 import { LobbyForm } from "./lobbyForm";
 
 const dailyPuzzleMock = vi.hoisted(() => vi.fn());
+const solverReadyMock = vi.hoisted(() => ({ ready: true }));
 
 vi.mock("@/game/dailyPuzzle", () => ({ dailyPuzzleMoves: dailyPuzzleMock }));
+vi.mock("@/hooks/useSolverReady", () => ({
+  useSolverReady: () => solverReadyMock.ready,
+}));
 
 if (!HTMLDialogElement.prototype.showModal) {
   HTMLDialogElement.prototype.showModal = function showModal() {
@@ -51,6 +55,7 @@ const stubClipboard = (writeText: unknown) => {
 beforeEach(() => {
   window.localStorage.clear();
   window.localStorage.setItem(IDENTITY_STORAGE_KEYS.guestId, GUEST);
+  solverReadyMock.ready = true;
   dailyPuzzleMock.mockReset();
   dailyPuzzleMock.mockReturnValue(FORCED_WIN_SEED);
   stubShare(undefined);
@@ -114,7 +119,7 @@ describe("LobbyForm daily loop", () => {
     expect(decodePuzzle(code as string)).not.toBeNull();
   });
 
-  it("does nothing when today's puzzle cannot be encoded", async () => {
+  it("shows unavailable when today's puzzle cannot be encoded", async () => {
     const today = localIsoDate();
     recordDailySolve(today);
     dailyPuzzleMock.mockReturnValue(null);
@@ -130,9 +135,10 @@ describe("LobbyForm daily loop", () => {
       screen.getByRole("button", { name: "Share today's puzzle" }),
     );
 
-    await waitFor(() => {
-      expect(share).not.toHaveBeenCalled();
-      expect(writeText).not.toHaveBeenCalled();
-    });
+    expect(share).not.toHaveBeenCalled();
+    expect(writeText).not.toHaveBeenCalled();
+    expect(screen.getByRole("status").textContent).toBe(
+      "Today's puzzle isn't available right now.",
+    );
   });
 });

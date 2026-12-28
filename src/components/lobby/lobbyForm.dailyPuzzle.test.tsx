@@ -13,6 +13,7 @@ import { freshGameState } from "@/game/logic";
 import { LobbyForm } from "./lobbyForm";
 
 const dailyPuzzleMock = vi.hoisted(() => vi.fn());
+const solverReadyMock = vi.hoisted(() => ({ ready: true }));
 const dailyShareImageMock = vi.hoisted(() => ({
   model: vi.fn(() => ({})),
   render: vi.fn(async (): Promise<Blob | null> => new Blob(["png"], { type: "image/png" })),
@@ -27,6 +28,9 @@ const dailyLinkMock = vi.hoisted(() => ({
 }));
 
 vi.mock("@/game/dailyPuzzle", () => ({ dailyPuzzleMoves: dailyPuzzleMock }));
+vi.mock("@/hooks/useSolverReady", () => ({
+  useSolverReady: () => solverReadyMock.ready,
+}));
 vi.mock("@/lib/dailyPuzzleLink", () => ({
   dailyPuzzlePosition: dailyLinkMock.position,
   dailyPuzzleCode: dailyLinkMock.code,
@@ -74,6 +78,7 @@ if (!HTMLDialogElement.prototype.showModal) {
 
 beforeEach(() => {
   window.localStorage.clear();
+  solverReadyMock.ready = true;
   dailyPuzzleMock.mockReset();
   dailyPuzzleMock.mockReturnValue([{ from: null, to: 4 }]);
   dailyShareImageMock.model.mockClear();
@@ -129,27 +134,33 @@ describe("LobbyForm daily puzzle", () => {
     );
   });
 
-  it("falls back to a plain Master Challenge when no puzzle can be generated", () => {
+  it("shows unavailable and does not start when no puzzle exists", () => {
     dailyPuzzleMock.mockReturnValueOnce(null);
     const onStart = vi.fn();
     render(<LobbyForm onStart={onStart} />);
 
     fireEvent.click(screen.getByRole("button", { name: "Daily puzzle" }));
 
-    expect(onStart).toHaveBeenCalledTimes(1);
-    const payload = onStart.mock.calls[0][0];
-    expect(payload).toEqual(
-      expect.objectContaining({
-        gameMode: GameModes.VS_COMPUTER,
-        variant: GameVariants.VANISH,
-        challenge: true,
-        aiDifficulty: AI_Difficulty.MASTER,
-        opponentType: PlayerTypes.COMPUTER,
-        onlineRoomId: "",
-      }),
+    expect(onStart).not.toHaveBeenCalled();
+    expect(screen.getByRole("status").textContent).toBe(
+      "Today's puzzle isn't available right now.",
     );
-    expect(payload.dailyPuzzle).toBeUndefined();
-    expect(payload.turnDurationMs).not.toBeNull();
+  });
+
+  it("disables daily controls while the solver is not ready", () => {
+    solverReadyMock.ready = false;
+    render(<LobbyForm onStart={vi.fn()} />);
+
+    expect(
+      (screen.getByRole("button", { name: "Daily puzzle" }) as HTMLButtonElement).disabled,
+    ).toBe(true);
+    expect(
+      (screen.getByRole("button", { name: "Share today's puzzle" }) as HTMLButtonElement).disabled,
+    ).toBe(true);
+    expect(
+      (screen.getByRole("button", { name: "Share puzzle image" }) as HTMLButtonElement).disabled,
+    ).toBe(true);
+    expect(screen.getByRole("status").textContent).toBe("Preparing today's puzzle…");
   });
 
   it("keeps the daily share control beside the daily journey row", () => {

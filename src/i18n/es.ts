@@ -300,6 +300,8 @@ export const es: Record<StringKey, string> = {
   "challenge.solved": "Resuelto en {count} jugadas (mejor: {best})",
   "challenge.held": "El Maestro resistió",
   "daily.title": "Puzle diario",
+  "daily.preparing": "Preparando el puzle de hoy…",
+  "daily.unavailable": "El puzle de hoy no está disponible ahora mismo.",
   "daily.solved": "Puzle de hoy resuelto — racha: {streak}",
   "daily.shareTitle": "Tic Tac Toe — puzle diario",
   "daily.shareText": "Resolví el puzle diario del {date} — racha: {streak}. ¿Puedes resolverlo?",
