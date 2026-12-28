@@ -7,7 +7,6 @@ import {
 import { isGameActive, makeMove, type GameState } from "@/game/logic";
 import {
   createTutorialGame,
-  findWinningMove,
   lessonStage,
   tutorialAIMove,
   type LessonStage,
@@ -19,8 +18,6 @@ type TutorialProfile = PlayerProfile;
 interface TutorialGame {
   state: GameState;
   stage: LessonStage;
-  /** Cell that wins right now, offered only once the player has seen a vanish. */
-  hint: number | null;
   aiToMove: boolean;
   place: (cell: number) => void;
 }
@@ -56,8 +53,6 @@ export function useTutorialGame(profile: TutorialProfile): TutorialGame {
   }, [aiToMove, state.moveCount]);
 
   const stage = lessonStage(state);
-  const hint =
-    stage === "win" && !aiToMove ? findWinningMove(state, PlayerSymbol.X) : null;
 
-  return { state, stage, hint, aiToMove, place };
+  return { state, stage, aiToMove, place };
 }

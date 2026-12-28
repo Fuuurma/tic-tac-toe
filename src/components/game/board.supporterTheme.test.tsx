@@ -22,7 +22,6 @@ import {
   readSelectedSupporterTheme,
   writeSelectedSupporterTheme,
 } from "@/lib/supporterPacks";
-import { encodeSupporterRedemptionCode } from "@/lib/supporterRedemption";
 
 interface JsdomWindow {
   document: Document;
@@ -311,93 +310,14 @@ describe("Board supporter theme", () => {
   it("Preferences no longer advertises Premium marks or an active-pack selection", () => {
     render(<PreferencesSheet isOpen onClose={() => {}} onHowToPlay={() => {}} />);
     const text = document.body.textContent ?? "";
-    expect(text).toContain("Supporter packs");
-    expect(text).toContain("Premium themes");
+    expect(text).not.toContain("Supporter packs");
+    expect(text).not.toContain("Premium themes");
     expect(text).not.toContain("Premium marks");
     expect(document.querySelector('[data-pack-id="premium-marks"]')).toBeNull();
-    expect(document.querySelector('[data-pack-id="premium-themes"]')).not.toBeNull();
+    expect(document.querySelector('[data-pack-id="premium-themes"]')).toBeNull();
     expect(document.querySelector("[data-pack-selected]")).toBeNull();
     const sunset = document.querySelector('[data-theme-id="sunset"]') as HTMLButtonElement;
-    expect(sunset.disabled).toBe(true);
-  });
-
-  it("renders every supporter string in Spanish without the old English copy", () => {
-    grantSupporterCode(formatSupporterCode(["premium-marks", "premium-themes"]));
-    setLocale("es");
-    render(<PreferencesSheet isOpen onClose={() => {}} onHowToPlay={() => {}} />);
-    const text = document.body.textContent ?? "";
-    for (const english of [
-      "Supporter packs",
-      "Cosmetic packs for your board",
-      "Premium marks",
-      "Extra mark shapes for every board.",
-      "Premium themes",
-      "Extra board color themes.",
-      "Selected",
-      "Unlocked",
-      "Locked",
-      "Board theme",
-      "Classic",
-      "Sunset",
-      "Ocean",
-      "Supporter code",
-      "Enter code",
-      "Unlock",
-      "Remove entitlement",
-      "Supporter packs removed.",
-      "That code didn’t work",
-    ]) {
-      expect(text, english).not.toContain(english);
-    }
-    for (const spanish of [
-      "Packs de apoyo",
-      "Temas premium",
-      "Desbloqueado",
-      "Tema del tablero",
-      "Clásico",
-      "Atardecer",
-      "Océano",
-      "Código de apoyo",
-      "Desbloquear",
-      "Quitar acceso",
-    ]) {
-      expect(text, spanish).toContain(spanish);
-    }
-    const input = document.querySelector("#supporter-code") as HTMLInputElement;
-    expect(input.placeholder).toBe("Escribe el código");
-    expect(input.placeholder).not.toBe("Enter code");
-  });
-
-  it("shows the supporter code error notice in Spanish", () => {
-    setLocale("es");
-    render(<PreferencesSheet isOpen onClose={() => {}} onHowToPlay={() => {}} />);
-    const input = document.querySelector("#supporter-code") as HTMLInputElement;
-    const unlock = Array.from(document.querySelectorAll("button")).find(
-      (button) => button.textContent === "Desbloquear",
-    ) as HTMLButtonElement;
-    fireEvent.change(input, { target: { value: "not-a-code" } });
-    fireEvent.click(unlock);
-    expect(document.body.textContent).toContain(
-      "Ese código no funcionó. Compruébalo e inténtalo de nuevo.",
-    );
-    expect(document.body.textContent).not.toContain("That code didn’t work");
-  });
-
-  it("shows the supporter code success notice in Spanish", () => {
-    setLocale("es");
-    render(<PreferencesSheet isOpen onClose={() => {}} onHowToPlay={() => {}} />);
-    const input = document.querySelector("#supporter-code") as HTMLInputElement;
-    const unlock = Array.from(document.querySelectorAll("button")).find(
-      (button) => button.textContent === "Desbloquear",
-    ) as HTMLButtonElement;
-    const code = encodeSupporterRedemptionCode("premium-themes") ?? "";
-    expect(code).toMatch(/^SUP1/);
-    fireEvent.change(input, { target: { value: code } });
-    expect(input.value).toBe(code);
-    fireEvent.click(unlock);
-    expect(document.body.textContent).toContain("Pack de apoyo desbloqueado.");
-    expect(document.body.textContent).not.toContain("Supporter pack unlocked.");
-    expect(document.body.textContent).toContain("Desbloqueado");
+    expect(sunset).toBeNull();
   });
 
   it("stores a chosen theme by canonical id and applies it to a newly mounted board", () => {

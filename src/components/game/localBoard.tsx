@@ -14,7 +14,7 @@ interface LocalBoardProps {
   selectedIndex?: number | null;
   targetIndices?: readonly number[];
   targetsAreSlides?: boolean;
-  hintIndex?: number | null;
+  confirmMoves?: boolean;
   onCancelSelection?: () => void;
 }
 
@@ -40,15 +40,13 @@ type PendingState = {
  * Shared by the vs Computer / vs Friend surface and the play-while-you-wait
  * warm-up, so "when is a cell dead and what does it say" has one answer.
  */
-export function LocalBoard({ gameState, paused, onCellClick, selectableIndices, selectedIndex, targetIndices, targetsAreSlides, hintIndex, onCancelSelection }: LocalBoardProps) {
+export function LocalBoard({ gameState, paused, onCellClick, selectableIndices, selectedIndex, targetIndices, targetsAreSlides, confirmMoves = false, onCancelSelection }: LocalBoardProps) {
   useStrings();
-  const [confirmMoves, setConfirmMoves] = useState(false);
   const isUntimedLocal =
     gameState.gameMode === GameModes.VS_FRIEND &&
     gameState.turnDurationMs === null &&
     gameState.players[PlayerSymbol.X].type === PlayerTypes.HUMAN &&
     gameState.players[PlayerSymbol.O].type === PlayerTypes.HUMAN;
-  const confirmVisible = isUntimedLocal;
   const confirmActive =
     confirmMoves &&
     isUntimedLocal &&
@@ -215,15 +213,11 @@ export function LocalBoard({ gameState, paused, onCellClick, selectableIndices, 
         selectedIndex={pendingMove ? null : selectedIndex}
         targetIndices={pendingMove ? [] : targetIndices}
         targetsAreSlides={targetsAreSlides}
-        hintIndex={pendingMove ? undefined : (hintIndex ?? undefined)}
         onCancelSelection={onCancelSelection}
         showVanish
         onCellClick={handleBoardClick}
       />
       <MoveConfirmation
-        visible={confirmVisible}
-        enabled={confirmMoves}
-        onEnabledChange={setConfirmMoves}
         pending={pendingMove !== null}
         onConfirm={confirmPending}
         onCancel={cancelPending}

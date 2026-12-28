@@ -1,6 +1,6 @@
 import { expect, test } from "./fixtures";
 
-test("master challenge: following the hint each turn solves the puzzle assisted", async ({
+test("master challenge: plays on the normal board without suggestions", async ({
   page,
 }) => {
   await page.goto("/");
@@ -11,16 +11,7 @@ test("master challenge: following the hint each turn solves the puzzle assisted"
     page.getByRole("group", { name: "Tic Tac Toe game board" }),
   ).toBeVisible();
 
-  const hint = page.getByRole("button", { name: "Hint" });
-  const solved = page.getByText("Solved with hints");
-  for (let turn = 0; turn < 20; turn += 1) {
-    if (await solved.isVisible()) break;
-    await hint.click();
-    const suggested = page.getByRole("button", { name: /suggested move/ });
-    await expect(suggested).toHaveCount(1);
-    await suggested.click();
-    await page.waitForTimeout(200);
-  }
-
-  await expect(solved).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByRole("button", { name: "Hint" })).toHaveCount(0);
+  await page.getByRole("button", { name: /Row 1 column 1, empty/ }).click();
+  await expect(page.getByRole("button", { name: /suggested move/ })).toHaveCount(0);
 });

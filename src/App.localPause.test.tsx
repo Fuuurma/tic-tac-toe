@@ -111,6 +111,13 @@ async function startUntimedFriendGame(variantLabel?: string) {
   await settleLazySurfaces();
 }
 
+function enableConfirmation() {
+  expect(screen.queryByRole("switch", { name: "Confirm moves" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+  fireEvent.click(screen.getByRole("switch", { name: "Confirm moves" }));
+  fireEvent.click(screen.getByRole("button", { name: "Close" }));
+}
+
 function playDigits(keys: string) {
   for (const key of keys) {
     fireEvent.keyDown(window, { key });
@@ -120,7 +127,7 @@ function playDigits(keys: string) {
 describe("optional move confirmation in untimed local play", () => {
   it("previews a pointer move, cancels with Escape, then confirms one turn", async () => {
     await startUntimedFriendGame();
-    fireEvent.click(screen.getByRole("switch", { name: "Confirm moves" }));
+    enableConfirmation();
 
     const cell = screen.getAllByRole("button", { name: /empty/i })[0];
     fireEvent.pointerEnter(cell, { pointerType: "mouse" });
@@ -158,7 +165,7 @@ describe("optional move confirmation in untimed local play", () => {
   it("previews the vanished mark instead of adding a fourth mark", async () => {
     await startUntimedFriendGame();
     playDigits("123468");
-    fireEvent.click(screen.getByRole("switch", { name: "Confirm moves" }));
+    enableConfirmation();
 
     expect(screen.getAllByRole("button", { name: /empty/i })).toHaveLength(3);
     fireEvent.keyDown(window, { key: "7" });
@@ -174,7 +181,7 @@ describe("optional move confirmation in untimed local play", () => {
   it("does not offer confirmation for an illegal placement in Move", async () => {
     await startUntimedFriendGame("Move");
     playDigits("539426");
-    fireEvent.click(screen.getByRole("switch", { name: "Confirm moves" }));
+    enableConfirmation();
 
     fireEvent.keyDown(window, { key: "7" });
 
@@ -184,7 +191,7 @@ describe("optional move confirmation in untimed local play", () => {
 
   it("clears a pending first move when restart begins another fresh game", async () => {
     await startUntimedFriendGame();
-    fireEvent.click(screen.getByRole("switch", { name: "Confirm moves" }));
+    enableConfirmation();
     fireEvent.keyDown(window, { key: "5" });
 
     expect(screen.getByText("Play this move?")).toBeTruthy();
@@ -196,7 +203,7 @@ describe("optional move confirmation in untimed local play", () => {
 
   it("confirms a digit-selected move and clears pending on new game", async () => {
     await startUntimedFriendGame();
-    fireEvent.click(screen.getByRole("switch", { name: "Confirm moves" }));
+    enableConfirmation();
 
     fireEvent.keyDown(window, { key: "5" });
     expect(screen.getByText("Play this move?")).toBeTruthy();

@@ -23,8 +23,6 @@ interface BoardCellProps {
   previewPlayer?: PlayerSymbol;
   previewColor?: Color;
   previewShape?: SymbolShape;
-  /** The cell a guide wants the player to notice. Teaching surfaces only. */
-  isHint?: boolean;
   isSelectable?: boolean;
   isSelected?: boolean;
   moveTarget?: boolean;
@@ -95,7 +93,7 @@ export const BoardCell = memo(
     // prop changed (the memo would otherwise hold the old language).
     useStrings();
     const ghost = useVanishGhost(props.showVanish ?? false, props.value, props.valueShape, props.valueColor);
-    const { index, value, valueShape, isNextToRemove, isDisabled, isMoveLocked, disabledReason, isHint, onClick, onHover } = props;
+    const { index, value, valueShape, isNextToRemove, isDisabled, isMoveLocked, disabledReason, onClick, onHover } = props;
     const colorRgb = props.colorRgb ?? COLOR_RGB;
 
     return (
@@ -103,7 +101,7 @@ export const BoardCell = memo(
         type="button"
         ref={ref}
         tabIndex={props.tabIndex}
-        aria-label={buildAriaLabel(index, value, valueShape, isNextToRemove, disabledReason, isHint, props.isSelectable, props.isSelected, props.moveTarget, props.slideTarget)}
+        aria-label={buildAriaLabel(index, value, valueShape, isNextToRemove, disabledReason, props.isSelectable, props.isSelected, props.moveTarget, props.slideTarget)}
         aria-keyshortcuts={String(index + 1)}
         aria-disabled={isDisabled || (value !== null && !props.isSelectable)}
         aria-pressed={props.isSelectable ? props.isSelected === true : undefined}
@@ -245,7 +243,6 @@ function getBoardCellClassName({
   isWinningCell,
   isDimmed,
   isDisabled,
-  isHint,
   isSelectable,
   isSelected,
   moveTarget,
@@ -254,7 +251,7 @@ function getBoardCellClassName({
     "relative flex aspect-square items-center justify-center rounded-xl transition-all duration-200",
     "[&>*]:pointer-events-none",
     "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2",
-    !isWinningCell && !isNextToRemove && !value && !(moveTarget && !isDisabled) && !(isHint && !isDisabled) && "glass-cell",
+    !isWinningCell && !isNextToRemove && !value && !(moveTarget && !isDisabled) && "glass-cell",
     !isDisabled && !value && "cursor-pointer motion-safe:active:scale-[0.97]",
     !isDisabled && !value && "hover:border-[rgb(var(--player-color)/0.5)] hover:bg-[rgb(var(--player-color)/0.1)]",
     !isDisabled && value && "hover:shadow-sm",
@@ -262,7 +259,6 @@ function getBoardCellClassName({
     isSelected && "border-2 border-[rgb(var(--cell-rgb)/0.9)] bg-[rgb(var(--cell-rgb)/0.22)] shadow-lg motion-safe:scale-105 motion-safe:-translate-y-0.5",
     isDisabled && !value && "cursor-not-allowed opacity-50",
     moveTarget && !value && !isDisabled && "border-2 border-dashed border-[rgb(var(--player-color)/0.7)] bg-[rgb(var(--player-color)/0.14)]",
-    isHint && !value && !isDisabled && "animate-pulse-slow border-[rgb(var(--player-color)/0.7)] bg-[rgb(var(--player-color)/0.14)] ring-2 ring-[rgb(var(--player-color)/0.45)]",
     // One step up from the occupied tint (--cell-tint-alpha 0.16), in the
     // mark's own colour: the same idea, asserted.
     isWinningCell && "bg-[rgb(var(--player-color)/0.3)] border-2 border-[rgb(var(--player-color)/0.85)] animate-win-claim",
@@ -282,7 +278,6 @@ const buildAriaLabel = (
   valueShape: SymbolShape | undefined,
   isNextToRemove: boolean,
   disabledReason?: string,
-  isHint?: boolean,
   isSelectable?: boolean,
   isSelected?: boolean,
   moveTarget?: boolean,
@@ -302,8 +297,6 @@ const buildAriaLabel = (
   // An unplayable cell used to announce as plain "empty", which tells a
   // screen-reader user nothing about why it cannot be played — the board
   // looked interactive and behaved like a dead end. Say it outright.
-  if (disabledReason && isHint) return t("board.emptyCellReasonHint", { row, col, reason: disabledReason });
   if (disabledReason) return t("board.emptyCellReason", { row, col, reason: disabledReason });
-  if (isHint) return t("board.emptyCellHint", { row, col });
   return t("board.emptyCell", { row, col });
 };

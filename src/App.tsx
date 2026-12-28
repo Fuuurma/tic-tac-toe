@@ -1,5 +1,5 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from "react";
-import { Lightbulb, Loader2 } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { ErrorBoundary } from "@/components/errorBoundary";
 import {
   AI_Difficulty,
@@ -31,7 +31,6 @@ import { ChallengeLinkOffer } from "@/components/lobby/challengeLinkOffer";
 import { OnboardingFlow } from "@/components/onboarding/onboardingFlow";
 import { BackgroundPattern } from "@/components/backgroundPattern";
 import { LocalBoard } from "@/components/game/localBoard";
-import { CoachPanel } from "@/components/game/coachPanel";
 import { PlayersPanel } from "@/components/game/playersPanel";
 import { ShareBoardButton } from "@/components/shareBoardButton";
 import type {
@@ -42,7 +41,6 @@ import type {
 import { setUpdatePromptGameActive } from "@/components/updatePromptStore";
 import { useLocalGame } from "@/hooks/useLocalGame";
 import { requestSolutions } from "@/lib/solverClient";
-import { useChallenge } from "@/hooks/useChallenge";
 import { useSolverReady } from "@/hooks/useSolverReady";
 import { readChallengeBest, writeChallengeBest } from "@/lib/challengeBest";
 import {
@@ -85,14 +83,10 @@ import {
 import { getOrCreateGuestIdentity, saveDisplayName } from "@/lib/identity";
 import { shouldShowOnboarding } from "@/lib/onboarding";
 import { loadPreferences, savePreferences } from "@/lib/preferences";
-import { t, useStrings } from "@/i18n/language";
-import { cn } from "@/lib/utils";
+import { t } from "@/i18n/language";
 
 const OnlineGameSurface = lazy(() =>
   import("./components/game/onlineGameSurface").then((m) => ({ default: m.OnlineGameSurface })),
-);
-const SolverReviewStrip = lazy(() =>
-  import("./components/solverReview").then((m) => ({ default: m.SolverReviewStrip })),
 );
 const DuelResult = lazy(() =>
   import("./components/duelResult").then((m) => ({ default: m.DuelResult })),
@@ -106,20 +100,6 @@ const PreferencesSheet = lazy(() =>
 const SettingsSheet = lazy(() =>
   import("./components/lobby/playerSettingsSheet").then((m) => ({ default: m.SettingsSheet })),
 );
-
-const REVIEW_BOARD_COLUMN = "max-sm:group-has-[[data-solver-review]]/game:min-h-fit";
-
-const REVIEW_BOARD_FIT = [
-  "max-sm:group-has-[[data-solver-review]]/game:flex",
-  "max-sm:group-has-[[data-solver-review]]/game:min-h-48",
-  "max-sm:group-has-[[data-solver-review]]/game:flex-1",
-  "max-sm:group-has-[[data-solver-review]]/game:flex-col",
-  "max-sm:group-has-[[data-solver-review]]/game:justify-center",
-  "max-sm:group-has-[[data-solver-review]]/game:[container-type:size]",
-  "max-sm:group-has-[[data-solver-review]]/game:[--board-max:min(100%,100cqh)]",
-  "sm:group-has-[[data-solver-review]]/game:[--board-max:min(100%,calc(100dvh-20.5rem))]",
-  "landscape-short:group-has-[[data-solver-review]]/game:[--board-max:min(100%,calc(100dvh-4rem))]",
-].join(" ");
 
 type View = "onboarding" | "lobby" | "game";
 
@@ -448,7 +428,7 @@ function LocalGameSurface({
   const [preferencesOpen, setPreferencesOpen] = useState(false);
   const [settingsTab, setSettingsTab] = useState<SettingsTab>("player");
   const [howToPlayOpen, setHowToPlayOpen] = useState(false);
-  const [coachEnabled, setCoachEnabled] = useState(true);
+  const [confirmMoves, setConfirmMoves] = useState(false);
 
   // Settings edits made mid-game persist like lobby edits do, so the next
   // match reopens with the same setup.
@@ -543,7 +523,6 @@ function LocalGameSurface({
     humanSymbol,
     config,
   );
-  const challenge = useChallenge(gameState, config.challenge === true);
 
   const snapshotFor = useCallback(
     (state: GameState): LocalGameSnapshot => ({
@@ -575,8 +554,7 @@ function LocalGameSurface({
   const challengeWon =
     config.challenge === true &&
     gameState.winner !== null &&
-    gameState.winner === humanSymbol &&
-    challenge?.assisted === false;
+    gameState.winner === humanSymbol;
   const challengeXMoves = Math.ceil(gameState.moveCount / 2);
   useEffect(() => {
     if (!challengeWon) return;
@@ -602,10 +580,6 @@ function LocalGameSurface({
   if (config.challenge === true && gameState.winner !== null) {
     if (gameState.winner !== humanSymbol) {
       challengeMessage = t("challenge.held");
-    } else if (challenge?.assisted) {
-      challengeMessage = isDailyPuzzle
-        ? t("daily.solvedAssisted")
-        : t("challenge.solvedAssisted");
     } else if (isDailyPuzzle) {
       challengeMessage = t("daily.solved", { streak: dailyStreakCount });
     } else {
@@ -636,15 +610,6 @@ function LocalGameSurface({
     }
   }
 
-  const retryContext = useMemo(
-    () => ({
-      eligible:
-        config.challenge !== true && config.dailyPuzzle !== true && config.seeded === undefined,
-      humanSymbol:
-        config.gameMode === GameModes.VS_FRIEND ? null : humanSymbol,
-    }),
-    [config.challenge, config.dailyPuzzle, config.seeded, config.gameMode, humanSymbol],
-  );
   const [panelPaused, setPanelPaused] = useState(false);
   const hidden = useDocumentHidden();
 
@@ -719,48 +684,18 @@ function LocalGameSurface({
           </div>
         )}
       </div>
-      <div className={cn("flex min-h-0 flex-1 flex-col justify-center max-sm:order-5 landscape-short:min-w-0 landscape-short:flex-1", REVIEW_BOARD_COLUMN)}>
-        {config.gameMode === GameModes.VS_COMPUTER &&
-          config.variant === GameVariants.VANISH &&
-          config.challenge !== true &&
-          gameState.gameStatus !== GameStatus.COMPLETED && (
-            <CoachPanel
-              gameState={gameState}
-              humanSymbol={humanSymbol}
-              enabled={coachEnabled}
-              onToggle={() => setCoachEnabled((on) => !on)}
-            />
-          )}
-        {challenge && (
-          <ChallengeStrip
-            started={gameState.moves[PlayerSymbol.X].length > 0}
-            forced={challenge.forced}
-            movesLeft={challenge.movesLeft}
-            hintEnabled={challenge.hintEnabled}
-            gameOver={gameState.winner !== null}
-            onHint={challenge.requestHint}
-          />
-        )}
-        <div className={REVIEW_BOARD_FIT}>
-          <LocalBoard
-            gameState={gameState}
-            paused={paused}
-            onCellClick={handleCellClick}
-            selectableIndices={selectableIndices}
-            selectedIndex={selectedIndex}
-            targetIndices={targetIndices}
-            targetsAreSlides={variantOf(gameState) === GameVariants.SLIDE}
-            hintIndex={challenge?.hintIndex ?? null}
-            onCancelSelection={cancelSelection}
-          />
-        </div>
-        <Suspense fallback={null}>
-          <SolverReviewStrip
-            gameState={gameState}
-            resumed={Boolean(resumeLocal)}
-            retryContext={retryContext}
-          />
-        </Suspense>
+      <div className="flex min-h-0 flex-1 flex-col justify-center max-sm:order-5 landscape-short:min-w-0 landscape-short:flex-1">
+        <LocalBoard
+          confirmMoves={confirmMoves}
+          gameState={gameState}
+          paused={paused}
+          onCellClick={handleCellClick}
+          selectableIndices={selectableIndices}
+          selectedIndex={selectedIndex}
+          targetIndices={targetIndices}
+          targetsAreSlides={variantOf(gameState) === GameVariants.SLIDE}
+          onCancelSelection={cancelSelection}
+        />
       </div>
       <Suspense fallback={null}>
         <HelpDrawer
@@ -786,6 +721,9 @@ function LocalGameSurface({
 
       <Suspense fallback={null}>
         <PreferencesSheet
+          moveConfirmation={gameState.gameMode === GameModes.VS_FRIEND && gameState.turnDurationMs === null
+            ? { enabled: confirmMoves, onChange: setConfirmMoves }
+            : undefined}
           isOpen={preferencesOpen}
           onClose={() => setPreferencesOpen(false)}
           onHowToPlay={() => {
@@ -798,41 +736,6 @@ function LocalGameSurface({
   );
 }
 
-function ChallengeStrip({
-  started,
-  forced,
-  movesLeft,
-  hintEnabled,
-  gameOver,
-  onHint,
-}: {
-  started: boolean;
-  forced: boolean;
-  movesLeft: number;
-  hintEnabled: boolean;
-  gameOver: boolean;
-  onHint: () => void;
-}) {
-  useStrings();
-  return (
-    <div className="mx-auto w-full max-w-md max-sm:px-4">
-      <div className="mx-auto mb-2 flex w-full max-w-[var(--board-max)] items-center justify-between gap-2">
-      <span role="status" className="text-xs font-medium text-muted-foreground">
-        {!started ? "" : forced ? t("challenge.forcedWin", { count: movesLeft }) : t("challenge.slipped")}
-      </span>
-      <button
-        type="button"
-        onClick={onHint}
-        disabled={!hintEnabled || gameOver}
-        className="glass-interactive inline-flex items-center gap-1.5 rounded-lg border border-black/10 px-2.5 py-1.5 text-xs font-medium transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed disabled:opacity-50 dark:border-white/10"
-      >
-        <Lightbulb className="size-3.5 text-amber-500" aria-hidden="true" />
-        {t("challenge.hint")}
-      </button>
-      </div>
-    </div>
-  );
-}
 
 // Skeleton of the game surface (players panel + board well) shown while the
 // lazy online chunk loads. Mirrors the real layout so the swap doesn't shift,

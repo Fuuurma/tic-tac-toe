@@ -171,23 +171,22 @@ describe("LocalBoard", () => {
     const state = friendGame(null);
     const { rerender } = render(
       <StrictMode>
-        <LocalBoard gameState={state} paused={false} onCellClick={onCellClick} />
+        <LocalBoard confirmMoves gameState={state} paused={false} onCellClick={onCellClick} />
       </StrictMode>,
     );
-    fireEvent.click(screen.getByRole("switch", { name: "Confirm moves" }));
     fireEvent.click(firstCell());
     expect(screen.getByText("Play this move?")).toBeTruthy();
 
     rerender(
       <StrictMode>
-        <LocalBoard gameState={state} paused onCellClick={onCellClick} />
+        <LocalBoard confirmMoves gameState={state} paused onCellClick={onCellClick} />
       </StrictMode>,
     );
     expect(screen.queryByText("Play this move?")).toBeNull();
 
     rerender(
       <StrictMode>
-        <LocalBoard gameState={state} paused={false} onCellClick={onCellClick} />
+        <LocalBoard confirmMoves gameState={state} paused={false} onCellClick={onCellClick} />
       </StrictMode>,
     );
     expect(screen.queryByText("Play this move?")).toBeNull();

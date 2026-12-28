@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { ChevronRight, Download, Lock, Settings2, Unlock } from "lucide-react";
+import { ChevronRight, Download, Settings2 } from "lucide-react";
 import { Sheet } from "@/components/ui/sheet";
 import { Confirm } from "@/components/game/confirm";
 import { LanguageSwitcher } from "./languageSwitcher";
@@ -18,16 +18,11 @@ import { ProgressTransferSheet } from "./progressTransferSheet";
 import { PALETTE_THEMES, type PaletteThemeId } from "@/game/palette";
 import { cn } from "@/lib/utils";
 import {
-  clearActiveSupporterPack,
-  clearSelectedSupporterTheme,
-  clearSupporterEntitlement,
   isPackUnlocked,
   readSelectedSupporterTheme,
   readSupporterEntitlement,
   writeSelectedSupporterTheme,
-  type SupporterEntitlement,
 } from "@/lib/supporterPacks";
-import { redeemSupporterCode } from "@/lib/supporterRedemption";
 import { flushUsage, isUsageOptedIn, setUsageOptedIn } from "@/lib/usageCounter";
 
 const THEME_LABEL_KEYS: Record<PaletteThemeId, StringKey> = {
@@ -55,11 +50,13 @@ export function PreferencesSheet({
   isOpen,
   onClose,
   onHowToPlay,
+  moveConfirmation,
   onReplayTutorial,
 }: {
   isOpen: boolean;
   onClose: () => void;
   onHowToPlay: () => void;
+  moveConfirmation?: { enabled: boolean; onChange: (enabled: boolean) => void };
   onReplayTutorial?: () => void;
 }) {
   // Subscribes so a language switch re-renders the labels.
@@ -73,45 +70,15 @@ export function PreferencesSheet({
     !isStandaloneDisplay();
   const [showResetConfirm, setShowResetConfirm] = useState(false);
   const [showTransfer, setShowTransfer] = useState(false);
-  const [entitlement, setEntitlement] = useState<SupporterEntitlement>(() =>
-    readSupporterEntitlement(),
-  );
   const [selectedTheme, setSelectedTheme] = useState<PaletteThemeId>(() =>
     readSelectedSupporterTheme(),
   );
   const [usageEnabled, setUsageEnabled] = useState(() => isUsageOptedIn());
-  const [codeInput, setCodeInput] = useState("");
-  const [codeError, setCodeError] = useState<StringKey | null>(null);
-  const [codeNotice, setCodeNotice] = useState<StringKey | null>(null);
-  const themesUnlocked = isPackUnlocked(entitlement, "premium-themes");
+  const themesUnlocked = isPackUnlocked(readSupporterEntitlement(), "premium-themes");
 
   const handleResetConfirm = () => {
     resetStats();
     setShowResetConfirm(false);
-  };
-
-  const handleRedeemCode = () => {
-    const result = redeemSupporterCode(codeInput);
-    if (!result.ok) {
-      setCodeError("settings.supporterError");
-      setCodeNotice(null);
-      return;
-    }
-    const next = readSupporterEntitlement();
-    setEntitlement(next);
-    setCodeInput("");
-    setCodeError(null);
-    setCodeNotice("settings.supporterNotice");
-  };
-
-  const handleRemoveEntitlement = () => {
-    clearSupporterEntitlement();
-    clearSelectedSupporterTheme();
-    clearActiveSupporterPack();
-    setEntitlement(readSupporterEntitlement());
-    setSelectedTheme("classic");
-    setCodeError(null);
-    setCodeNotice("settings.supporterRemoved");
   };
 
   const handleUsageToggle = () => {
@@ -137,7 +104,6 @@ export function PreferencesSheet({
         // Short list: content-height on phones, so the game stays visible behind.
         size="auto"
         compactMobile
-        // Four fixed rows: a swipe anywhere on the sheet moves it.
         dragFromBody
       >
         {isOpen && (
@@ -151,6 +117,15 @@ export function PreferencesSheet({
             <Row label={t("settings.sound")}>
               <SoundToggle className={SEGMENTED_WIDTH} />
             </Row>
+            {moveConfirmation && (
+              <Row label={t("moveConfirm.toggle")}>
+                <PreferenceSwitch
+                  label={t("moveConfirm.toggle")}
+                  enabled={moveConfirmation.enabled}
+                  onToggle={() => moveConfirmation.onChange(!moveConfirmation.enabled)}
+                />
+              </Row>
+            )}
             <Group label={t("settings.learn")}>
               <LinkRow label={t("settings.howToPlay")} onClick={onHowToPlay} />
               {onReplayTutorial && (
@@ -167,44 +142,13 @@ export function PreferencesSheet({
                 onClick={() => setShowTransfer(true)}
               />
             </Group>
-            <Group label={t("settings.supporterTitle")}>
-              <p className="m-0 mb-2 text-xs leading-relaxed text-muted-foreground">
-                {t("settings.supporterIntro")}
-              </p>
-              <div
-                data-pack-id="premium-themes"
-                data-pack-locked={themesUnlocked ? "false" : "true"}
-                className="flex min-h-14 w-full items-center justify-between gap-3 border-b border-border/60 py-2"
-              >
-                <span className="flex min-w-0 flex-col">
-                  <span className="text-sm font-semibold text-foreground">
-                    {t("settings.supporterPackThemes")}
-                  </span>
-                  <span className="text-xs text-muted-foreground">
-                    {t("settings.supporterPackThemesDescription")}
-                  </span>
-                </span>
-                <span className="flex shrink-0 items-center gap-1 text-xs font-semibold text-muted-foreground">
-                  <span>
-                    {themesUnlocked
-                      ? t("settings.supporterStatusUnlocked")
-                      : t("settings.supporterStatusLocked")}
-                  </span>
-                  {themesUnlocked ? (
-                    <Unlock className="size-3.5" aria-hidden="true" />
-                  ) : (
-                    <Lock className="size-3.5" aria-hidden="true" />
-                  )}
-                </span>
-              </div>
-              <div className="mt-2 flex flex-col gap-2 border-b border-border/60 pb-3">
+            {themesUnlocked && (
+              <div className="flex flex-col gap-2 px-4 py-3">
                 <span className="text-xs font-semibold text-muted-foreground">
                   {t("settings.supporterBoardTheme")}
                 </span>
                 <div className="grid grid-cols-3 gap-2">
                   {(Object.keys(PALETTE_THEMES) as PaletteThemeId[]).map((themeId) => {
-                    const theme = PALETTE_THEMES[themeId];
-                    const locked = theme.premium && !themesUnlocked;
                     const isSelected = selectedTheme === themeId;
                     return (
                       <button
@@ -212,7 +156,6 @@ export function PreferencesSheet({
                         type="button"
                         data-theme-id={themeId}
                         aria-pressed={isSelected}
-                        disabled={locked}
                         onClick={() => handleSelectTheme(themeId)}
                         className={cn(
                           "flex min-h-10 items-center justify-center rounded-lg border px-2 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-60",
@@ -227,52 +170,7 @@ export function PreferencesSheet({
                   })}
                 </div>
               </div>
-              <div className="mt-3 flex flex-col gap-2">
-                <label className="flex flex-col gap-1 text-xs font-semibold text-muted-foreground" htmlFor="supporter-code">
-                  {t("settings.supporterCode")}
-                </label>
-                <div className="flex gap-2">
-                  <input
-                    id="supporter-code"
-                    name="supporter-code"
-                    type="text"
-                    value={codeInput}
-                    onChange={(event) => {
-                      setCodeInput(event.target.value);
-                      setCodeError(null);
-                      setCodeNotice(null);
-                    }}
-                    placeholder={t("settings.supporterCodePlaceholder")}
-                    autoCapitalize="characters"
-                    autoCorrect="off"
-                    spellCheck={false}
-                    className="min-h-10 min-w-0 flex-1 rounded-lg border border-border/60 bg-background px-3 text-sm text-foreground outline-none transition focus-visible:ring-2 focus-visible:ring-primary"
-                  />
-                  <button
-                    type="button"
-                    onClick={handleRedeemCode}
-                    className="min-h-10 shrink-0 rounded-lg border border-border/60 px-3 text-sm font-semibold text-foreground transition hover:border-primary/40 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1"
-                  >
-                    {t("settings.supporterUnlock")}
-                  </button>
-                </div>
-                {codeError ? (
-                  <p role="status" className="m-0 text-xs text-destructive">{t(codeError)}</p>
-                ) : null}
-                {codeNotice ? (
-                  <p role="status" className="m-0 text-xs text-muted-foreground">{t(codeNotice)}</p>
-                ) : null}
-                {entitlement.packs.length > 0 ? (
-                  <button
-                    type="button"
-                    onClick={handleRemoveEntitlement}
-                    className="self-start text-xs font-semibold text-muted-foreground underline underline-offset-2 transition hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1"
-                  >
-                    {t("settings.supporterRemove")}
-                  </button>
-                ) : null}
-              </div>
-            </Group>
+            )}
             <Group label={t("settings.app")}>
               {installState === "available" ? (
                 <LinkRow
@@ -297,25 +195,11 @@ export function PreferencesSheet({
                     {t("settings.usageAnalyticsDescription")}
                   </span>
                 </span>
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={usageEnabled}
-                  aria-label={t("settings.usageAnalytics")}
-                  onClick={handleUsageToggle}
-                  className={cn(
-                    "relative h-6 w-11 shrink-0 rounded-full transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1",
-                    usageEnabled ? "bg-primary" : "bg-border",
-                  )}
-                >
-                  <span
-                    aria-hidden="true"
-                    className={cn(
-                      "absolute top-0.5 size-5 rounded-full bg-background shadow transition",
-                      usageEnabled ? "left-[1.375rem]" : "left-0.5",
-                    )}
-                  />
-                </button>
+                <PreferenceSwitch
+                  label={t("settings.usageAnalytics")}
+                  enabled={usageEnabled}
+                  onToggle={handleUsageToggle}
+                />
               </div>
               <LinkRow label={t("settings.privacy")} href="/privacy.html" />
             </Group>
@@ -406,3 +290,32 @@ function LinkRow(
 
 /** The control the gear renders. Kept here so the icon and the sheet agree. */
 export const SettingsIcon = Settings2;
+
+
+function PreferenceSwitch({ label, enabled, onToggle }: {
+  label: string;
+  enabled: boolean;
+  onToggle: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={enabled}
+      aria-label={label}
+      onClick={onToggle}
+      className={cn(
+        "relative before:absolute before:-inset-y-2.5 before:inset-x-0 h-6 w-11 shrink-0 rounded-full transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1",
+        enabled ? "bg-primary" : "bg-border",
+      )}
+    >
+      <span
+        aria-hidden="true"
+        className={cn(
+          "absolute top-0.5 size-5 rounded-full bg-background shadow transition",
+          enabled ? "left-[1.375rem]" : "left-0.5",
+        )}
+      />
+    </button>
+  );
+}

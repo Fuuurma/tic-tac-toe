@@ -49,8 +49,8 @@ function setUpPlayer({ name = "Maria", color = "Green", symbol = "Star" } = {}) 
 /** Plays the practice round to the end the way a casual player would. */
 function playPracticeToTheWin() {
   for (let turn = 0; turn < 30 && !screen.queryByText("Three in a row. You win!"); turn += 1) {
-    const suggested = screen.queryByRole("button", { name: /suggested move/ });
-    const cell = suggested ?? screen.getAllByRole("button", { name: /, empty/ })[0];
+    expect(screen.queryByRole("button", { name: /suggested move/ })).toBeNull();
+    const cell = screen.getAllByRole("button", { name: /, empty/ })[0];
     fireEvent.click(cell);
     advance(1000);
   }

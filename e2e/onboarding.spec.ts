@@ -22,7 +22,8 @@ async function playToTheWin(page: Page) {
     await untilPlayersTurn(page);
     if (await page.getByText(WIN).isVisible()) return;
     const suggested = page.getByRole("button", { name: /suggested move/ });
-    await ((await suggested.count()) > 0 ? suggested : enabledEmptyCell(page)).click();
+    await expect(suggested).toHaveCount(0);
+    await enabledEmptyCell(page).click();
   }
   throw new Error("the practice round never reached a win");
 }

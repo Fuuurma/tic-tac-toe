@@ -31,28 +31,12 @@ test.describe("finished game on a short phone", () => {
     reducedMotion: "reduce",
   });
 
-  test("keeps Play again in view with the solver review collapsed", async ({
+  test("keeps Play again in view without analysis", async ({
     page,
   }) => {
     await page.goto("/");
     await page.getByRole("button", { name: "Play a friend" }).click();
-    const stripChunk = page.waitForResponse(
-      (response) => response.url().includes("solverReview") && response.ok(),
-    );
     await page.getByRole("button", { name: "Same device" }).click();
-    await stripChunk;
-    await page.waitForFunction(() => {
-      try {
-        const raw = window.sessionStorage.getItem(
-          "tic-tac-toe:solver-review-log",
-        );
-        if (!raw) return false;
-        const saved = JSON.parse(raw) as { x?: unknown[]; o?: unknown[] };
-        return saved.x?.length === 0 && saved.o?.length === 0;
-      } catch {
-        return false;
-      }
-    });
 
     const cell = (row: number, col: number) =>
       page.getByRole("button", { name: new RegExp(`Row ${row} column ${col}`) });
@@ -78,15 +62,7 @@ test.describe("finished game on a short phone", () => {
     ).toHaveCount(1);
 
     const review = page.getByRole("region", { name: "Solver review" });
-    await expect(review).toBeVisible();
-    const toggle = review.getByRole("button", {
-      name: "Solver review",
-      exact: true,
-    });
-    await expect(toggle).toHaveAttribute("aria-expanded", "false");
-    await expect(
-      review.getByRole("button", { name: /Try that move again/ }),
-    ).toHaveCount(0);
+    await expect(review).toHaveCount(0);
 
     const again = page.getByRole("button", { name: "Play again", exact: true });
     await expect(again).toBeVisible();
@@ -97,24 +73,6 @@ test.describe("finished game on a short phone", () => {
       againBox!.y + againBox!.height,
       "Play again bottom edge is inside the viewport without scrolling",
     ).toBeLessThanOrEqual(667);
-
-    await toggle.click();
-    await expect(toggle).toHaveAttribute("aria-expanded", "true");
-    const panel = page.locator(
-      `[id="${await toggle.getAttribute("aria-controls")}"]`,
-    );
-    const retry = panel.getByRole("button", { name: /Try that move again/ });
-    const challengeShare = panel.getByRole("button", {
-      name: "Share this puzzle",
-      exact: true,
-    });
-    const boardShare = panel.getByRole("button", {
-      name: /Share board|Download board/,
-    });
-    await retry.scrollIntoViewIfNeeded();
-    await expect(retry).toBeVisible();
-    await expect(challengeShare).toBeVisible();
-    await expect(boardShare).toBeVisible();
 
     await again.click();
     await expect(review).toHaveCount(0);

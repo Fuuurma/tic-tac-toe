@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 const REPO = join(import.meta.dirname, "..", "..");
 const VITEST = join(REPO, "node_modules", "vitest", "vitest.mjs");
-const CANARY = "src/hooks/useChallenge.test.tsx";
+const CANARY = "src/hooks/useGameStats.reset.test.tsx";
 
 describe("test environment", () => {
   it("a React act suite stays green with NODE_ENV=production inherited", () => {

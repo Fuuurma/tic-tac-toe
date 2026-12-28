@@ -135,49 +135,40 @@ afterEach(() => {
 });
 
 describe("live coach strip in local Vanish games", () => {
-  it("appears after starting a default vs Computer game and toggles", async () => {
+  it("keeps default play free of predictions", async () => {
     render(<App />);
     fireEvent.click(screen.getByRole("button", { name: "Start Game" }));
     await settleLazySurfaces();
 
-    const coach = screen.getByRole("button", { name: "Coach" });
-    expect(coach.getAttribute("aria-pressed")).toBe("true");
-    expect(hasStatusMatching("Perfect play:")).toBe(true);
-
-    fireEvent.click(coach);
-    expect(coach.getAttribute("aria-pressed")).toBe("false");
     expect(hasStatusMatching("Perfect play:")).toBe(false);
-
-    fireEvent.click(coach);
-    expect(coach.getAttribute("aria-pressed")).toBe("true");
-    expect(hasStatusMatching("Perfect play:")).toBe(true);
   });
 
-  it("keeps the Master Challenge strip without a duplicate Coach strip", async () => {
+  it("lets players solve challenges without hints", async () => {
     render(<App />);
     fireEvent.click(screen.getByRole("button", { name: "More modes" }));
     fireEvent.click(screen.getByRole("button", { name: "Master Challenge" }));
     await settleLazySurfaces();
 
-    expect(screen.getByRole("button", { name: "Hint" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Hint" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Coach" })).toBeNull();
     expect(hasStatusMatching("Perfect play:")).toBe(false);
   });
 
-  it("drops the Coach strip once the round completes and restores it on Play again", async () => {
+  it("offers a rematch without grading the round", async () => {
     seedNearWin();
     render(<App />);
     await settleLazySurfaces();
 
-    expect(screen.getByRole("button", { name: "Coach" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Coach" })).toBeNull();
     fireEvent.click(
       screen.getByRole("button", { name: /Row 1 column 3, empty/ }),
     );
 
     expect(screen.queryByRole("button", { name: "Coach" })).toBeNull();
+    expect(screen.queryByText("Solver review")).toBeNull();
     expect(screen.getByRole("button", { name: "Play again" })).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: "Play again" }));
-    expect(screen.getByRole("button", { name: "Coach" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Coach" })).toBeNull();
   });
 });

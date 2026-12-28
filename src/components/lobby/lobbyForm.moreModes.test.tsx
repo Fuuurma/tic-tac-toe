@@ -15,10 +15,6 @@ if (!HTMLDialogElement.prototype.showModal) {
 
 const SECONDARY_ROWS = [
   "Master Challenge",
-  "Past puzzles",
-  "Puzzle Rush",
-  "Weekly Championship",
-  "Tournament",
 ] as const;
 
 const moreModesTrigger = () =>
@@ -61,8 +57,8 @@ describe("LobbyForm more modes disclosure", () => {
       within(panel as HTMLElement).getByRole("button", { name: /gauntlet/i }),
     ).toBeTruthy();
     expect(
-      within(panel as HTMLElement).getByRole("button", { name: "Opening Compass" }),
-    ).toBeTruthy();
+      within(panel as HTMLElement).queryByRole("button", { name: /Compass|Tournament|Weekly|Rush|Past puzzles|missed wins/i }),
+    ).toBeNull();
     for (const name of SECONDARY_ROWS) {
       expect(
         within(panel as HTMLElement).getByRole("button", { name }),

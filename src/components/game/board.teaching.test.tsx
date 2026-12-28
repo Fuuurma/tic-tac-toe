@@ -44,15 +44,6 @@ const vanishing = (container: HTMLElement) =>
   container.querySelectorAll('[data-vanishing="true"]');
 
 describe("Board teaching aids", () => {
-  it("names the suggested cell for assistive tech, and only that cell", () => {
-    renderBoard(empty(), { hintIndex: 4 });
-
-    expect(
-      screen.getByRole("button", { name: "Row 2 column 2, empty, suggested move" }),
-    ).toBeTruthy();
-    expect(screen.getAllByRole("button", { name: /suggested move/ })).toHaveLength(1);
-  });
-
   it("leaves a plain board untouched when no hint is given", () => {
     renderBoard(empty());
     expect(screen.queryAllByRole("button", { name: /suggested move/ })).toHaveLength(0);

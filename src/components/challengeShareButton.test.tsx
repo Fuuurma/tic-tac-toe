@@ -8,7 +8,6 @@ import {
   render,
   screen,
   waitFor,
-  within,
 } from "@testing-library/react";
 import { Color, GameModes, GameVariants } from "@/game/constants";
 import { createInitialGameState, makeMove, type GameState } from "@/game/logic";
@@ -16,7 +15,6 @@ import { encodePuzzle } from "@/game/puzzleCode";
 import { solve } from "@/game/solver";
 import { setLocale } from "@/i18n/language";
 import { ChallengeShareButton } from "./challengeShareButton";
-import { SolverReviewStrip } from "./solverReview";
 
 const newGame = (): GameState => ({
   ...createInitialGameState({
@@ -184,44 +182,5 @@ describe("ChallengeShareButton", () => {
     render(<ChallengeShareButton state={winningState()} />);
     fireEvent.click(screen.getByRole("button", { name: "Comparte este puzle" }));
     expect(await screen.findByText("Enlace del puzle copiado.")).toBeTruthy();
-  });
-});
-
-describe("SolverReviewStrip share surface", () => {
-  const renderStrip = (cells: number[]) => {
-    const view = render(<SolverReviewStrip gameState={newGame()} />);
-    let state = newGame();
-    for (const cell of cells) {
-      state = play(state, [cell]);
-      view.rerender(<SolverReviewStrip gameState={state} />);
-    }
-    return view;
-  };
-
-  const openReview = () => {
-    const region = screen.getByRole("region", { name: "Solver review" });
-    const toggle = within(region).getByRole("button", { name: "Solver review" });
-    if (toggle.getAttribute("aria-expanded") !== "true") fireEvent.click(toggle);
-    return toggle;
-  };
-
-  it("offers the share action at the decisive turning point", () => {
-    renderStrip([1, 4, 3, 2, 0, 6]);
-    expect(
-      screen.queryByRole("button", { name: "Share this puzzle" }),
-    ).toBeNull();
-    openReview();
-    expect(
-      screen.getByRole("button", { name: "Share this puzzle" }),
-    ).toBeTruthy();
-  });
-
-  it("offers no share action when the game held the solver line", () => {
-    const view = renderStrip([1, 3, 0, 4, 2]);
-    openReview();
-    expect(
-      screen.queryByRole("button", { name: "Share this puzzle" }),
-    ).toBeNull();
-    expect(view.container.textContent).toContain("Every move held the solver line");
   });
 });

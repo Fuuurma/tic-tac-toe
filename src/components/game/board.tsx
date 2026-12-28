@@ -21,8 +21,6 @@ interface BoardProps {
    *  other player, game over). Surfaced in every empty cell's accessible
    *  name so "empty" is not the whole story. */
   disabledReason?: string;
-  /** Cell to point at, for guided play. Plain games leave it unset. */
-  hintIndex?: number | null;
   selectableIndices?: readonly number[];
   selectedIndex?: number | null;
   targetIndices?: readonly number[];
@@ -57,7 +55,6 @@ export const Board = memo(function Board({
   disabled,
   moveLocked,
   disabledReason,
-  hintIndex,
   selectableIndices,
   selectedIndex,
   targetIndices,
@@ -244,7 +241,6 @@ export const Board = memo(function Board({
                     previewColor={previewColor}
                     previewShape={previewShape}
                     colorRgb={activeCosmetics.colorRgb}
-                    isHint={hintIndex === index}
                     isSelectable={!disabled && !isMoveLocked && (selectableIndices?.includes(index) ?? false)}
                     isSelected={selectedIndex === index}
                     moveTarget={value === null && selectedIndex !== null && selectedIndex !== undefined && (targetIndices === undefined || targetIndices.includes(index))}

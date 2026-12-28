@@ -57,7 +57,7 @@ test("phone lobby is a three-journey screen: Play now, Play a friend, Daily puzz
 
   await page.getByRole("button", { name: "More modes" }).click();
   await expect(page.getByRole("button", { name: /gauntlet/i })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Opening Compass" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Opening Compass" })).toBeHidden();
   const challenge = page.getByRole("button", { name: /Master Challenge/ });
   await expect(challenge).toBeVisible();
   const challengeBox = await challenge.boundingBox();

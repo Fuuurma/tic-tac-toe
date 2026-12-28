@@ -169,6 +169,7 @@ beforeEach(() => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT =
     true;
   window.localStorage.clear();
+  window.sessionStorage.clear();
   window.history.replaceState({}, "", "/");
   window.localStorage.setItem(IDENTITY_STORAGE_KEYS.guestId, "guest:daily-test");
   vi.useFakeTimers();
@@ -272,18 +273,13 @@ describe("daily puzzle solve record", () => {
     expect(decoded?.moves).toEqual(expected.moves);
   });
 
-  it("does not record an assisted daily win", async () => {
+  it("offers no solution to the daily puzzle", async () => {
     render(<App />);
     fireEvent.click(screen.getByRole("button", { name: "Daily puzzle" }));
     await act(async () => {
       await vi.dynamicImportSettled();
     });
-    fireEvent.click(screen.getByRole("button", { name: "Hint" }));
-    fireEvent.click(screen.getByRole("button", { name: /Row 1 column 3, empty/ }));
-
-    expect(hasSolvedDaily(todayIso())).toBe(false);
-    expect(dailyKeyPresent()).toBe(false);
-    expect(screen.getByText("Solved with hints")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Hint" })).toBeNull();
   });
 
   it("records no daily entry for a Master Challenge win", async () => {

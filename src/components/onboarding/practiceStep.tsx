@@ -25,7 +25,7 @@ interface Coach {
  * teaching (the blink, the fade); these lines only name what just happened,
  * so each stays to one idea.
  */
-function coachFor(stage: LessonStage, placed: number, hasHint: boolean): Coach {
+function coachFor(stage: LessonStage, placed: number): Coach {
   switch (stage) {
     case "place":
       if (placed === 0) {
@@ -48,9 +48,7 @@ function coachFor(stage: LessonStage, placed: number, hasHint: boolean): Coach {
     case "win":
       return {
         title: t("ob.practice.coach.winHint.title"),
-        body: hasHint
-          ? t("ob.practice.coach.winHint.body")
-          : t("ob.practice.coach.win.body"),
+        body: t("ob.practice.coach.win.body"),
       };
     case "won":
       return {
@@ -104,7 +102,7 @@ export function PracticeStep({
   // Subscribes so a language switch re-renders; the coach copy above
   // reads the live locale through the module translator.
   useStrings();
-  const { state, stage, hint, aiToMove, place } = useTutorialGame(profile);
+  const { state, stage, aiToMove, place } = useTutorialGame(profile);
   const { currentPlayer, players, moves } = state;
 
   // Stable identities: Board and BoardCell are memoized on these.
@@ -127,7 +125,7 @@ export function PracticeStep({
   // Same count the lesson stage uses (game/tutorial.ts) — re-deriving it here
   // let the coach copy and the stage disagree if a move ever lands off-turn.
   const placed = humanMoveCount(state);
-  const coach = coachFor(stage, placed, hint !== null);
+  const coach = coachFor(stage, placed);
   const playersTurn = currentPlayer === PlayerSymbol.X && !won;
 
   return (
@@ -181,7 +179,6 @@ export function PracticeStep({
           disabledReason={
             won ? t("game.practiceOver") : aiToMove ? t("game.aiReplying") : undefined
           }
-          hintIndex={hint}
           showVanish
           onCellClick={place}
         />

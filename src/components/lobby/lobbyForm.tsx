@@ -36,6 +36,7 @@ import {
 import { ctaStyle } from "@/lib/ctaStyle";
 import { GameModeSelector } from "./gameModeSelector";
 import { GameMark } from "./gameMark";
+import { modeRowClass } from "./modeRowClass";
 import { GauntletRow } from "./gauntletRow";
 import {
   SettingsSheet,
@@ -47,12 +48,6 @@ import {
 import { GameOptionsSheet, GameOptionsSummary } from "./gameOptionsSheet";
 import { PhoneJourneyActions } from "./phoneJourneyActions";
 import { FriendPlayChoice } from "./friendPlayChoice";
-import { PuzzleRushSheet } from "./puzzleRush";
-import { OpeningCompassSheet } from "./openingCompassSheet";
-import { WeeklyChampionshipSheet } from "@/components/game/weeklyChampionshipSurface";
-import { TournamentSurfaceSheet } from "@/components/game/tournamentSurface";
-import { MistakeDrills } from "@/components/game/mistakeDrills";
-import { DailyArchive } from "./dailyArchive";
 import { PlayLinkOffer } from "./playLinkOffer";
 import { PreferencesSheet } from "./preferencesSheet";
 import {
@@ -68,14 +63,9 @@ import {
   Check,
   ChevronDown,
   ChevronRight,
-  Compass,
   Link2,
   RefreshCw,
   Share2,
-  Trophy,
-  Target,
-  Zap,
-  Swords,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { MoveLink } from "@/lib/moveLink";
@@ -84,7 +74,6 @@ import { dailyPuzzleCode, dailyPuzzleShareUrl } from "@/lib/dailyPuzzleLink";
 import { dailyFreezeSummary, dailyStreak, hasSolvedDaily } from "@/lib/dailyPuzzleRecord";
 import { getOrCreateGuestIdentity, sanitizeDisplayName, saveDisplayName } from "@/lib/identity";
 import { loadPreferences, savePreferences } from "@/lib/preferences";
-import { readMistakeDrills } from "@/lib/mistakeDrills";
 import { HelpDrawer } from "@/components/game/helpDrawer";
 import { NO_ROOM_INVITE, ROOM_ID_PATTERN, normalizeRoomId, type RoomInvite } from "@/lib/roomId";
 import { handleRadioGroupKeyDown } from "@/lib/radioGroup";
@@ -323,12 +312,6 @@ export function LobbyForm({ roomInvite, initialOnlineSetup, onStart, onReplayTut
   const [preferencesOpen, setPreferencesOpen] = useState(false);
   const [howToPlayOpen, setHowToPlayOpen] = useState(false);
   const [optionsOpen, setOptionsOpen] = useState(false);
-  const [rushOpen, setRushOpen] = useState(false);
-  const [weeklyOpen, setWeeklyOpen] = useState(false);
-  const [tournamentOpen, setTournamentOpen] = useState(false);
-  const [compassOpen, setCompassOpen] = useState(false);
-  const [drillsOpen, setDrillsOpen] = useState(false);
-  const [drillCount, setDrillCount] = useState(() => readMistakeDrills().length);
   const [moreModesOpen, setMoreModesOpen] = useState(false);
   const [phoneCustomSetupOpen, setPhoneCustomSetupOpen] = useState(false);
   const [friendChoiceOpen, setFriendChoiceOpen] = useState(false);
@@ -758,110 +741,31 @@ export function LobbyForm({ roomInvite, initialOnlineSetup, onStart, onReplayTut
                   </p>
                 )}
               </div>
-              <button
-                type="button"
-                aria-expanded={moreModesOpen}
-                aria-controls={moreModesPanelId}
-                onClick={() => setMoreModesOpen((open) => !open)}
-                className={cn(
-                  "glass-interactive flex w-full items-center gap-3 rounded-xl border border-black/10 px-4 py-2.5 text-left transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1 dark:border-white/10 max-sm:min-h-11",
-                  !showPhoneSetup && "max-sm:hidden",
-                )}
-              >
-                <span className="min-w-0 flex-1 text-sm font-semibold text-muted-foreground">
-                  {t("lobby.moreModes")}
-                </span>
-                <ChevronDown
-                  className={cn(
-                    "size-4 shrink-0 text-muted-foreground/70 transition-transform",
-                    moreModesOpen && "rotate-180",
-                  )}
-                  aria-hidden="true"
-                />
-              </button>
-              {moreModesOpen && (
-                <div
-                  id={moreModesPanelId}
-                  className={cn(
-                    "flex flex-col gap-3 sm:gap-3.5",
-                    !showPhoneSetup && "max-sm:hidden",
-                  )}
+              <div className={cn("glass-well rounded-xl", !showPhoneSetup && "max-sm:hidden")}>
+                <button
+                  type="button"
+                  aria-expanded={moreModesOpen}
+                  aria-controls={moreModesPanelId}
+                  onClick={() => setMoreModesOpen((open) => !open)}
+                  className="flex min-h-11 w-full items-center justify-between rounded-xl px-4 text-sm font-semibold text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-primary"
                 >
-                  <GauntletRow variant={variant} onPlay={startGauntletRung} />
-                  <button
-                    type="button"
-                    onClick={startChallenge}
-                    className={cn(
-                      "glass-interactive flex w-full items-center gap-3 rounded-xl border border-black/10 px-4 py-2.5 text-left transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1 dark:border-white/10 max-sm:min-h-11",
-                    )}
-                  >
-                    <Crown className="size-5 shrink-0 text-amber-500" aria-hidden="true" />
-                    <span className="min-w-0 flex-1 text-sm font-semibold">{t("challenge.title")}</span>
-                    <ChevronRight className="size-4 shrink-0 text-muted-foreground/70" aria-hidden="true" />
-                  </button>
-                  <DailyArchive />
-                  <button
-                    type="button"
-                    onClick={() => setRushOpen(true)}
-                    className={cn(
-                      "glass-interactive flex w-full items-center gap-3 rounded-xl border border-black/10 px-4 py-2.5 text-left transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1 dark:border-white/10 max-sm:min-h-11",
-                    )}
-                  >
-                    <Zap className="size-5 shrink-0 text-amber-500" aria-hidden="true" />
-                    <span className="min-w-0 flex-1 text-sm font-semibold">{t("rush.title")}</span>
-                    <ChevronRight className="size-4 shrink-0 text-muted-foreground/70" aria-hidden="true" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setWeeklyOpen(true)}
-                    className={cn(
-                      "glass-interactive flex w-full items-center gap-3 rounded-xl border border-black/10 px-4 py-2.5 text-left transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1 dark:border-white/10 max-sm:min-h-11",
-                    )}
-                  >
-                    <Trophy className="size-5 shrink-0 text-amber-500" aria-hidden="true" />
-                    <span className="min-w-0 flex-1 text-sm font-semibold">{t("weekly.title")}</span>
-                    <ChevronRight className="size-4 shrink-0 text-muted-foreground/70" aria-hidden="true" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setTournamentOpen(true)}
-                    className={cn(
-                      "glass-interactive flex w-full items-center gap-3 rounded-xl border border-black/10 px-4 py-2.5 text-left transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1 dark:border-white/10 max-sm:min-h-11",
-                    )}
-                  >
-                    <Swords className="size-5 shrink-0 text-amber-500" aria-hidden="true" />
-                    <span className="min-w-0 flex-1 text-sm font-semibold">{t("tournament.title")}</span>
-                    <ChevronRight className="size-4 shrink-0 text-muted-foreground/70" aria-hidden="true" />
-                  </button>
-                  {drillCount > 0 && (
-                    <button
-                      type="button"
-                      onClick={() => setDrillsOpen(true)}
-                      className={cn(
-                        "glass-interactive flex w-full items-center gap-3 rounded-xl border border-black/10 px-4 py-2.5 text-left transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1 dark:border-white/10 max-sm:min-h-11",
-                      )}
-                    >
-                      <Target className="size-5 shrink-0 text-amber-500" aria-hidden="true" />
-                      <span className="min-w-0 flex-1 text-sm font-semibold">{t("drills.lobbyTitle", { count: drillCount })}</span>
+                  {t("lobby.moreModes")}
+                  <ChevronDown
+                    className={cn("size-4 transition-transform", moreModesOpen && "rotate-180")}
+                    aria-hidden="true"
+                  />
+                </button>
+                {moreModesOpen && (
+                  <div id={moreModesPanelId} className="mx-2 divide-y divide-border/60 border-t border-border/60">
+                    <GauntletRow variant={variant} onPlay={startGauntletRung} />
+                    <button type="button" onClick={startChallenge} className={modeRowClass}>
+                      <Crown className="size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
+                      <span className="min-w-0 flex-1 text-sm font-semibold">{t("challenge.title")}</span>
                       <ChevronRight className="size-4 shrink-0 text-muted-foreground/70" aria-hidden="true" />
                     </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      recordUsage("compass_opened");
-                      setCompassOpen(true);
-                    }}
-                    className={cn(
-                      "glass-interactive flex w-full items-center gap-3 rounded-xl border border-black/10 px-4 py-2.5 text-left transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1 dark:border-white/10 max-sm:min-h-11",
-                    )}
-                  >
-                    <Compass className="size-5 shrink-0 text-amber-500" aria-hidden="true" />
-                    <span className="min-w-0 flex-1 text-sm font-semibold">{t("compass.title")}</span>
-                    <ChevronRight className="size-4 shrink-0 text-muted-foreground/70" aria-hidden="true" />
-                  </button>
-                </div>
-              )}
+                  </div>
+                )}
+              </div>
             </>
           )}
 
@@ -922,27 +826,6 @@ export function LobbyForm({ roomInvite, initialOnlineSetup, onStart, onReplayTut
           }
         />
       </Card>
-
-      <PuzzleRushSheet open={rushOpen} onClose={() => setRushOpen(false)} />
-
-      <WeeklyChampionshipSheet open={weeklyOpen} onClose={() => setWeeklyOpen(false)} />
-
-      <TournamentSurfaceSheet open={tournamentOpen} onClose={() => setTournamentOpen(false)} />
-
-      <OpeningCompassSheet
-        open={compassOpen}
-        onClose={() => setCompassOpen(false)}
-        initialVariant={variant}
-      />
-
-      <MistakeDrills
-        open={drillsOpen}
-        onClose={() => {
-          setDrillsOpen(false);
-          setDrillCount(readMistakeDrills().length);
-        }}
-        onChange={() => setDrillCount(readMistakeDrills().length)}
-      />
 
       <GameOptionsSheet
         open={optionsOpen}
