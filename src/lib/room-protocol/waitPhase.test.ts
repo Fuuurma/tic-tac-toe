@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { GameStatus } from "@/game/constants";
-import type { PeerRoomState } from "@/hooks/usePeerRoom";
+import type { PeerRoomState } from "./state";
 import { waitPhase } from "./waitPhase";
 
 type Input = Parameters<typeof waitPhase>[0];

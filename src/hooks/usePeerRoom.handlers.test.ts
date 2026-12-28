@@ -21,7 +21,7 @@ import {
   sendRematchRequest,
   sendSocialReaction,
   syncTurnTimer,
-} from "./usePeerRoom";
+} from "@/lib/room-protocol/peerRoomHelpers";
 
 /**
  * The handlers the hook used to inline. Each one is a pure function over an

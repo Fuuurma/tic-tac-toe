@@ -8,7 +8,7 @@ import {
 import { createInitialGameState, makeMove } from "@/game/logic";
 import type { GameState } from "@/game/logic";
 import { isPeerMessage, type PeerMessage } from "@/lib/peer.wire";
-import { applyHostPauseFrame } from "@/hooks/usePeerRoom";
+import { applyHostPauseFrame } from "./peerRoomHelpers";
 import type { PeerRoomState } from "./state";
 import { handleGuestMessage, type GuestProtocolDeps } from "./guestProtocol";
 

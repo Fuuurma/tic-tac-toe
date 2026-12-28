@@ -17,7 +17,7 @@ import {
   SYNC_REPLY_COOLDOWN_MS,
   type HostProtocolDeps,
 } from "./hostProtocol";
-import { leavePeerRoom } from "@/hooks/usePeerRoom";
+import { leavePeerRoom } from "./peerRoomHelpers";
 
 describe("recordSeriesRound", () => {
   it("increments only hostWins for a host win", () => {

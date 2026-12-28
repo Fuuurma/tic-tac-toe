@@ -13,7 +13,7 @@ import type { GameState } from "@/game/logic";
 import type { PeerMessage } from "@/lib/peer.wire";
 import { SYNC_REPLY_COOLDOWN_MS } from "@/lib/room-protocol/hostProtocol";
 import type { RoomClient } from "@/lib/roomClient";
-import type { PendingPlayerSettings } from "./usePeerRoom";
+import type { PendingPlayerSettings } from "@/lib/room-protocol/peerRoomHelpers";
 import {
   canAcceptRematch,
   canRequestRematch,
@@ -30,7 +30,7 @@ import {
   shouldRunTurnTimer,
   teardownActiveRoom,
   SOCIAL_COOLDOWN_MS,
-} from "./usePeerRoom";
+} from "@/lib/room-protocol/peerRoomHelpers";
 
 describe("usePeerRoom helpers", () => {
   describe("freezeGameState & rebuildDeadlineGameState", () => {
