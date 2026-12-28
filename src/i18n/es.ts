@@ -166,6 +166,20 @@ export const es: Record<StringKey, string> = {
   "playOffer.invalidBody":
     "Puedes pedir el enlace completo o iniciar una partida nueva.",
 
+  "replay.title": "Repetición",
+  "replay.ply": "Paso {current} de {total}",
+  "replay.previous": "Paso anterior",
+  "replay.next": "Paso siguiente",
+  "replay.exit": "Volver al lobby",
+  "replay.boardLabel": "Tablero de repetición",
+  "replay.invalidTitle": "Este enlace de repetición no es válido",
+  "replay.invalidBody": "Puedes pedir el enlace completo o iniciar una partida nueva.",
+  "replay.copyLink": "Copiar enlace de repetición",
+  "replay.copyTranscript": "Copiar transcripción",
+  "replay.copied": "Copiado",
+  "replay.copyFailed": "No se pudo copiar. Selecciona el texto de abajo.",
+  "replay.copyFallbackLabel": "Copia este texto",
+
   "duel.won": "Has ganado en {count} jugadas.",
   "duel.won_one": "Has ganado en {count} jugada.",
   "duel.beat": "Has ganado en {count} jugadas y has superado las {target} de tu amigo.",

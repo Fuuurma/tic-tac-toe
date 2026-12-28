@@ -165,6 +165,20 @@ export const en = {
   "playOffer.invalidBody":
     "Ask for the full link or start a new game below.",
 
+  "replay.title": "Replay",
+  "replay.ply": "Step {current} of {total}",
+  "replay.previous": "Previous step",
+  "replay.next": "Next step",
+  "replay.exit": "Back to lobby",
+  "replay.boardLabel": "Replay board",
+  "replay.invalidTitle": "This replay link isn't valid",
+  "replay.invalidBody": "Ask for the full link or start a new game below.",
+  "replay.copyLink": "Copy replay link",
+  "replay.copyTranscript": "Copy transcript",
+  "replay.copied": "Copied",
+  "replay.copyFailed": "Could not copy. Select the text below.",
+  "replay.copyFallbackLabel": "Copy this text",
+
   "duel.won": "You won in {count} moves.",
   "duel.won_one": "You won in {count} move.",
   "duel.beat": "You won in {count} moves and beat your friend's {target}.",

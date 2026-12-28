@@ -7,6 +7,7 @@ import {
   encodeMoveLink,
   moveLinkFromSearch,
   readPlayLink,
+  replayLinkState,
 } from "./moveLink";
 import {
   GameModes,
@@ -159,6 +160,20 @@ describe("buildPlayUrl", () => {
     const params = new URL(url).searchParams;
     expect(params.get("replay")).toBe("keep");
     expect(url.endsWith("#frag")).toBe(true);
+  });
+});
+
+describe("replayLinkState projection", () => {
+  it("projects a finished Vanish line to the terminal state", () => {
+    const moves = [place(0), place(3), place(1), place(4), place(2)];
+    const state = replayLinkState(GameVariants.VANISH, moves);
+    expect(state).not.toBeNull();
+    expect(state?.winner).toBe(PlayerSymbol.X);
+  });
+
+  it("rejects a move after a winning ply", () => {
+    const moves = [place(0), place(3), place(1), place(4), place(2), place(5)];
+    expect(replayLinkState(GameVariants.VANISH, moves)).toBeNull();
   });
 });
 

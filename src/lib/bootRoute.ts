@@ -13,6 +13,7 @@ import type { HostSnapshot } from "@/lib/hostSnapshot";
 import type { LocalGameSnapshot } from "@/lib/localGameSnapshot";
 import type { PlayLink } from "@/lib/moveLink";
 import type { OnlineSession } from "@/lib/onlineSession";
+import type { ReplayLink } from "@/lib/replayLink";
 import type { RoomInvite } from "@/lib/roomId";
 
 export interface BootRouteInputs {
@@ -22,6 +23,7 @@ export interface BootRouteInputs {
   readRoomInvite: (search: string) => RoomInvite;
   readChallengeLink: (search: string, solverReady: boolean) => ChallengeLink;
   readPlayLink: (search: string) => PlayLink;
+  readReplayLink: (search: string) => ReplayLink;
   readOnlineSession: () => OnlineSession | null;
   loadHostSnapshot: () => HostSnapshot | null;
   loadLocalGameSnapshot: () => LocalGameSnapshot | null;
@@ -34,18 +36,28 @@ export type BootRoute =
       roomInvite: RoomInvite;
       challengeLink: ChallengeLink;
       playLink: PlayLink;
+      replayLink: ReplayLink;
     }
   | {
       kind: "challenge";
       roomInvite: RoomInvite;
       challengeLink: ChallengeLink;
       playLink: PlayLink;
+      replayLink: ReplayLink;
     }
   | {
       kind: "play-link";
       roomInvite: RoomInvite;
       challengeLink: ChallengeLink;
       playLink: PlayLink;
+      replayLink: ReplayLink;
+    }
+  | {
+      kind: "replay-link";
+      roomInvite: RoomInvite;
+      challengeLink: ChallengeLink;
+      playLink: PlayLink;
+      replayLink: ReplayLink;
     }
   | { kind: "resume-guest"; session: OnlineSession }
   | { kind: "resume-host"; hostSnapshot: HostSnapshot; onlineAction: "create" | "quick" }
@@ -57,14 +69,18 @@ export function classifyBootRoute(inputs: BootRouteInputs): BootRoute {
   const roomInvite = inputs.readRoomInvite(inputs.search);
   const challengeLink = inputs.readChallengeLink(inputs.search, inputs.solverReady);
   const playLink = inputs.readPlayLink(inputs.search);
+  const replayLink = inputs.readReplayLink(inputs.search);
   if (roomInvite.present) {
-    return { kind: "room-invite", roomInvite, challengeLink, playLink };
+    return { kind: "room-invite", roomInvite, challengeLink, playLink, replayLink };
   }
   if (challengeLink.kind !== "absent") {
-    return { kind: "challenge", roomInvite, challengeLink, playLink };
+    return { kind: "challenge", roomInvite, challengeLink, playLink, replayLink };
   }
   if (playLink.kind !== "absent") {
-    return { kind: "play-link", roomInvite, challengeLink, playLink };
+    return { kind: "play-link", roomInvite, challengeLink, playLink, replayLink };
+  }
+  if (replayLink.kind !== "absent") {
+    return { kind: "replay-link", roomInvite, challengeLink, playLink, replayLink };
   }
   if (inputs.onlineAvailable) {
     const session = inputs.readOnlineSession();

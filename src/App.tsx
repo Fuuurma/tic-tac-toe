@@ -60,6 +60,8 @@ import {
   type PuzzleIdentity,
 } from "@/lib/challengeLink";
 import { encodeMoveLink, NO_PLAY_LINK, readPlayLink } from "@/lib/moveLink";
+import { NO_REPLAY_LINK, readReplayLink } from "@/lib/replayLink";
+import { ReplayLinkNotice } from "@/components/lobby/replayLinkNotice";
 import {
   classifyBootRoute,
   preferencesIdentity,
@@ -97,6 +99,9 @@ const DuelResult = lazy(() =>
 const HelpDrawer = lazy(() =>
   import("./components/game/helpDrawer").then((m) => ({ default: m.HelpDrawer })),
 );
+const ReplayTheater = lazy(() =>
+  import("./components/game/replayTheater").then((m) => ({ default: m.ReplayTheater })),
+);
 const PreferencesSheet = lazy(() =>
   import("./components/lobby/preferencesSheet").then((m) => ({ default: m.PreferencesSheet })),
 );
@@ -104,7 +109,7 @@ const SettingsSheet = lazy(() =>
   import("./components/lobby/playerSettingsSheet").then((m) => ({ default: m.SettingsSheet })),
 );
 
-type View = "onboarding" | "lobby" | "game";
+type View = "onboarding" | "lobby" | "game" | "replay";
 
 type RoundSetup = GameSetup & { seededMoves?: Move[] };
 
@@ -201,6 +206,7 @@ export default function App() {
       readRoomInvite,
       readChallengeLink,
       readPlayLink,
+      readReplayLink,
       readOnlineSession,
       loadHostSnapshot,
       loadLocalGameSnapshot,
@@ -208,13 +214,17 @@ export default function App() {
     }),
   );
   const roomInvite =
-    boot.kind === "room-invite" || boot.kind === "challenge" || boot.kind === "play-link"
+    boot.kind === "room-invite" || boot.kind === "challenge" || boot.kind === "play-link" || boot.kind === "replay-link"
       ? boot.roomInvite
       : NO_ROOM_INVITE;
   const playLink =
-    boot.kind === "room-invite" || boot.kind === "challenge" || boot.kind === "play-link"
+    boot.kind === "room-invite" || boot.kind === "challenge" || boot.kind === "play-link" || boot.kind === "replay-link"
       ? boot.playLink
       : NO_PLAY_LINK;
+  const replayLink =
+    boot.kind === "room-invite" || boot.kind === "challenge" || boot.kind === "play-link" || boot.kind === "replay-link"
+      ? boot.replayLink
+      : NO_REPLAY_LINK;
   const resumedSession = boot.kind === "resume-guest" ? boot.session : null;
   const resumedHostRoute = boot.kind === "resume-host" ? boot : null;
   const [resumedLocal, setResumedLocal] = useState<LocalGameSnapshot | null>(() =>
@@ -226,9 +236,13 @@ export default function App() {
   const [view, setView] = useState<View>(() =>
     boot.kind === "resume-guest" || boot.kind === "resume-host" || boot.kind === "resume-local"
       ? "game"
-      : boot.kind === "onboarding"
-        ? "onboarding"
-        : "lobby",
+      : boot.kind === "replay-link"
+        ? replayLink.kind === "ready"
+          ? "replay"
+          : "lobby"
+        : boot.kind === "onboarding"
+          ? "onboarding"
+          : "lobby",
   );
   const [onboardingMode, setOnboardingMode] = useState<"first-run" | "replay">("first-run");
   const [config, setConfig] = useState<RoundSetup | null>(() =>
@@ -342,6 +356,7 @@ export default function App() {
         )}
         {view === "lobby" && (
           <div className="flex w-full max-w-md flex-col gap-3 max-sm:h-full">
+            {replayLink.kind === "invalid" && <ReplayLinkNotice />}
             <ChallengeLinkOffer
               link={challengePending ? NO_CHALLENGE_LINK : challengeLink}
               onPlay={handlePlayChallenge}
@@ -359,6 +374,22 @@ export default function App() {
               />
             </div>
           </div>
+        )}
+        {view === "replay" && replayLink.kind === "ready" && (
+          <ErrorBoundary>
+            <Suspense fallback={<GameSurfaceFallback />}>
+              <ReplayTheater
+                variant={replayLink.variant}
+                states={replayLink.states}
+                onExit={() => {
+                  setView("lobby");
+                  if (typeof window !== "undefined") {
+                    window.history.replaceState({}, "", window.location.pathname);
+                  }
+                }}
+              />
+            </Suspense>
+          </ErrorBoundary>
         )}
         {view === "game" && config && (
           <ErrorBoundary>

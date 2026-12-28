@@ -21,6 +21,7 @@ import { NO_CHALLENGE_LINK, type ChallengeLink } from "@/lib/challengeLink";
 import type { HostSnapshot } from "@/lib/hostSnapshot";
 import type { LocalGameSnapshot } from "@/lib/localGameSnapshot";
 import { NO_PLAY_LINK, type PlayLink } from "@/lib/moveLink";
+import { NO_REPLAY_LINK, type ReplayLink } from "@/lib/replayLink";
 import { ONLINE_SESSION_VERSION, type OnlineSession } from "@/lib/onlineSession";
 import { NO_ROOM_INVITE, roomInvite } from "@/lib/roomId";
 
@@ -78,6 +79,13 @@ const readyPlay: PlayLink = {
   link: { variant: GameVariants.VANISH, moves: [], state: freshGameState() },
 };
 
+const readyReplay: ReplayLink = {
+  kind: "ready",
+  variant: GameVariants.VANISH,
+  moves: [],
+  states: [freshGameState()],
+};
+
 const inputs = (overrides: Partial<BootRouteInputs> = {}): BootRouteInputs => ({
   search: "",
   solverReady: true,
@@ -85,6 +93,7 @@ const inputs = (overrides: Partial<BootRouteInputs> = {}): BootRouteInputs => ({
   readRoomInvite: () => NO_ROOM_INVITE,
   readChallengeLink: () => NO_CHALLENGE_LINK,
   readPlayLink: () => NO_PLAY_LINK,
+  readReplayLink: () => NO_REPLAY_LINK,
   readOnlineSession: () => null,
   loadHostSnapshot: () => null,
   loadLocalGameSnapshot: () => null,
@@ -115,6 +124,7 @@ describe("classifyBootRoute arrivals suppress resume", () => {
       roomInvite: roomInvite("invite-room"),
       challengeLink: NO_CHALLENGE_LINK,
       playLink: NO_PLAY_LINK,
+      replayLink: NO_REPLAY_LINK,
     });
     expect(readOnlineSession).not.toHaveBeenCalled();
     expect(loadHostSnapshot).not.toHaveBeenCalled();
@@ -158,6 +168,7 @@ describe("classifyBootRoute arrivals suppress resume", () => {
       roomInvite: NO_ROOM_INVITE,
       challengeLink: { kind: "invalid" },
       playLink: NO_PLAY_LINK,
+      replayLink: NO_REPLAY_LINK,
     });
     expect(readChallengeLink).toHaveBeenCalledWith("?puzzle=code", false);
     expect(readOnlineSession).not.toHaveBeenCalled();
@@ -179,6 +190,7 @@ describe("classifyBootRoute arrivals suppress resume", () => {
       roomInvite: NO_ROOM_INVITE,
       challengeLink: NO_CHALLENGE_LINK,
       playLink: readyPlay,
+      replayLink: NO_REPLAY_LINK,
     });
     expect(loadHostSnapshot).not.toHaveBeenCalled();
   });
@@ -198,6 +210,82 @@ describe("classifyBootRoute arrivals suppress resume", () => {
       roomInvite: roomInvite("invite-room"),
       challengeLink: readyChallenge,
       playLink: readyPlay,
+      replayLink: NO_REPLAY_LINK,
+    });
+  });
+
+  it("lets a replay link win over resume and onboarding without reading them", () => {
+    const readOnlineSession = vi.fn(() => guestSession);
+    const loadHostSnapshot = vi.fn(() => hostSnapshot());
+    const loadLocalGameSnapshot = vi.fn(() => localSnapshot);
+    const shouldShowOnboarding = vi.fn(() => true);
+
+    const route = classifyBootRoute(
+      inputs({
+        search: "?replay=code",
+        readReplayLink: () => readyReplay,
+        readOnlineSession,
+        loadHostSnapshot,
+        loadLocalGameSnapshot,
+        shouldShowOnboarding,
+      }),
+    );
+
+    expect(route).toEqual({
+      kind: "replay-link",
+      roomInvite: NO_ROOM_INVITE,
+      challengeLink: NO_CHALLENGE_LINK,
+      playLink: NO_PLAY_LINK,
+      replayLink: readyReplay,
+    });
+    expect(readOnlineSession).not.toHaveBeenCalled();
+    expect(loadHostSnapshot).not.toHaveBeenCalled();
+    expect(loadLocalGameSnapshot).not.toHaveBeenCalled();
+    expect(shouldShowOnboarding).not.toHaveBeenCalled();
+  });
+
+  it("lets room, puzzle and play links win over a replay link", () => {
+    const readReplayLink = vi.fn(() => readyReplay);
+
+    const room = classifyBootRoute(
+      inputs({
+        readRoomInvite: () => roomInvite("invite-room"),
+        readReplayLink,
+      }),
+    );
+    const challenge = classifyBootRoute(
+      inputs({
+        readChallengeLink: () => readyChallenge,
+        readReplayLink,
+      }),
+    );
+    const play = classifyBootRoute(
+      inputs({
+        readPlayLink: () => readyPlay,
+        readReplayLink,
+      }),
+    );
+
+    expect(room).toMatchObject({ kind: "room-invite", replayLink: readyReplay });
+    expect(challenge).toMatchObject({ kind: "challenge", replayLink: readyReplay });
+    expect(play).toMatchObject({ kind: "play-link", replayLink: readyReplay });
+  });
+
+  it("treats an invalid replay link as an arrival", () => {
+    const route = classifyBootRoute(
+      inputs({
+        search: "?replay=bad",
+        readReplayLink: () => ({ kind: "invalid" }),
+        loadLocalGameSnapshot: () => localSnapshot,
+      }),
+    );
+
+    expect(route).toEqual({
+      kind: "replay-link",
+      roomInvite: NO_ROOM_INVITE,
+      challengeLink: NO_CHALLENGE_LINK,
+      playLink: NO_PLAY_LINK,
+      replayLink: { kind: "invalid" },
     });
   });
 });
