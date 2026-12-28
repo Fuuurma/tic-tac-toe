@@ -304,6 +304,8 @@ export const en = {
   "daily.shareText": "Solved the {date} daily puzzle — streak: {streak}. Think you can do it?",
   "daily.shareCta": "Share today's puzzle",
   "daily.shareInviteText": "Can you solve the {date} daily puzzle?",
+  "daily.shareImageCta": "Share puzzle image",
+  "daily.shareImageFailed": "Couldn't create the puzzle image.",
   "daily.freezeKept": "Streak kept",
   "daily.freezeReady_one": "{count} streak freeze ready",
   "daily.freezeReady_other": "{count} streak freezes ready",

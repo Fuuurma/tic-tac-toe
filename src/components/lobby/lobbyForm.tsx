@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useMemo, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import {
   COPY_FLASH_MS,
   TURN_DURATION_MS,
@@ -67,11 +67,20 @@ import {
   Link2,
   RefreshCw,
   Share2,
+  ImageDown,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { MoveLink } from "@/lib/moveLink";
 import { dailyPuzzleMoves } from "@/game/dailyPuzzle";
-import { dailyPuzzleCode, dailyPuzzleShareUrl } from "@/lib/dailyPuzzleLink";
+import {
+  dailyPuzzleCode,
+  dailyPuzzlePosition,
+  dailyPuzzleShareUrl,
+} from "@/lib/dailyPuzzleLink";
+import {
+  dailyShareImageModel,
+  renderDailyShareImagePng,
+} from "@/lib/dailyShareImage";
 import { dailyFreezeSummary, dailyStreak, hasSolvedDaily } from "@/lib/dailyPuzzleRecord";
 import { getOrCreateGuestIdentity, sanitizeDisplayName, saveDisplayName } from "@/lib/identity";
 import { loadPreferences, savePreferences } from "@/lib/preferences";
@@ -191,6 +200,35 @@ const inviteShareUrl = (roomId: string): string | null => {
   const code = normalizeRoomId(roomId);
   if (!code || typeof window === "undefined") return null;
   return `${window.location.origin}/?room=${encodeURIComponent(code)}`;
+};
+
+const isShareAbort = (error: unknown): boolean =>
+  typeof error === "object" &&
+  error !== null &&
+  "name" in error &&
+  (error as { name?: unknown }).name === "AbortError";
+
+const filesShareSupported = (file: File): boolean => {
+  if (typeof navigator === "undefined" || typeof navigator.share !== "function") {
+    return false;
+  }
+  if (typeof navigator.canShare !== "function") return true;
+  try {
+    return navigator.canShare({ files: [file] });
+  } catch {
+    return false;
+  }
+};
+
+const downloadShareImage = (blob: Blob, fileName: string): void => {
+  const objectUrl = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = objectUrl;
+  anchor.download = fileName;
+  document.body.append(anchor);
+  anchor.click();
+  anchor.remove();
+  URL.revokeObjectURL(objectUrl);
 };
 
 // Online availability is decided up front, on the selectors, never on
@@ -539,6 +577,8 @@ export function LobbyForm({ roomInvite, initialOnlineSetup, onStart, onReplayTut
   const dailyFreeze = dailyFreezeSummary(todayIso);
   const [dailyShareCopied, setDailyShareCopied] = useState(false);
   const [dailyShareFailed, setDailyShareFailed] = useState(false);
+  const [dailyImageFailed, setDailyImageFailed] = useState(false);
+  const dailyImageBusyRef = useRef(false);
 
   const shareDailyPuzzle = useCallback(async () => {
     const isoDate = localIsoDate();
@@ -548,6 +588,7 @@ export function LobbyForm({ roomInvite, initialOnlineSetup, onStart, onReplayTut
 
     setDailyShareCopied(false);
     setDailyShareFailed(false);
+    setDailyImageFailed(false);
 
     if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
       try {
@@ -557,12 +598,7 @@ export function LobbyForm({ roomInvite, initialOnlineSetup, onStart, onReplayTut
           url,
         });
       } catch (error) {
-        if (
-          typeof error === "object" &&
-          error !== null &&
-          "name" in error &&
-          error.name === "AbortError"
-        ) {
+        if (isShareAbort(error)) {
           return;
         }
         setDailyShareFailed(true);
@@ -580,6 +616,63 @@ export function LobbyForm({ roomInvite, initialOnlineSetup, onStart, onReplayTut
       window.setTimeout(() => setDailyShareCopied(false), 2000);
     } catch {
       setDailyShareFailed(true);
+    }
+  }, []);
+
+  const shareDailyPuzzleImage = useCallback(async () => {
+    if (dailyImageBusyRef.current) return;
+    dailyImageBusyRef.current = true;
+    setDailyShareCopied(false);
+    setDailyShareFailed(false);
+    setDailyImageFailed(false);
+    try {
+      const isoDate = localIsoDate();
+      const state = dailyPuzzlePosition(isoDate);
+      const url = dailyPuzzleShareUrl(
+        isoDate,
+        window.location.origin,
+        window.location.pathname,
+      );
+      if (state === null || !new URL(url).searchParams.get("puzzle")) {
+        setDailyImageFailed(true);
+        return;
+      }
+      const blob = await renderDailyShareImagePng(dailyShareImageModel(state, isoDate));
+      if (blob === null) {
+        setDailyImageFailed(true);
+        return;
+      }
+      const fileName = `daily-puzzle-${isoDate}.png`;
+      const file = new File([blob], fileName, { type: "image/png" });
+      if (filesShareSupported(file)) {
+        try {
+          await navigator.share({
+            files: [file],
+            title: t("daily.shareTitle"),
+            text: t("daily.shareInviteText", { date: isoDate }),
+            url,
+          });
+          return;
+        } catch (error) {
+          if (isShareAbort(error)) return;
+        }
+      }
+      downloadShareImage(blob, fileName);
+      if (typeof navigator === "undefined" || !navigator.clipboard?.writeText) {
+        setDailyShareFailed(true);
+        return;
+      }
+      try {
+        await navigator.clipboard.writeText(url);
+        setDailyShareCopied(true);
+        window.setTimeout(() => setDailyShareCopied(false), COPY_FLASH_MS);
+      } catch {
+        setDailyShareFailed(true);
+      }
+    } catch {
+      setDailyImageFailed(true);
+    } finally {
+      dailyImageBusyRef.current = false;
     }
   }, []);
 
@@ -712,6 +805,17 @@ export function LobbyForm({ roomInvite, initialOnlineSetup, onStart, onReplayTut
                   >
                     <Share2 className="size-4" aria-hidden="true" />
                   </button>
+                  <button
+                    type="button"
+                    onClick={() => void shareDailyPuzzleImage()}
+                    aria-label={t("daily.shareImageCta")}
+                    title={t("daily.shareImageCta")}
+                    className={cn(
+                      "glass-interactive flex shrink-0 items-center justify-center rounded-xl border border-black/10 px-3 text-muted-foreground transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1 dark:border-white/10 max-sm:min-h-11",
+                    )}
+                  >
+                    <ImageDown className="size-4" aria-hidden="true" />
+                  </button>
                 </div>
                 {dailySolved && (
                   <p className="px-1 text-sm text-muted-foreground">
@@ -741,6 +845,11 @@ export function LobbyForm({ roomInvite, initialOnlineSetup, onStart, onReplayTut
                 {dailyShareFailed && !dailyShareCopied && (
                   <p role="status" className="px-1 text-sm text-destructive">
                     {t("queue.copyFailed")}
+                  </p>
+                )}
+                {dailyImageFailed && !dailyShareCopied && (
+                  <p role="status" className="px-1 text-sm text-destructive">
+                    {t("daily.shareImageFailed")}
                   </p>
                 )}
               </div>
