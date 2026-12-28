@@ -19,7 +19,7 @@ import { rebuildDeadline } from "@/game/turnClock";
 import { isPeerMessage, migrateLegacyShapes } from "@/lib/peer.wire";
 import { chooseGuestColor } from "@/lib/peer.apply";
 import type { HostSnapshot } from "@/lib/hostSnapshot";
-import { generateRoomId } from "@/lib/roomId";
+import { generateRoomId, ROOM_ID_PATTERN } from "@/lib/roomId";
 import type { PeerMessage } from "@/lib/peer.wire";
 import {
   buildRoomWsUrl,
@@ -379,7 +379,7 @@ export function joinAsGuest(deps: RoomLifecycleDeps, roomId: string, wsUrl?: str
   deps.syncPendingRef.current = false;
   clearWaitingForHostDeadline(deps);
   const trimmed = roomId.trim();
-  if (!trimmed) {
+  if (!ROOM_ID_PATTERN.test(trimmed)) {
     update({ status: "error", ...keyedMessage("mm.enterRoom"), canRetryReconnect: false });
     return;
   }

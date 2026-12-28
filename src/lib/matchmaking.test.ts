@@ -8,6 +8,7 @@ import {
   parseMatchmakingResponse,
   totalOnlinePlayers,
 } from "@/lib/matchmaking";
+import { PEER_MAX_NAME_LENGTH } from "@/lib/peer.wire";
 
 describe("getMatchPollDelay", () => {
   it("starts with a short delay and backs off to the cap", () => {
@@ -41,11 +42,14 @@ describe("parseMatchmakingResponse", () => {
       match,
     });
     expect(
-      parseMatchmakingResponse({
-        status: "matched",
-        match: { ...match, wsUrl: "wss://relay.example/room-1" },
-        slotToken: "token-123",
-      }),
+      parseMatchmakingResponse(
+        {
+          status: "matched",
+          match: { ...match, wsUrl: "wss://relay.example/room-1" },
+          slotToken: "token-123",
+        },
+        "https://relay.example",
+      ),
     ).toEqual({
       status: "matched",
       match: { ...match, wsUrl: "wss://relay.example/room-1" },
@@ -55,19 +59,25 @@ describe("parseMatchmakingResponse", () => {
 
   it("accepts ws and wss wsUrl values", () => {
     expect(
-      parseMatchmakingResponse({
-        status: "matched",
-        match: { ...match, wsUrl: "ws://relay.example/room-1" },
-      }),
+      parseMatchmakingResponse(
+        {
+          status: "matched",
+          match: { ...match, wsUrl: "ws://relay.example/room-1" },
+        },
+        "http://relay.example",
+      ),
     ).toEqual({
       status: "matched",
       match: { ...match, wsUrl: "ws://relay.example/room-1" },
     });
     expect(
-      parseMatchmakingResponse({
-        status: "matched",
-        match: { ...match, wsUrl: "wss://relay.example/room-1" },
-      }),
+      parseMatchmakingResponse(
+        {
+          status: "matched",
+          match: { ...match, wsUrl: "wss://relay.example/room-1" },
+        },
+        "https://relay.example",
+      ),
     ).toEqual({
       status: "matched",
       match: { ...match, wsUrl: "wss://relay.example/room-1" },
@@ -92,6 +102,86 @@ describe("parseMatchmakingResponse", () => {
     expect(() =>
       parseMatchmakingResponse({ status: "matched", match: { ...match, wsUrl: 42 } }),
     ).toThrow("Malformed matchmaking response");
+  });
+
+  it("rejects a wsUrl whose origin differs from the configured relay origin", () => {
+    for (const wsUrl of [
+      "wss://evil.example/room-1",
+      "wss://relay.example.evil.example/room-1",
+      "ws://relay.example/room-1",
+      "wss://relay.example@evil.example/room-1",
+      "wss://relay.example:8443/room-1",
+    ]) {
+      expect(() =>
+        parseMatchmakingResponse(
+          { status: "matched", match: { ...match, wsUrl } },
+          "https://relay.example",
+        ),
+      ).toThrow("Malformed matchmaking response");
+    }
+    expect(() =>
+      parseMatchmakingResponse(
+        {
+          status: "matched",
+          match: { ...match, wsUrl: "wss://relay.example/room-1" },
+          slotToken: "token-123",
+        },
+        "https://other.example",
+      ),
+    ).toThrow("Malformed matchmaking response");
+  });
+
+  it("rejects a matched roomId that fails the room pattern", () => {
+    for (const roomId of ["", "ab", "has space", "a/b/cd", "room!", "x".repeat(65)]) {
+      expect(() =>
+        parseMatchmakingResponse({ status: "matched", match: { ...match, roomId } }),
+      ).toThrow("Malformed matchmaking response");
+    }
+  });
+
+  it("rejects participants beyond the peer-wire bounds", () => {
+    const hostileHosts = [
+      { ...match.host, displayName: "x".repeat(PEER_MAX_NAME_LENGTH + 1) },
+      { ...match.host, displayName: "Bad\nName" },
+      { ...match.host, displayName: "Bad\u0000Name" },
+      { ...match.host, displayName: "Bad\uD800Name" },
+      { ...match.host, peerId: "p".repeat(65) },
+      { ...match.host, peerId: "bad\uD800id" },
+      { ...match.host, peerId: "bad\nid" },
+      { ...match.host, guestId: "g".repeat(65) },
+      { ...match.host, guestId: "bad\uDC00id" },
+      { ...match.host, guestId: "" },
+      { ...match.host, displayName: "" },
+    ];
+    for (const host of hostileHosts) {
+      expect(() =>
+        parseMatchmakingResponse({ status: "matched", match: { ...match, host } }),
+      ).toThrow("Malformed matchmaking response");
+    }
+    expect(() =>
+      parseMatchmakingResponse({
+        status: "matched",
+        match: {
+          ...match,
+          guest: { ...match.guest, displayName: "y".repeat(PEER_MAX_NAME_LENGTH + 1) },
+        },
+      }),
+    ).toThrow("Malformed matchmaking response");
+  });
+
+  it("accepts participants at the peer-wire bounds", () => {
+    const atBounds = {
+      ...match,
+      host: {
+        peerId: "p".repeat(64),
+        displayName: "x".repeat(PEER_MAX_NAME_LENGTH),
+        guestId: "g".repeat(64),
+      },
+    };
+    expect(parseMatchmakingResponse({ status: "matched", match: atBounds })).toEqual({
+      status: "matched",
+      match: atBounds,
+    });
   });
 
   it("ignores fields the Worker contract does not define", () => {

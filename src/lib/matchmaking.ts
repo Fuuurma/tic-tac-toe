@@ -1,5 +1,7 @@
 import { type PeerSide } from "@/game/constants";
 import { t } from "@/i18n/language";
+import { isPeerMessage } from "@/lib/peer.wire";
+import { ROOM_ID_PATTERN } from "@/lib/roomId";
 
 type Match = {
   roomId: string;
@@ -35,33 +37,63 @@ function isNonNegativeInteger(value: unknown): value is number {
   return typeof value === "number" && Number.isInteger(value) && value >= 0;
 }
 
+function hasControlCharacters(value: string): boolean {
+  for (let i = 0; i < value.length; i += 1) {
+    const code = value.charCodeAt(i);
+    if (code < 0x20 || (code >= 0x7f && code <= 0x9f)) return true;
+  }
+  return false;
+}
+
 function isParticipant(value: unknown): value is Match["host"] {
   if (!isRecord(value)) return false;
+  const { peerId, displayName, guestId } = value;
+  if (
+    typeof peerId !== "string" ||
+    typeof displayName !== "string" ||
+    typeof guestId !== "string"
+  ) {
+    return false;
+  }
+  if (hasControlCharacters(peerId) || hasControlCharacters(guestId)) {
+    return false;
+  }
   return (
-    typeof value.peerId === "string" &&
-    typeof value.displayName === "string" &&
-    typeof value.guestId === "string"
+    isPeerMessage({ type: "join", displayName, guestId }) &&
+    isPeerMessage({ type: "join", displayName, guestId: peerId })
   );
 }
 
-function isValidWsUrlValue(wsUrl: unknown): wsUrl is string | undefined {
+function expectedWsOrigin(baseUrl?: string): string | null {
+  try {
+    const url = new URL(resolveBaseUrl(baseUrl));
+    const protocol = url.protocol === "https:" ? "wss:" : "ws:";
+    return `${protocol}//${url.host}`;
+  } catch {
+    return null;
+  }
+}
+
+function isValidWsUrlValue(wsUrl: unknown, baseUrl?: string): wsUrl is string | undefined {
   if (wsUrl === undefined) return true;
   if (typeof wsUrl !== "string") return false;
+  const expectedOrigin = expectedWsOrigin(baseUrl);
+  if (expectedOrigin === null) return false;
   try {
-    const protocol = new URL(wsUrl).protocol;
-    return protocol === "ws:" || protocol === "wss:";
+    return new URL(wsUrl).origin === expectedOrigin;
   } catch {
     return false;
   }
 }
 
-function parseMatched(matchRaw: unknown): Match | null {
+function parseMatched(matchRaw: unknown, baseUrl?: string): Match | null {
   if (!isRecord(matchRaw)) return null;
   const { roomId, role, host, guest, wsUrl } = matchRaw;
   const isValidRole = role === "host" || role === "guest";
-  const isValidWsUrl = isValidWsUrlValue(wsUrl);
+  const isValidWsUrl = isValidWsUrlValue(wsUrl, baseUrl);
   if (
     typeof roomId !== "string" ||
+    !ROOM_ID_PATTERN.test(roomId) ||
     !isValidRole ||
     !isParticipant(host) ||
     !isParticipant(guest) ||
@@ -78,7 +110,7 @@ function parseMatched(matchRaw: unknown): Match | null {
  *  newer response shape must not flow through as a cast — downstream reads
  *  `response.ticket` (→ `?ticket=undefined` poll loop) and `match.roomId`
  *  (→ crash) verbatim (devin 2026-09-10 finding). */
-export function parseMatchmakingResponse(data: unknown): MatchmakingResponse {
+export function parseMatchmakingResponse(data: unknown, baseUrl?: string): MatchmakingResponse {
   if (!isRecord(data)) {
     throw new Error("Malformed matchmaking response: not an object");
   }
@@ -86,7 +118,7 @@ export function parseMatchmakingResponse(data: unknown): MatchmakingResponse {
     return { status: "waiting", ticket: data.ticket, roomId: data.roomId };
   }
   if (data.status === "matched") {
-    const match = parseMatched(data.match);
+    const match = parseMatched(data.match, baseUrl);
     if (match) {
       const slotToken = typeof data.slotToken === "string" ? data.slotToken : undefined;
       return {
@@ -274,7 +306,7 @@ export async function findMatch(options: FindMatchOptions): Promise<MatchmakingR
     await throwMatchmakingError("join", response);
   }
 
-  return parseMatchmakingResponse(await response.json());
+  return parseMatchmakingResponse(await response.json(), options.baseUrl);
 }
 
 export async function pollMatch(
@@ -296,7 +328,7 @@ export async function pollMatch(
     throw new Error(`Matchmaking poll failed: ${response.status} ${body}`);
   }
 
-  return parseMatchmakingResponse(await response.json());
+  return parseMatchmakingResponse(await response.json(), baseUrl);
 }
 
 export async function leaveMatch(

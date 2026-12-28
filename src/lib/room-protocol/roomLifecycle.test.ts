@@ -358,6 +358,25 @@ describe("joinAsGuest rematch-flag reset", () => {
     expect(deps.reconnectResetsRef.current.moveCount).toBe(-1);
   });
 
+  it("rejects an out-of-pattern roomId without constructing a RoomClient", () => {
+    const { deps } = lifecycleDeps({ current: false });
+    const connect = vi
+      .spyOn(RoomClient.prototype, "connect")
+      .mockResolvedValue(undefined as never);
+    for (const roomId of ["ab", "has space", "a/b/cd", "room!", "x".repeat(65)]) {
+      joinAsGuest(deps, roomId, "ws://127.0.0.1:1", "slot-token");
+      expect(deps.roomRef.current).toBeNull();
+      expect(deps.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          status: "error",
+          messageKey: "mm.enterRoom",
+          canRetryReconnect: false,
+        }),
+      );
+    }
+    expect(connect).not.toHaveBeenCalled();
+  });
+
   it("clears a stale pending-rematch flag on room entry", () => {
     const rematchPendingRef = { current: true };
     joinAsGuest(lifecycleDeps(rematchPendingRef).deps, "ROOM42", "ws://127.0.0.1:1");
