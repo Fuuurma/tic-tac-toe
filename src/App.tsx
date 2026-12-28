@@ -62,7 +62,12 @@ import {
   type ChallengeLink,
   type PuzzleIdentity,
 } from "@/lib/challengeLink";
-import { encodeMoveLink, NO_PLAY_LINK, readPlayLink, type PlayLink } from "@/lib/moveLink";
+import { encodeMoveLink, NO_PLAY_LINK, readPlayLink } from "@/lib/moveLink";
+import {
+  classifyBootRoute,
+  preferencesIdentity,
+  type PreferencesIdentity,
+} from "@/lib/bootRoute";
 import {
   clearOnlineSession,
   readOnlineSession,
@@ -126,25 +131,33 @@ function resumedGameSetup(session: OnlineSession): GameSetup {
   };
 }
 
-function resumedHostGameSetup(snapshot: HostSnapshot): GameSetup {
+function prefsIdentity(): PreferencesIdentity {
   const prefs = loadPreferences();
-  const color = prefs.color ?? PLAYER_CONFIG[PlayerSymbol.X].defaultColor;
-  return {
+  return preferencesIdentity({
     displayName: getOrCreateGuestIdentity().displayName,
-    color,
-    opponentColor:
-      prefs.opponentColor && prefs.opponentColor !== color
-        ? prefs.opponentColor
-        : oppositeColor(color),
-    playerShape:
-      prefs.playerShape ?? PLAYER_CONFIG[PlayerSymbol.X].defaultShape,
-    opponentShape:
-      prefs.opponentShape ?? PLAYER_CONFIG[PlayerSymbol.O].defaultShape,
+    defaultOpponentName: t("lobby.defaultAI"),
+    color: prefs.color,
+    opponentColor: prefs.opponentColor,
+    playerShape: prefs.playerShape,
+    opponentShape: prefs.opponentShape,
+    opponentName: prefs.opponentName,
+    aiDifficulty: prefs.aiDifficulty,
+  });
+}
+
+function resumedHostGameSetup(snapshot: HostSnapshot): GameSetup {
+  const identity = prefsIdentity();
+  return {
+    displayName: identity.displayName,
+    color: identity.color,
+    opponentColor: identity.opponentColor,
+    playerShape: identity.playerShape,
+    opponentShape: identity.opponentShape,
     gameMode: GameModes.ONLINE,
     variant: variantOf(snapshot.gameState),
     turnDurationMs: turnDurationOf(snapshot.gameState),
-    aiDifficulty: prefs.aiDifficulty ?? AI_Difficulty.NORMAL,
-    opponentName: prefs.opponentName ?? t("lobby.defaultAI"),
+    aiDifficulty: identity.aiDifficulty,
+    opponentName: identity.opponentName,
     opponentType: PlayerTypes.HUMAN,
     onlineRoomId: snapshot.roomId,
     onlineAction: "create",
@@ -153,29 +166,18 @@ function resumedHostGameSetup(snapshot: HostSnapshot): GameSetup {
 }
 
 function puzzleIdentity(): PuzzleIdentity {
-  const prefs = loadPreferences();
-  const playerColor = prefs.color ?? PLAYER_CONFIG[PlayerSymbol.X].defaultColor;
-  const opponentColor =
-    prefs.opponentColor && prefs.opponentColor !== playerColor
-      ? prefs.opponentColor
-      : oppositeColor(playerColor);
+  const identity = prefsIdentity();
   return {
-    displayName: getOrCreateGuestIdentity().displayName,
-    color: playerColor,
-    playerShape:
-      prefs.playerShape ?? PLAYER_CONFIG[PlayerSymbol.X].defaultShape,
-    opponentName: prefs.opponentName ?? t("lobby.defaultAI"),
-    opponentColor,
-    opponentShape:
-      prefs.opponentShape ?? PLAYER_CONFIG[PlayerSymbol.O].defaultShape,
+    displayName: identity.displayName,
+    color: identity.color,
+    playerShape: identity.playerShape,
+    opponentName: identity.opponentName,
+    opponentColor: identity.opponentColor,
+    opponentShape: identity.opponentShape,
   };
 }
 
 export default function App() {
-  const [roomInvite] = useState(() => {
-    if (typeof window === "undefined") return NO_ROOM_INVITE;
-    return readRoomInvite(window.location.search);
-  });
   const [challengeSearch] = useState(() => {
     if (typeof window === "undefined") return "";
     return window.location.search;
@@ -191,34 +193,40 @@ export default function App() {
     setSolverWasReady(solverReady);
     setChallengeLink(readChallengeLink(challengeSearch));
   }
-  const [playLink] = useState<PlayLink>(() => {
-    if (typeof window === "undefined") return NO_PLAY_LINK;
-    return readPlayLink(window.location.search);
-  });
-  const playArrived = playLink.kind !== "absent";
-  const [resumedSession] = useState<OnlineSession | null>(() => {
-    if (roomInvite.present || challengeArrived || playArrived || ONLINE_UNAVAILABLE) return null;
-    const session = readOnlineSession();
-    return session?.role === "guest" ? session : null;
-  });
-  const [resumedHost] = useState<HostSnapshot | null>(() => {
-    if (roomInvite.present || challengeArrived || playArrived || ONLINE_UNAVAILABLE || resumedSession) return null;
-    const snapshot = loadHostSnapshot();
-    return snapshot && snapshot.gameState.gameStatus !== GameStatus.COMPLETED
-      ? snapshot
-      : null;
-  });
-  const [resumedLocal, setResumedLocal] = useState<LocalGameSnapshot | null>(() => {
-    if (roomInvite.present || challengeArrived || playArrived || resumedSession || resumedHost) return null;
-    return loadLocalGameSnapshot();
-  });
+  const [boot] = useState(() =>
+    classifyBootRoute({
+      search: challengeSearch,
+      solverReady,
+      onlineAvailable: !ONLINE_UNAVAILABLE,
+      readRoomInvite,
+      readChallengeLink,
+      readPlayLink,
+      readOnlineSession,
+      loadHostSnapshot,
+      loadLocalGameSnapshot,
+      shouldShowOnboarding,
+    }),
+  );
+  const roomInvite =
+    boot.kind === "room-invite" || boot.kind === "challenge" || boot.kind === "play-link"
+      ? boot.roomInvite
+      : NO_ROOM_INVITE;
+  const playLink =
+    boot.kind === "room-invite" || boot.kind === "challenge" || boot.kind === "play-link"
+      ? boot.playLink
+      : NO_PLAY_LINK;
+  const resumedSession = boot.kind === "resume-guest" ? boot.session : null;
+  const resumedHost = boot.kind === "resume-host" ? boot.hostSnapshot : null;
+  const [resumedLocal, setResumedLocal] = useState<LocalGameSnapshot | null>(() =>
+    boot.kind === "resume-local" ? boot.localSnapshot : null,
+  );
   // Decided once, before anything below can create an identity. Someone
   // arriving on an invite link came to join a room, not to be walked through
   // the game; they can replay the tutorial from the lobby's help.
   const [view, setView] = useState<View>(() =>
-    resumedSession || resumedHost || resumedLocal
+    boot.kind === "resume-guest" || boot.kind === "resume-host" || boot.kind === "resume-local"
       ? "game"
-      : !roomInvite.present && !challengeArrived && !playArrived && shouldShowOnboarding()
+      : boot.kind === "onboarding"
         ? "onboarding"
         : "lobby",
   );
