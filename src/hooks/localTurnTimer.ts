@@ -1,8 +1,13 @@
-import { freezeRemaining, rebuildDeadline } from "@/game/turnClock";
+import { freezeRemaining, publishTurnTimeRemaining, rebuildDeadline } from "@/game/turnClock";
 import { applyMove, randomLegalMove, turnDurationOf } from "@/game/logic";
 import type { GameState, Move } from "@/game/logic";
 import { GameStatus, TURN_DURATION_MS } from "@/game/constants";
 import { t } from "@/i18n/language";
+
+export {
+  getTurnTimeRemainingForDisplay,
+  subscribeTurnTimeRemainingForDisplay,
+} from "@/game/turnClock";
 
 /**
  * Turn-clock controller for local play, extracted from useLocalGame
@@ -28,28 +33,6 @@ export interface LocalTurnTimerDeps {
    */
   pausedRef: { current: boolean };
   setGameState: (update: React.SetStateAction<GameState>, move?: Move) => void;
-}
-
-const displayRemainingByState = new WeakMap<GameState, number>();
-const displaySubscribers = new Set<(state: GameState) => void>();
-
-export function getTurnTimeRemainingForDisplay(state: GameState): number | undefined {
-  return displayRemainingByState.get(state) ?? state.turnTimeRemaining;
-}
-
-export function subscribeTurnTimeRemainingForDisplay(
-  listener: (state: GameState) => void,
-): () => void {
-  displaySubscribers.add(listener);
-  return () => {
-    displaySubscribers.delete(listener);
-  };
-}
-
-function publishTurnTimeRemaining(state: GameState, remaining: number) {
-  if (getTurnTimeRemainingForDisplay(state) === remaining) return;
-  displayRemainingByState.set(state, remaining);
-  for (const listener of [...displaySubscribers]) listener(state);
 }
 
 /** Stops the turn-clock interval (no-op when not running). */

@@ -1,4 +1,5 @@
 import { TURN_DURATION_MS } from "./constants";
+import type { GameState } from "./logic";
 
 /**
  * The turn clock's two arithmetic moves, in one place.
@@ -55,4 +56,26 @@ export function rebuildDeadline(
   budget: number = TURN_DURATION_MS,
 ): number {
   return now + (remaining ?? budget);
+}
+
+const displayRemainingByState = new WeakMap<GameState, number>();
+const displaySubscribers = new Set<(state: GameState) => void>();
+
+export function getTurnTimeRemainingForDisplay(state: GameState): number | undefined {
+  return displayRemainingByState.get(state) ?? state.turnTimeRemaining;
+}
+
+export function subscribeTurnTimeRemainingForDisplay(
+  listener: (state: GameState) => void,
+): () => void {
+  displaySubscribers.add(listener);
+  return () => {
+    displaySubscribers.delete(listener);
+  };
+}
+
+export function publishTurnTimeRemaining(state: GameState, remaining: number) {
+  if (getTurnTimeRemainingForDisplay(state) === remaining) return;
+  displayRemainingByState.set(state, remaining);
+  for (const listener of [...displaySubscribers]) listener(state);
 }

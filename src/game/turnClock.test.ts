@@ -1,6 +1,13 @@
 import { describe, it, expect } from "vitest";
 import { TURN_DURATION_MS } from "./constants";
-import { freezeRemaining, rebuildDeadline } from "./turnClock";
+import { freshGameState, type GameState } from "./logic";
+import {
+  freezeRemaining,
+  getTurnTimeRemainingForDisplay,
+  publishTurnTimeRemaining,
+  rebuildDeadline,
+  subscribeTurnTimeRemainingForDisplay,
+} from "./turnClock";
 
 // The turn clock's two conversions had been written out six times across the
 // peer timers, the local timer, the pause/resume path and two wire paths. The
@@ -51,5 +58,51 @@ describe("freeze then rebuild", () => {
     // Resume 30 seconds later: the budget is what was frozen, not what the
     // wall clock ate while paused.
     expect(rebuildDeadline(frozen, NOW + 31_000)).toBe(NOW + 36_000);
+  });
+});
+
+describe("turn time display store", () => {
+  it("reads the state's own remaining until a tick publishes one", () => {
+    const state = { ...freshGameState(), turnTimeRemaining: 4_200 };
+    expect(getTurnTimeRemainingForDisplay(state)).toBe(4_200);
+  });
+
+  it("publish notifies subscribers with the state and get returns the tick value", () => {
+    const state = freshGameState();
+    const seen: GameState[] = [];
+    const unsubscribe = subscribeTurnTimeRemainingForDisplay((s) => seen.push(s));
+
+    publishTurnTimeRemaining(state, 3_000);
+
+    expect(getTurnTimeRemainingForDisplay(state)).toBe(3_000);
+    expect(seen).toEqual([state]);
+
+    unsubscribe();
+    publishTurnTimeRemaining(state, 2_000);
+    expect(seen).toEqual([state]);
+    expect(getTurnTimeRemainingForDisplay(state)).toBe(2_000);
+  });
+
+  it("does not re-notify while the published value is unchanged", () => {
+    const state = { ...freshGameState(), turnTimeRemaining: 5_000 };
+    let calls = 0;
+    const unsubscribe = subscribeTurnTimeRemainingForDisplay(() => {
+      calls += 1;
+    });
+
+    publishTurnTimeRemaining(state, 4_000);
+    publishTurnTimeRemaining(state, 4_000);
+
+    expect(calls).toBe(1);
+    unsubscribe();
+  });
+
+  it("keys entries by state object so a fresh snapshot reads its own field", () => {
+    const first = { ...freshGameState(), turnTimeRemaining: 5_000 };
+    const second = { ...first };
+    publishTurnTimeRemaining(first, 1_000);
+
+    expect(getTurnTimeRemainingForDisplay(first)).toBe(1_000);
+    expect(getTurnTimeRemainingForDisplay(second)).toBe(5_000);
   });
 });

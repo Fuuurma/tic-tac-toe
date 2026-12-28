@@ -2,6 +2,10 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { GameStatus, PlayerSymbol } from "@/game/constants";
 import { freshGameState, makeMove } from "@/game/logic";
 import type { GameState } from "@/game/logic";
+import {
+  getTurnTimeRemainingForDisplay,
+  subscribeTurnTimeRemainingForDisplay,
+} from "@/game/turnClock";
 import type { PeerRoomState } from "./state";
 import {
   startTurnTimer,
@@ -125,6 +129,7 @@ describe("peer-room turnTimer", () => {
 
     // The forced move landed: X in the first free cell (Math.random=0).
     expect(deps.stateRef.current.board[0]).toBe(PlayerSymbol.X);
+    expect(deps.setStateCalls).toHaveLength(1);
     expect(deps.setStateCalls.at(-1)).toMatchObject({
       message: expect.stringContaining("ran out of time"),
     });
@@ -144,16 +149,26 @@ describe("peer-room turnTimer", () => {
   });
 
   it("a guest's expired turn freezes the display at 0 without a broadcast", () => {
-    const game = activeGame();
+    const game = activeGame({ turnTimeRemaining: 4_000 });
     const broadcasts: GameState[] = [];
     const deps = makeDeps(game, "guest", (g) => broadcasts.push(g));
-    startTurnTimer(deps);
-
-    vi.advanceTimersByTime(1000);
-
-    expect(deps.setStateCalls.at(-1)).toMatchObject({
-      gameState: expect.objectContaining({ turnTimeRemaining: 0 }),
+    const seen: Array<number | undefined> = [];
+    const unsubscribe = subscribeTurnTimeRemainingForDisplay((state) => {
+      seen.push(getTurnTimeRemainingForDisplay(state));
     });
+
+    try {
+      startTurnTimer(deps);
+      vi.advanceTimersByTime(1000);
+    } finally {
+      unsubscribe();
+    }
+
+    expect(deps.setStateCalls).toHaveLength(0);
+    expect(deps.stateRef.current).toBe(game);
+    expect(deps.stateRef.current.moveCount).toBe(0);
+    expect(getTurnTimeRemainingForDisplay(game)).toBe(0);
+    expect(seen).toEqual([0]);
     expect(broadcasts).toHaveLength(0);
     // Guests stop their clock after the freeze — only the host's clock
     // is authoritative.
@@ -194,13 +209,28 @@ describe("peer-room turnTimer", () => {
       turnTimeRemaining: 5000,
     });
     const deps = makeDeps(game, "host");
-    startTurnTimer(deps);
-
-    vi.advanceTimersByTime(1000);
-
-    expect(deps.setStateCalls.at(-1)).toMatchObject({
-      gameState: expect.objectContaining({ turnTimeRemaining: 4000 }),
+    const published: GameState[] = [];
+    const seen: Array<number | undefined> = [];
+    const unsubscribe = subscribeTurnTimeRemainingForDisplay((state) => {
+      published.push(state);
+      seen.push(getTurnTimeRemainingForDisplay(state));
     });
+
+    try {
+      startTurnTimer(deps);
+      vi.advanceTimersByTime(1000);
+      vi.advanceTimersByTime(1000);
+    } finally {
+      unsubscribe();
+    }
+
+    expect(deps.setStateCalls).toHaveLength(0);
+    expect(deps.roomRef.current.gameState).toBe(game);
+    expect(published).toHaveLength(2);
+    expect(published[0]).toBe(game);
+    expect(published[1]).toBe(game);
+    expect(seen).toEqual([4000, 3000]);
+    expect(getTurnTimeRemainingForDisplay(game)).toBe(3000);
   });
 
   it("drops the display write when the deadline moved underneath (stale-tick guard)", () => {
@@ -213,17 +243,14 @@ describe("peer-room turnTimer", () => {
     const deps = makeDeps(game, "guest");
     startTurnTimer(deps);
 
-    // The tick's captured deadline (stateRef) moves to a new snapshot,
-    // but the render state (setState's prev) still carries the OLD one —
-    // the updater's identity guard returns prev unchanged, so the
-    // display keeps its old clock instead of writing a number for a
-    // deadline the rendered frame never saw.
     deps.stateRef.current = { ...game, turnDeadlineAt: now + 9000 };
     deps.setStateCalls.length = 0;
 
     vi.advanceTimersByTime(1000);
 
     expect(deps.roomRef.current.gameState.turnTimeRemaining).toBe(5000);
+    expect(getTurnTimeRemainingForDisplay(game)).toBe(5000);
+    expect(getTurnTimeRemainingForDisplay(deps.stateRef.current)).toBe(8000);
   });
 });
 

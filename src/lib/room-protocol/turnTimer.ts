@@ -1,4 +1,4 @@
-import { freezeRemaining, rebuildDeadline } from "@/game/turnClock";
+import { freezeRemaining, publishTurnTimeRemaining, rebuildDeadline } from "@/game/turnClock";
 import { applyMove, isGameActive, randomLegalMove, turnDurationOf } from "@/game/logic";
 import type { GameState } from "@/game/logic";
 import { t } from "@/i18n/language";
@@ -55,11 +55,7 @@ export function startTurnTimer(deps: TurnTimerDeps) {
     const remaining = freezeRemaining(deadline, Date.now());
     if (remaining <= 0) {
       if (roleRef.current !== "host") {
-        setState((prev) =>
-          prev.gameState.turnDeadlineAt === deadline
-            ? { ...prev, gameState: { ...prev.gameState, turnTimeRemaining: 0 } }
-            : prev,
-        );
+        publishTurnTimeRemaining(current, 0);
         stopTurnTimer(deps);
         return;
       }
@@ -89,10 +85,6 @@ export function startTurnTimer(deps: TurnTimerDeps) {
 
     // Timer display is local state only. The deadline is part of the last
     // authoritative snapshot, so ticking no longer creates wire traffic.
-    setState((prev) =>
-      prev.gameState.turnDeadlineAt === deadline
-        ? { ...prev, gameState: { ...prev.gameState, turnTimeRemaining: remaining } }
-        : prev,
-    );
+    publishTurnTimeRemaining(current, remaining);
   }, 1000);
 }
