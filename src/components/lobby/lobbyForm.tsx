@@ -85,25 +85,22 @@ import { pickerTileClass } from "@/lib/pickerClasses";
 import { SymbolShapeRenderer } from "../game/symbolShapeRenderer";
 import { COLOR_BG_CLASSES, COLOR_MARK_TEXT } from "@/game/constants";
 
-const helpDrawerModule = import.meta.env.MODE === "test" ? await import("@/components/game/helpDrawer") : null;
-const preferencesSheetModule = import.meta.env.MODE === "test" ? await import("./preferencesSheet") : null;
-const settingsSheetModule = import.meta.env.MODE === "test" ? await import("./playerSettingsSheet") : null;
+const helpDrawerModule =
+  import.meta.env.MODE === "test" ? await import("@/components/game/helpDrawer") : null;
+const preferencesSheetModule =
+  import.meta.env.MODE === "test" ? await import("./preferencesSheet") : null;
+const settingsSheetModule =
+  import.meta.env.MODE === "test" ? await import("./playerSettingsSheet") : null;
 
-const HelpDrawer = lazy(() =>
-  helpDrawerModule
-    ? Promise.resolve({ default: helpDrawerModule.HelpDrawer })
-    : import("@/components/game/helpDrawer").then((m) => ({ default: m.HelpDrawer })),
-);
-const PreferencesSheet = lazy(() =>
-  preferencesSheetModule
-    ? Promise.resolve({ default: preferencesSheetModule.PreferencesSheet })
-    : import("./preferencesSheet").then((m) => ({ default: m.PreferencesSheet })),
-);
-const SettingsSheet = lazy(() =>
-  settingsSheetModule
-    ? Promise.resolve({ default: settingsSheetModule.SettingsSheet })
-    : import("./playerSettingsSheet").then((m) => ({ default: m.SettingsSheet })),
-);
+const HelpDrawer = helpDrawerModule
+  ? helpDrawerModule.HelpDrawer
+  : lazy(() => import("@/components/game/helpDrawer").then((m) => ({ default: m.HelpDrawer })));
+const PreferencesSheet = preferencesSheetModule
+  ? preferencesSheetModule.PreferencesSheet
+  : lazy(() => import("./preferencesSheet").then((m) => ({ default: m.PreferencesSheet })));
+const SettingsSheet = settingsSheetModule
+  ? settingsSheetModule.SettingsSheet
+  : lazy(() => import("./playerSettingsSheet").then((m) => ({ default: m.SettingsSheet })));
 
 export type { PlayerSettings } from "@/game/constants";
 export type SettingsTab = "player" | "opponent";
@@ -456,6 +453,12 @@ export function LobbyForm({ roomInvite, initialOnlineSetup, onStart, onReplayTut
   const [preferencesOpen, setPreferencesOpen] = useState(false);
   const [howToPlayOpen, setHowToPlayOpen] = useState(false);
   const [optionsOpen, setOptionsOpen] = useState(false);
+  const [everSettings, setEverSettings] = useState(false);
+  const [everPreferences, setEverPreferences] = useState(false);
+  const [everHowToPlay, setEverHowToPlay] = useState(false);
+  if (settingsOpen && !everSettings) setEverSettings(true);
+  if (preferencesOpen && !everPreferences) setEverPreferences(true);
+  if (howToPlayOpen && !everHowToPlay) setEverHowToPlay(true);
   const [moreModesOpen, setMoreModesOpen] = useState(false);
   const [phoneCustomSetupOpen, setPhoneCustomSetupOpen] = useState(Boolean(onlineDraft));
   const [friendChoiceOpen, setFriendChoiceOpen] = useState(false);
@@ -1092,42 +1095,46 @@ export function LobbyForm({ roomInvite, initialOnlineSetup, onStart, onReplayTut
         }}
       />
 
-      <Suspense fallback={null}>
-        <SettingsSheet
-          isOpen={settingsOpen}
-          gameMode={gameMode}
-          tab={settingsTab}
-          onTabChange={setSettingsTab}
-          player={playerSettings}
-          opponent={opponentSettings}
-          onPlayerChange={handlePlayerSettingsChange}
-          onOpponentChange={handleOpponentSettingsChange}
-          onClose={() => setSettingsOpen(false)}
-        />
-      </Suspense>
+      {(everSettings || settingsOpen) && (
+        <Suspense fallback={null}>
+          <SettingsSheet
+            isOpen={settingsOpen}
+            gameMode={gameMode}
+            tab={settingsTab}
+            onTabChange={setSettingsTab}
+            player={playerSettings}
+            opponent={opponentSettings}
+            onPlayerChange={handlePlayerSettingsChange}
+            onOpponentChange={handleOpponentSettingsChange}
+            onClose={() => setSettingsOpen(false)}
+          />
+        </Suspense>
+      )}
 
-      {/* App preferences: theme, language and the learning rows. A separate
-          surface from the player form above, which is a setup task. */}
-      <Suspense fallback={null}>
-        <PreferencesSheet
-          isOpen={preferencesOpen}
-          onClose={() => setPreferencesOpen(false)}
-          onHowToPlay={() => {
-            setPreferencesOpen(false);
-            setHowToPlayOpen(true);
-          }}
-        />
-      </Suspense>
+      {(everPreferences || preferencesOpen) && (
+        <Suspense fallback={null}>
+          <PreferencesSheet
+            isOpen={preferencesOpen}
+            onClose={() => setPreferencesOpen(false)}
+            onHowToPlay={() => {
+              setPreferencesOpen(false);
+              setHowToPlayOpen(true);
+            }}
+          />
+        </Suspense>
+      )}
 
-      <Suspense fallback={null}>
-        <HelpDrawer
-          isOpen={howToPlayOpen}
-          onClose={() => setHowToPlayOpen(false)}
-          onReplayTutorial={onReplayTutorial}
-          variant={payload.variant}
-          turnDurationMs={payload.turnDurationMs}
-        />
-      </Suspense>
+      {(everHowToPlay || howToPlayOpen) && (
+        <Suspense fallback={null}>
+          <HelpDrawer
+            isOpen={howToPlayOpen}
+            onClose={() => setHowToPlayOpen(false)}
+            onReplayTutorial={onReplayTutorial}
+            variant={payload.variant}
+            turnDurationMs={payload.turnDurationMs}
+          />
+        </Suspense>
+      )}
     </form>
   );
 }

@@ -28,18 +28,11 @@ import type { WaitPhase } from "@/lib/room-protocol/waitPhase";
 import { pickerTileClass } from "@/lib/pickerClasses";
 import type { PlayerSettings } from "@/game/constants";
 
-const helpDrawerModule = import.meta.env.MODE === "test" ? await import("./helpDrawer") : null;
-const preferencesSheetModule = import.meta.env.MODE === "test" ? await import("@/components/lobby/preferencesSheet") : null;
-
 const HelpDrawer = lazy(() =>
-  helpDrawerModule
-    ? Promise.resolve({ default: helpDrawerModule.HelpDrawer })
-    : import("./helpDrawer").then((m) => ({ default: m.HelpDrawer })),
+  import("./helpDrawer").then((m) => ({ default: m.HelpDrawer })),
 );
 const PreferencesSheet = lazy(() =>
-  preferencesSheetModule
-    ? Promise.resolve({ default: preferencesSheetModule.PreferencesSheet })
-    : import("@/components/lobby/preferencesSheet").then((m) => ({ default: m.PreferencesSheet })),
+  import("@/components/lobby/preferencesSheet").then((m) => ({ default: m.PreferencesSheet })),
 );
 
 /**
@@ -332,6 +325,10 @@ export function QueueWarmup({
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [howToPlayOpen, setHowToPlayOpen] = useState(false);
   const [panelPaused, setPanelPaused] = useState(false);
+  const [everSettings, setEverSettings] = useState(false);
+  const [everHowToPlay, setEverHowToPlay] = useState(false);
+  if (settingsOpen && !everSettings) setEverSettings(true);
+  if (howToPlayOpen && !everHowToPlay) setEverHowToPlay(true);
   const hidden = useDocumentHidden();
   useEffect(() => {
     setPaused(handoff || settingsOpen || howToPlayOpen || panelPaused || hidden);
@@ -374,29 +371,31 @@ export function QueueWarmup({
           </div>
         )}
       </div>
-      {/* Warm-up is a local vs-Computer game: identity is the one chosen in
-          the lobby, so this surface offers app preferences only. */}
-      <Suspense fallback={null}>
-        <PreferencesSheet
-          inMatch
-          isOpen={settingsOpen}
-          onClose={() => setSettingsOpen(false)}
-          onHowToPlay={() => {
-            setSettingsOpen(false);
-            setHowToPlayOpen(true);
-          }}
-        />
-      </Suspense>
+      {(everSettings || settingsOpen) && (
+        <Suspense fallback={null}>
+          <PreferencesSheet
+            inMatch
+            isOpen={settingsOpen}
+            onClose={() => setSettingsOpen(false)}
+            onHowToPlay={() => {
+              setSettingsOpen(false);
+              setHowToPlayOpen(true);
+            }}
+          />
+        </Suspense>
+      )}
 
-      <Suspense fallback={null}>
-        <HelpDrawer
-          inline
-          variant={variantOf(gameState)}
-          isOpen={howToPlayOpen}
-          onClose={() => setHowToPlayOpen(false)}
-          turnDurationMs={turnDurationOf(gameState)}
-        />
-      </Suspense>
+      {(everHowToPlay || howToPlayOpen) && (
+        <Suspense fallback={null}>
+          <HelpDrawer
+            inline
+            variant={variantOf(gameState)}
+            isOpen={howToPlayOpen}
+            onClose={() => setHowToPlayOpen(false)}
+            turnDurationMs={turnDurationOf(gameState)}
+          />
+        </Suspense>
+      )}
     </>
   );
 }

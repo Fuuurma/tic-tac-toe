@@ -42,24 +42,14 @@ import { saveDisplayName } from "@/lib/identity";
 import { loadPreferences, savePreferences } from "@/lib/preferences";
 import type { PlayerSettings } from "@/game/constants";
 
-const helpDrawerModule = import.meta.env.MODE === "test" ? await import("@/components/game/helpDrawer") : null;
-const preferencesSheetModule = import.meta.env.MODE === "test" ? await import("@/components/lobby/preferencesSheet") : null;
-const settingsSheetModule = import.meta.env.MODE === "test" ? await import("@/components/lobby/playerSettingsSheet") : null;
-
 const HelpDrawer = lazy(() =>
-  helpDrawerModule
-    ? Promise.resolve({ default: helpDrawerModule.HelpDrawer })
-    : import("@/components/game/helpDrawer").then((m) => ({ default: m.HelpDrawer })),
+  import("@/components/game/helpDrawer").then((m) => ({ default: m.HelpDrawer })),
 );
 const PreferencesSheet = lazy(() =>
-  preferencesSheetModule
-    ? Promise.resolve({ default: preferencesSheetModule.PreferencesSheet })
-    : import("@/components/lobby/preferencesSheet").then((m) => ({ default: m.PreferencesSheet })),
+  import("@/components/lobby/preferencesSheet").then((m) => ({ default: m.PreferencesSheet })),
 );
 const SettingsSheet = lazy(() =>
-  settingsSheetModule
-    ? Promise.resolve({ default: settingsSheetModule.SettingsSheet })
-    : import("@/components/lobby/playerSettingsSheet").then((m) => ({ default: m.SettingsSheet })),
+  import("@/components/lobby/playerSettingsSheet").then((m) => ({ default: m.SettingsSheet })),
 );
 import { QueueStrip, QueueWarmup, WarmupInvite } from "./queuePlay";
 import { waitPhase, type WaitPhase } from "@/lib/room-protocol/waitPhase";
@@ -1189,57 +1179,75 @@ function OnlineSheets({
   setPreferencesOpen: (open: boolean) => void;
   setHowToPlayOpen: (open: boolean) => void;
 }) {
+  const [everSettings, setEverSettings] = useState(false);
+  const [everPreferences, setEverPreferences] = useState(false);
+  const [everHowToPlay, setEverHowToPlay] = useState(false);
+  if (settingsOpen && !everSettings) setEverSettings(true);
+  if (preferencesOpen && !everPreferences) setEverPreferences(true);
+  if (howToPlayOpen && !everHowToPlay) setEverHowToPlay(true);
   return (
-    <Suspense fallback={null}>
-      <SettingsSheet
-        isOpen={settingsOpen && peer.state.role === "host"}
-        gameMode={GameModes.ONLINE}
-        tab="player"
-        onTabChange={() => undefined}
-        player={pendingPlayerSettings}
-        opponent={{
-          opponentName: t("settings.opponentFallback"),
-          opponentColor: Color.GRAY,
-          opponentShape: SymbolShape.O,
-          opponentType: PlayerTypes.HUMAN,
-          aiDifficulty: AI_Difficulty.EASY,
-        }}
-        onPlayerChange={setPendingPlayerSettings}
-        onOpponentChange={() => undefined}
-        onClose={() => {
-          if (peer.state.role === "host") {
-            peer.updatePendingSettings({
-              displayName: pendingPlayerSettings.displayName,
-              color: pendingPlayerSettings.color,
-              playerShape: pendingPlayerSettings.playerShape,
-            });
-            saveDisplayName(pendingPlayerSettings.displayName);
-            savePreferences({
-              color: pendingPlayerSettings.color,
-              playerShape: pendingPlayerSettings.playerShape,
-            });
-          }
-          setSettingsOpen(false);
-        }}
-      />
+    <>
+      {(everSettings || settingsOpen) && (
+        <Suspense fallback={null}>
+          <SettingsSheet
+            isOpen={settingsOpen && peer.state.role === "host"}
+            gameMode={GameModes.ONLINE}
+            tab="player"
+            onTabChange={() => undefined}
+            player={pendingPlayerSettings}
+            opponent={{
+              opponentName: t("settings.opponentFallback"),
+              opponentColor: Color.GRAY,
+              opponentShape: SymbolShape.O,
+              opponentType: PlayerTypes.HUMAN,
+              aiDifficulty: AI_Difficulty.EASY,
+            }}
+            onPlayerChange={setPendingPlayerSettings}
+            onOpponentChange={() => undefined}
+            onClose={() => {
+              if (peer.state.role === "host") {
+                peer.updatePendingSettings({
+                  displayName: pendingPlayerSettings.displayName,
+                  color: pendingPlayerSettings.color,
+                  playerShape: pendingPlayerSettings.playerShape,
+                });
+                saveDisplayName(pendingPlayerSettings.displayName);
+                savePreferences({
+                  color: pendingPlayerSettings.color,
+                  playerShape: pendingPlayerSettings.playerShape,
+                });
+              }
+              setSettingsOpen(false);
+            }}
+          />
+        </Suspense>
+      )}
 
-      <PreferencesSheet
-        inMatch
-        isOpen={preferencesOpen}
-        onClose={() => setPreferencesOpen(false)}
-        onHowToPlay={() => {
-          setPreferencesOpen(false);
-          setHowToPlayOpen(true);
-        }}
-      />
-      <HelpDrawer
-        inline
-        variant={variantOf(peer.state.gameState)}
-        isOpen={howToPlayOpen}
-        onClose={() => setHowToPlayOpen(false)}
-        turnDurationMs={turnDurationOf(peer.state.gameState)}
-      />
-    </Suspense>
+      {(everPreferences || preferencesOpen) && (
+        <Suspense fallback={null}>
+          <PreferencesSheet
+            inMatch
+            isOpen={preferencesOpen}
+            onClose={() => setPreferencesOpen(false)}
+            onHowToPlay={() => {
+              setPreferencesOpen(false);
+              setHowToPlayOpen(true);
+            }}
+          />
+        </Suspense>
+      )}
+      {(everHowToPlay || howToPlayOpen) && (
+        <Suspense fallback={null}>
+          <HelpDrawer
+            inline
+            variant={variantOf(peer.state.gameState)}
+            isOpen={howToPlayOpen}
+            onClose={() => setHowToPlayOpen(false)}
+            turnDurationMs={turnDurationOf(peer.state.gameState)}
+          />
+        </Suspense>
+      )}
+    </>
   );
 }
 

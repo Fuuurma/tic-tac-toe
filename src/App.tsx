@@ -443,6 +443,12 @@ function LocalGameSurface({
   const [preferencesOpen, setPreferencesOpen] = useState(false);
   const [settingsTab, setSettingsTab] = useState<SettingsTab>("player");
   const [howToPlayOpen, setHowToPlayOpen] = useState(false);
+  const [everSettings, setEverSettings] = useState(false);
+  const [everPreferences, setEverPreferences] = useState(false);
+  const [everHowToPlay, setEverHowToPlay] = useState(false);
+  if (settingsOpen && !everSettings) setEverSettings(true);
+  if (preferencesOpen && !everPreferences) setEverPreferences(true);
+  if (howToPlayOpen && !everHowToPlay) setEverHowToPlay(true);
   const [confirmMoves, setConfirmMoves] = useState(false);
 
   // Settings edits made mid-game persist like lobby edits do, so the next
@@ -721,43 +727,49 @@ function LocalGameSurface({
           onCancelSelection={cancelSelection}
         />
       </div>
-      <Suspense fallback={null}>
-        <HelpDrawer
-          variant={variantOf(gameState)}
-          inline
-          isOpen={howToPlayOpen}
-          onClose={() => setHowToPlayOpen(false)}
-          turnDurationMs={turnDurationOf(gameState)}
-        />
-      </Suspense>
-      <Suspense fallback={null}>
-        <SettingsSheet
-          isOpen={settingsOpen}
-          gameMode={config.gameMode as typeof GameModes.VS_COMPUTER | typeof GameModes.VS_FRIEND}
-          tab={settingsTab}
-          onTabChange={setSettingsTab}
-          player={playerSettings}
-          opponent={opponentSettings}
-          onPlayerChange={handlePlayerSettingsChange}
-          onOpponentChange={handleOpponentSettingsChange}
-          onClose={() => setSettingsOpen(false)}
-        />
-      </Suspense>
+      {(everHowToPlay || howToPlayOpen) && (
+        <Suspense fallback={null}>
+          <HelpDrawer
+            variant={variantOf(gameState)}
+            inline
+            isOpen={howToPlayOpen}
+            onClose={() => setHowToPlayOpen(false)}
+            turnDurationMs={turnDurationOf(gameState)}
+          />
+        </Suspense>
+      )}
+      {(everSettings || settingsOpen) && (
+        <Suspense fallback={null}>
+          <SettingsSheet
+            isOpen={settingsOpen}
+            gameMode={config.gameMode as typeof GameModes.VS_COMPUTER | typeof GameModes.VS_FRIEND}
+            tab={settingsTab}
+            onTabChange={setSettingsTab}
+            player={playerSettings}
+            opponent={opponentSettings}
+            onPlayerChange={handlePlayerSettingsChange}
+            onOpponentChange={handleOpponentSettingsChange}
+            onClose={() => setSettingsOpen(false)}
+          />
+        </Suspense>
+      )}
 
-      <Suspense fallback={null}>
-        <PreferencesSheet
-          inMatch
-          moveConfirmation={gameState.gameMode === GameModes.VS_FRIEND && gameState.turnDurationMs === null
-            ? { enabled: confirmMoves, onChange: setConfirmMoves }
-            : undefined}
-          isOpen={preferencesOpen}
-          onClose={() => setPreferencesOpen(false)}
-          onHowToPlay={() => {
-            setPreferencesOpen(false);
-            setHowToPlayOpen(true);
-          }}
-        />
-      </Suspense>
+      {(everPreferences || preferencesOpen) && (
+        <Suspense fallback={null}>
+          <PreferencesSheet
+            inMatch
+            moveConfirmation={gameState.gameMode === GameModes.VS_FRIEND && gameState.turnDurationMs === null
+              ? { enabled: confirmMoves, onChange: setConfirmMoves }
+              : undefined}
+            isOpen={preferencesOpen}
+            onClose={() => setPreferencesOpen(false)}
+            onHowToPlay={() => {
+              setPreferencesOpen(false);
+              setHowToPlayOpen(true);
+            }}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }
