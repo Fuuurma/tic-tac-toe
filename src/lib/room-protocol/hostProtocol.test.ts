@@ -219,6 +219,70 @@ describe("handleHostMessage sync_request (DST-04 reconnect contract)", () => {
     expect(deps.reconnectResetsRef.current.moveCount).toBe(-1);
   });
 
+  it("a mid-game join resync resets the clock to the room's chosen duration", () => {
+    const game: GameState = {
+      ...freshGameState(),
+      gameStatus: GameStatus.ACTIVE,
+      moveCount: 2,
+      turnDurationMs: 20_000,
+      turnTimeRemaining: 1_000,
+      turnDeadlineAt: Date.now() - 5_000,
+    };
+    const { deps } = makeDeps(game);
+    const before = Date.now();
+
+    handleHostMessage(deps, {
+      type: "join",
+      displayName: "guest",
+      guestId: "g-1",
+      protocolVersion: 2,
+    });
+
+    const reconciled = deps.stateRef.current;
+    expect(reconciled.turnTimeRemaining).toBe(20_000);
+    expect(reconciled.turnDeadlineAt).toBeGreaterThanOrEqual(before + 20_000);
+    expect(reconciled.turnDeadlineAt).toBeLessThanOrEqual(
+      Date.now() + 20_000 + 500,
+    );
+    expect(deps.reconnectResetsRef.current.moveCount).toBe(2);
+
+    const send = deps.roomRef.current!.send as ReturnType<typeof vi.fn>;
+    const joined = send.mock.calls[0][0] as { type: string; gameState: GameState };
+    expect(joined.type).toBe("joined");
+    expect(joined.gameState.turnTimeRemaining).toBeGreaterThan(TURN_DURATION_MS);
+    expect(joined.gameState.turnTimeRemaining).toBeLessThanOrEqual(20_000);
+
+    const firstDeadline = reconciled.turnDeadlineAt;
+    handleHostMessage(deps, {
+      type: "join",
+      displayName: "guest",
+      guestId: "g-1",
+      protocolVersion: 2,
+    });
+    expect(deps.stateRef.current.turnDeadlineAt).toBe(firstDeadline);
+  });
+
+  it("a mid-game join resync leaves a clockless room clock-free", () => {
+    const game: GameState = {
+      ...freshGameState(),
+      gameStatus: GameStatus.ACTIVE,
+      moveCount: 2,
+      turnDurationMs: null,
+    };
+    const { deps } = makeDeps(game);
+
+    handleHostMessage(deps, {
+      type: "join",
+      displayName: "guest",
+      guestId: "g-1",
+      protocolVersion: 2,
+    });
+
+    expect(deps.stateRef.current.turnDurationMs).toBeNull();
+    expect(deps.stateRef.current.turnTimeRemaining).toBeUndefined();
+    expect(deps.stateRef.current.turnDeadlineAt).toBeUndefined();
+  });
+
   it("replies once the game is COMPLETED — the pull is the terminal catch-up", () => {
     // A guest that missed the terminal broadcast (dropped join resync)
     // has no other way to learn the game ended — refusing the pull

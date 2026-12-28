@@ -4,9 +4,8 @@ import {
   PlayerSymbol,
   oppositeSymbol,
   randomPlayerSymbol,
-  TURN_DURATION_MS,
 } from "@/game/constants";
-import { createInitialGameState, isGameActive, variantOf } from "@/game/logic";
+import { createInitialGameState, isGameActive, turnDurationOf, variantOf } from "@/game/logic";
 import type { GameState } from "@/game/logic";
 import { toWireGameState } from "@/lib/peer.wire";
 import { applyAuthorizedMove, applyForfeitIfActive, applyHostGuestJoin, isLegacyProtocolRoom } from "@/lib/peer.apply";
@@ -45,6 +44,21 @@ export const SYNC_REPLY_COOLDOWN_MS = 1_000;
 export const disarmSyncReplyThrottle = (ref: { current: number }) => {
   ref.current = performance.now() - SYNC_REPLY_COOLDOWN_MS;
 };
+
+export function reconnectResetState(
+  current: GameState,
+  reconnectResets: { current: { moveCount: number } },
+): GameState {
+  const fullResetAllowed = reconnectResets.current.moveCount !== current.moveCount;
+  reconnectResets.current.moveCount = current.moveCount;
+  const turnDurationMs = turnDurationOf(current);
+  if (turnDurationMs === null || !fullResetAllowed) return current;
+  return {
+    ...current,
+    turnTimeRemaining: turnDurationMs,
+    turnDeadlineAt: Date.now() + turnDurationMs,
+  };
+}
 
 export interface HostProtocolDeps {
   stateRef: { current: GameState };
@@ -298,16 +312,7 @@ export function handleHostMessage(deps: HostProtocolDeps, message: PeerMessage) 
         isGameActive(hostGameState) &&
         !pausedRef.current
       ) {
-        const fullResetAllowed =
-          reconnectResetsRef.current.moveCount !== hostGameState.moveCount;
-        reconnectResetsRef.current.moveCount = hostGameState.moveCount;
-        if (fullResetAllowed) {
-          hostGameState = {
-            ...hostGameState,
-            turnTimeRemaining: TURN_DURATION_MS,
-            turnDeadlineAt: Date.now() + TURN_DURATION_MS,
-          };
-        }
+        hostGameState = reconnectResetState(hostGameState, reconnectResetsRef);
       }
       const wireGameState = toGuestWireState(deps, hostGameState);
       stateRef.current = hostGameState;

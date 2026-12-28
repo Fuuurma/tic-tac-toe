@@ -2,7 +2,6 @@ import { rebuildDeadline } from "@/game/turnClock";
 import {
   GameStatus,
   HOST_ABSENT_TIMEOUT_MS,
-  TURN_DURATION_MS,
   PlayerSymbol,
   oppositeSymbol,
 } from "@/game/constants";
@@ -12,6 +11,7 @@ import { PEER_MAX_ERROR_LENGTH } from "@/lib/peer.wire";
 import { applyForfeitIfActive, peerLeftMessageKey } from "@/lib/peer.apply";
 import type { RoomClient } from "@/lib/roomClient";
 import { reportError } from "@/lib/errorReporting";
+import { reconnectResetState } from "./hostProtocol";
 import { clearWaitingForHostDeadline, leaveRoom } from "./roomLifecycle";
 import { clearedMessage, keyedMessage } from "./messageI18n";
 import type { PeerRole } from "./state";
@@ -134,21 +134,6 @@ function firstSnapshotPending(deps: RelayEventDeps): boolean {
     deps.roleRef.current === "guest" &&
     deps.stateRef.current.gameStatus === GameStatus.WAITING
   );
-}
-
-function reconnectResetState(
-  current: GameState,
-  reconnectResets: { current: { moveCount: number } },
-): GameState {
-  const fullResetAllowed = reconnectResets.current.moveCount !== current.moveCount;
-  reconnectResets.current.moveCount = current.moveCount;
-  if (!fullResetAllowed) return current;
-  const turnDurationMs = turnDurationOf(current) ?? TURN_DURATION_MS;
-  return {
-    ...current,
-    turnTimeRemaining: turnDurationMs,
-    turnDeadlineAt: Date.now() + turnDurationMs,
-  };
 }
 
 /** Handles one relay lifecycle event (routed by type in buildRoomClient). */
