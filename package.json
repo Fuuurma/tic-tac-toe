@@ -17,7 +17,7 @@
     "test:watch": "vitest",
     "test:e2e": "VITE_MATCHMAKING_URL=http://127.0.0.1:8787 pnpm build && VITE_MATCHMAKING_URL=http://127.0.0.1:8787 playwright test",
     "check": "pnpm lint && pnpm test && pnpm test:e2e",
-    "deploy:check": "pnpm build && node scripts/deploy-check.mjs",
+    "deploy:check": "pnpm build && node scripts/deploy-check.mjs && wrangler pages functions build --outdir .wrangler/check",
     "deploy": "CF_PAGES=1 pnpm deploy:check && wrangler pages deploy dist"
   },
   "dependencies": {

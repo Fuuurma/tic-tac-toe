@@ -161,15 +161,15 @@ describe("ogPreview handler pass-through", () => {
 });
 
 describe("ogPreview per-link rewrites", () => {
-  it("names the side to move and forced win for a puzzle link", async () => {
+  it("names the side to move without predicting the result for a puzzle link", async () => {
     const code = puzzleCodeFor([1, 0, 3, 2]);
     const { response } = await runHandler(
       `https://example.test/?puzzle=${encodeURIComponent(code)}`,
     );
     const body = await response.text();
-    expect(ogTitleOf(body)).toBe("Puzzle: X to move can force a win");
-    expect(ogDescriptionOf(body)).toContain("forced win");
-    expect(body).toContain('name="twitter:title" content="Puzzle: X to move can force a win"');
+    expect(ogTitleOf(body)).toBe("Puzzle: X to move");
+    expect(ogDescriptionOf(body)).not.toContain("forced win");
+    expect(body).toContain('name="twitter:title" content="Puzzle: X to move"');
     expect(response.headers.get("cache-control")).toBe(
       "public, max-age=3600",
     );
@@ -182,7 +182,7 @@ describe("ogPreview per-link rewrites", () => {
       `https://example.test/?puzzle=${encodeURIComponent(code)}`,
     );
     expect(ogTitleOf(await response.text())).toBe(
-      "Puzzle: O to move can force a win",
+      "Puzzle: O to move",
     );
   });
 
@@ -213,7 +213,7 @@ describe("ogPreview per-link rewrites", () => {
       );
       const body = await response.text();
       expect(ogTitleOf(body), variant).toBe(
-        `Analysis position: ${labels[variant]} variant, X to move`,
+        `Shared position: ${labels[variant]} variant, X to move`,
       );
       expect(ogDescriptionOf(body), variant).toContain(labels[variant]);
     }
@@ -330,7 +330,7 @@ describe("ogPreview hostile and oversized params", () => {
     const url = `https://example.test/?position=${encodeURIComponent(code)}&variant=${encodeURIComponent(HOSTILE)}`;
     const { response } = await runHandler(url);
     const body = await response.text();
-    expect(ogTitleOf(body)).toContain("Analysis position");
+    expect(ogTitleOf(body)).toContain("Shared position");
     expect(body).not.toContain("alert(1)");
     expect(body).not.toContain(HOSTILE);
   });
@@ -365,7 +365,7 @@ describe("ogPreview hostile and oversized params", () => {
         `https://example.test/?puzzle=${encodeURIComponent(puzzle)}&position=${encodeURIComponent(position)}`,
       ),
     );
-    expect(preview?.title).toBe("Puzzle: X to move can force a win");
+    expect(preview?.title).toBe("Puzzle: X to move");
   });
 });
 

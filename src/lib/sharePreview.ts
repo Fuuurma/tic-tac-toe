@@ -47,8 +47,8 @@ const previewPosition = (raw: string): SharePreview | null => {
     const marks = setup.xQueue.length + setup.oQueue.length;
     const label = VARIANT_LABEL[setup.variant];
     return {
-      title: `Analysis position: ${label} variant, ${setup.sideToMove} to move`,
-      description: `${markPhrase(marks)} on the board. Open this ${label} position in the analysis lab.`,
+      title: `Shared position: ${label} variant, ${setup.sideToMove} to move`,
+      description: `${markPhrase(marks)} on the board. ${label} rules apply.`,
     };
   } catch {
     return null;
@@ -222,8 +222,8 @@ const previewPuzzle = (raw: string): SharePreview | null => {
       state.moves[PlayerSymbol.X].length +
       state.moves[PlayerSymbol.O].length;
     return {
-      title: `Puzzle: ${side} to move can force a win`,
-      description: `A Vanish puzzle with ${markPhrase(marks)} on the board. ${side} to move has a forced win — open it to find the winning move.`,
+      title: `Puzzle: ${side} to move`,
+      description: `A Vanish puzzle with ${markPhrase(marks)} on the board. What would you play as ${side}?`,
     };
   } catch {
     return null;
