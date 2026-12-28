@@ -79,6 +79,7 @@ import {
   clearLocalGameSnapshot,
   loadLocalGameSnapshot,
   saveLocalGameSnapshot,
+  saveLocalGameSnapshotOnDisplayTicks,
   type LocalGameSnapshot,
 } from "@/lib/localGameSnapshot";
 import { getOrCreateGuestIdentity, saveDisplayName } from "@/lib/identity";
@@ -419,6 +420,9 @@ function GameView({
   );
 }
 
+const isResumableLocalState = (state: GameState): boolean =>
+  state.gameStatus === GameStatus.ACTIVE && state.moveCount > 0;
+
 function LocalGameSurface({
   config,
   resumeLocal,
@@ -541,20 +545,32 @@ function LocalGameSurface({
   );
   const challenge = useChallenge(gameState, config.challenge === true);
 
+  const snapshotFor = useCallback(
+    (state: GameState): LocalGameSnapshot => ({
+      version: 1,
+      savedAtIso: localIsoDate(),
+      setup: config,
+      humanSymbol,
+      gameState: state,
+    }),
+    [config, humanSymbol],
+  );
+
   useEffect(() => {
     if (sharedPuzzle) return;
-    if (gameState.gameStatus === GameStatus.ACTIVE && gameState.moveCount > 0) {
-      saveLocalGameSnapshot({
-        version: 1,
-        savedAtIso: localIsoDate(),
-        setup: config,
-        humanSymbol,
-        gameState,
-      });
+    if (isResumableLocalState(gameState)) {
+      saveLocalGameSnapshot(snapshotFor(gameState));
     } else {
       clearLocalGameSnapshot();
     }
-  }, [sharedPuzzle, config, gameState, humanSymbol]);
+  }, [sharedPuzzle, gameState, snapshotFor]);
+
+  useEffect(() => {
+    if (sharedPuzzle) return;
+    return saveLocalGameSnapshotOnDisplayTicks((state) =>
+      isResumableLocalState(state) ? snapshotFor(state) : null,
+    );
+  }, [sharedPuzzle, snapshotFor]);
 
   const challengeWon =
     config.challenge === true &&

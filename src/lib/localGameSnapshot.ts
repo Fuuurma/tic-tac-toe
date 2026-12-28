@@ -17,6 +17,7 @@ import {
 import { turnDurationOf, type GameState } from "@/game/logic";
 import { isRivalLevel } from "@/game/rival";
 import { freezeRemaining, rebuildDeadline } from "@/game/turnClock";
+import { subscribeTurnTimeRemainingForDisplay } from "@/hooks/localTurnTimer";
 import { getBrowserSessionStorage } from "@/lib/storage";
 
 export interface LocalGameSnapshot {
@@ -308,6 +309,18 @@ export function saveLocalGameSnapshot(
   } catch {
     return;
   }
+}
+
+export function saveLocalGameSnapshotOnDisplayTicks(
+  getSnapshot: (state: GameState) => LocalGameSnapshot | null,
+  storage: Storage | null = getBrowserSessionStorage(),
+): () => void {
+  return subscribeTurnTimeRemainingForDisplay((state) => {
+    const snapshot = getSnapshot(state);
+    if (snapshot !== null) {
+      saveLocalGameSnapshot(snapshot, storage);
+    }
+  });
 }
 
 export function loadLocalGameSnapshot(

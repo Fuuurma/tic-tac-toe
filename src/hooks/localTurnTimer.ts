@@ -31,13 +31,15 @@ export interface LocalTurnTimerDeps {
 }
 
 const displayRemainingByState = new WeakMap<GameState, number>();
-const displaySubscribers = new Set<() => void>();
+const displaySubscribers = new Set<(state: GameState) => void>();
 
 export function getTurnTimeRemainingForDisplay(state: GameState): number | undefined {
   return displayRemainingByState.get(state) ?? state.turnTimeRemaining;
 }
 
-export function subscribeTurnTimeRemainingForDisplay(listener: () => void): () => void {
+export function subscribeTurnTimeRemainingForDisplay(
+  listener: (state: GameState) => void,
+): () => void {
   displaySubscribers.add(listener);
   return () => {
     displaySubscribers.delete(listener);
@@ -47,7 +49,7 @@ export function subscribeTurnTimeRemainingForDisplay(listener: () => void): () =
 function publishTurnTimeRemaining(state: GameState, remaining: number) {
   if (getTurnTimeRemainingForDisplay(state) === remaining) return;
   displayRemainingByState.set(state, remaining);
-  for (const listener of [...displaySubscribers]) listener();
+  for (const listener of [...displaySubscribers]) listener(state);
 }
 
 /** Stops the turn-clock interval (no-op when not running). */

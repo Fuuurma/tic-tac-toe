@@ -1,6 +1,6 @@
 "@vitest-environment jsdom";
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   AI_Difficulty,
   Color,
@@ -25,8 +25,14 @@ import {
   loadLocalGameSnapshot,
   restoreLocalGameClock,
   saveLocalGameSnapshot,
+  saveLocalGameSnapshotOnDisplayTicks,
   type LocalGameSnapshot,
 } from "./localGameSnapshot";
+import {
+  startLocalTurnTimer,
+  stopLocalTurnTimer,
+  type LocalTurnTimerDeps,
+} from "@/hooks/localTurnTimer";
 
 function fakeStorage() {
   const data = new Map<string, string>();
@@ -378,6 +384,86 @@ describe("localGameSnapshot", () => {
         String(rivalLevel),
       ).toBeNull();
       expect(storage.getItem(LOCAL_GAME_SNAPSHOT_STORAGE_KEY)).toBeNull();
+    }
+  });
+
+  it("re-saves on display ticks so a mid-turn refresh keeps the time left", () => {
+    vi.useFakeTimers();
+    try {
+      const { storage } = fakeStorage();
+      const state: GameState = {
+        ...activeState(),
+        turnDurationMs: TURN_DURATION_MS,
+        turnTimeRemaining: TURN_DURATION_MS,
+        turnDeadlineAt: Date.now() + TURN_DURATION_MS,
+      };
+      const deps: LocalTurnTimerDeps = {
+        stateRef: { current: state },
+        tickRef: { current: null },
+        pausedRef: { current: false },
+        setGameState: vi.fn(),
+      };
+      startLocalTurnTimer(deps);
+      const unsubscribe = saveLocalGameSnapshotOnDisplayTicks(
+        (tickState) => ({
+          version: 1,
+          savedAtIso: localIsoDate(),
+          setup: setupFixture(),
+          humanSymbol: PlayerSymbol.X,
+          gameState: tickState,
+        }),
+        storage,
+      );
+      try {
+        vi.advanceTimersByTime(4_000);
+
+        const loaded = loadLocalGameSnapshot(localIsoDate(), storage);
+        expect(loaded?.gameState.turnTimeRemaining).toBe(
+          TURN_DURATION_MS - 4_000,
+        );
+        const restored = restoreLocalGameClock(loaded!.gameState, Date.now());
+        expect(restored.turnDeadlineAt).toBe(
+          Date.now() + TURN_DURATION_MS - 4_000,
+        );
+      } finally {
+        unsubscribe();
+        stopLocalTurnTimer(deps);
+      }
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("writes nothing on a tick the snapshot builder declines", () => {
+    vi.useFakeTimers();
+    try {
+      const { storage } = fakeStorage();
+      const state: GameState = {
+        ...activeState(),
+        turnDurationMs: TURN_DURATION_MS,
+        turnTimeRemaining: TURN_DURATION_MS,
+        turnDeadlineAt: Date.now() + TURN_DURATION_MS,
+      };
+      const deps: LocalTurnTimerDeps = {
+        stateRef: { current: state },
+        tickRef: { current: null },
+        pausedRef: { current: false },
+        setGameState: vi.fn(),
+      };
+      startLocalTurnTimer(deps);
+      const unsubscribe = saveLocalGameSnapshotOnDisplayTicks(
+        () => null,
+        storage,
+      );
+      try {
+        vi.advanceTimersByTime(3_000);
+        expect(storage.getItem(LOCAL_GAME_SNAPSHOT_STORAGE_KEY)).toBeNull();
+      } finally {
+        unsubscribe();
+        stopLocalTurnTimer(deps);
+      }
+    } finally {
+      vi.useRealTimers();
     }
   });
 
