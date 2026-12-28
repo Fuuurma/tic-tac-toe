@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { ChevronRight } from "lucide-react";
 import {
   GameVariants,
   PlayerSymbol,
@@ -11,8 +12,12 @@ import {
   t,
   useStrings,
 } from "@/i18n/language";
-import type { ArchivedMatch } from "@/lib/matchHistory";
+import {
+  replayForArchivedMatch,
+  type ArchivedMatch,
+} from "@/lib/matchHistory";
 import { Sheet } from "@/components/ui/sheet";
+import { modeRowClass } from "./modeRowClass";
 
 const VARIANT_LABEL_KEYS: Record<GameVariant, StringKey> = {
   [GameVariants.VANISH]: "variant.vanish",
@@ -24,10 +29,12 @@ export function MatchArchiveSheet({
   open,
   onClose,
   entries,
+  onReplayMatch,
 }: {
   open: boolean;
   onClose: () => void;
   entries: readonly ArchivedMatch[];
+  onReplayMatch?: (match: ArchivedMatch) => void;
 }) {
   const { locale } = useStrings();
   const playedAtFormat = useMemo(
@@ -45,20 +52,29 @@ export function MatchArchiveSheet({
       ),
     [entries],
   );
+  const replayable = useMemo(
+    () => sorted.filter((entry) => replayForArchivedMatch(entry) !== null),
+    [sorted],
+  );
 
   return (
     <Sheet open={open} onClose={onClose} title={t("archive.title")} size="auto">
-      {sorted.length === 0 ? (
+      {replayable.length === 0 ? (
         <p className="py-6 text-center text-sm text-muted-foreground">
           {t("archive.empty")}
         </p>
       ) : (
         <ul className="divide-y divide-border/60">
-          {sorted.map((entry) => (
+          {replayable.map((entry) => (
             <ArchiveRow
               key={entry.id}
               entry={entry}
               playedAtFormat={playedAtFormat}
+              onReplay={
+                onReplayMatch === undefined
+                  ? undefined
+                  : () => onReplayMatch(entry)
+              }
             />
           ))}
         </ul>
@@ -70,9 +86,11 @@ export function MatchArchiveSheet({
 function ArchiveRow({
   entry,
   playedAtFormat,
+  onReplay,
 }: {
   entry: ArchivedMatch;
   playedAtFormat: Intl.DateTimeFormat;
+  onReplay?: () => void;
 }) {
   const playerFallback = t("game.playerFallback");
   const xName = entry.players.X || playerFallback;
@@ -88,18 +106,38 @@ function ArchiveRow({
     .filter((part): part is string => part !== null)
     .join(" · ");
   const result = resultLabel(entry, playerFallback);
-
-  return (
-    <li className="flex flex-col gap-0.5 py-3">
-      <div className="flex items-baseline justify-between gap-3">
+  const matchup = `${xName} (${PlayerSymbol.X}) ${t("lobby.vs")} ${oName} (${PlayerSymbol.O})`;
+  const body = (
+    <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+      <span className="flex items-baseline justify-between gap-3">
         <span className="min-w-0 text-sm font-semibold text-foreground">
-          {xName} ({PlayerSymbol.X}) {t("lobby.vs")} {oName} ({PlayerSymbol.O})
+          {matchup}
         </span>
         <span className="shrink-0 text-xs font-semibold text-foreground">
           {result}
         </span>
-      </div>
+      </span>
       <span className="text-xs text-muted-foreground">{meta}</span>
+    </span>
+  );
+
+  if (onReplay === undefined) {
+    return <li className="flex flex-col gap-0.5 py-3">{body}</li>;
+  }
+  return (
+    <li>
+      <button
+        type="button"
+        onClick={onReplay}
+        aria-label={t("archive.replayLabel", { players: matchup })}
+        className={modeRowClass}
+      >
+        {body}
+        <ChevronRight
+          className="size-4 shrink-0 text-muted-foreground/70"
+          aria-hidden="true"
+        />
+      </button>
     </li>
   );
 }

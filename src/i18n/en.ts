@@ -199,6 +199,7 @@ export const en = {
   "archive.win": "{name} wins",
   "archive.draw": "Draw",
   "archive.forfeit": "{name} wins by forfeit",
+  "archive.replayLabel": "Watch replay: {players}",
 
   "settings.playersTitle": "Players",
   "settings.data": "Data and privacy",

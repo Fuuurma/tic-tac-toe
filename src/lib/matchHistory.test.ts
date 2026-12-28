@@ -9,6 +9,7 @@ import {
   deleteMatch,
   filterMatches,
   loadMatchHistory,
+  replayForArchivedMatch,
   saveMatch,
   type ArchivedMatch,
 } from "./matchHistory";
@@ -20,6 +21,7 @@ import {
   GameStatus,
   GameVariants,
   PlayerSymbol,
+  localIsoDate,
   type GameVariant,
 } from "@/game/constants";
 import type { GameState, Move } from "@/game/logic";
@@ -434,5 +436,68 @@ describe("archiveEntryForFinishedRound", () => {
     expect(
       archiveEntryForFinishedRound(tampered, GameModes.VS_FRIEND, VANISH_WIN),
     ).toBeNull();
+  });
+});
+
+describe("replayForArchivedMatch", () => {
+  const archived = (
+    overrides: Partial<ArchivedMatch> = {},
+  ): ArchivedMatch => ({
+    id: "arc-1",
+    playedAt: "2026-12-20T10:00:00.000Z",
+    variant: GameVariants.VANISH,
+    mode: GameModes.VS_FRIEND,
+    players: { X: "Ada", O: "Bob" },
+    winner: PlayerSymbol.X,
+    moves: VANISH_WIN,
+    ...overrides,
+  });
+
+  it("returns null when the stored moves cannot be projected through the rules", () => {
+    expect(
+      replayForArchivedMatch(
+        archived({
+          moves: [
+            { from: null, to: 0 },
+            { from: null, to: 0 },
+          ],
+        }),
+      ),
+    ).toBeNull();
+    expect(
+      replayForArchivedMatch(archived({ moves: [{ from: 0, to: 1 }] })),
+    ).toBeNull();
+    expect(replayForArchivedMatch(archived({ variant: GameVariants.MOVE }))).not.toBeNull();
+  });
+
+  it("returns the variant, a copied move list, states and a share-ready final state", () => {
+    const match = archived();
+    const replay = replayForArchivedMatch(match);
+    expect(replay).not.toBeNull();
+    expect(replay?.variant).toBe(GameVariants.VANISH);
+    expect(replay?.moves).toEqual(VANISH_WIN);
+    expect(replay?.moves).not.toBe(match.moves);
+    expect(replay?.states).toHaveLength(VANISH_WIN.length + 1);
+    expect(replay?.gameState).toBe(replay?.states[VANISH_WIN.length]);
+    expect(replay?.gameState.players[PlayerSymbol.X].username).toBe("Ada");
+    expect(replay?.gameState.players[PlayerSymbol.O].username).toBe("Bob");
+    expect(replay?.gameState.winner).toBe(PlayerSymbol.X);
+    expect(replay?.gameState.gameStatus).toBe(GameStatus.COMPLETED);
+    expect(replay?.transcriptDate).toBe(localIsoDate(new Date(match.playedAt)));
+  });
+
+  it("marks the final state completed when the archive records a result the moves do not reach", () => {
+    const replay = replayForArchivedMatch(
+      archived({
+        winner: PlayerSymbol.O,
+        forfeited: true,
+        moves: VANISH_WIN.slice(0, 3),
+      }),
+    );
+    expect(replay?.states).toHaveLength(4);
+    expect(replay?.gameState.gameStatus).toBe(GameStatus.COMPLETED);
+    expect(replay?.gameState.winner).toBe(PlayerSymbol.O);
+    expect(replay?.gameState.forfeited).toBe(true);
+    expect(replay?.gameState.players[PlayerSymbol.O].username).toBe("Bob");
   });
 });

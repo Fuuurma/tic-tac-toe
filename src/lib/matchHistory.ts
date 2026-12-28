@@ -1,8 +1,10 @@
 import {
   AI_Difficulty,
   GameModes,
+  GameStatus,
   GameVariants,
   PlayerSymbol,
+  localIsoDate,
   type AI_Difficulty as AiDifficulty,
   type GameMode,
   type GameVariant,
@@ -10,6 +12,7 @@ import {
 import type { GameState, Move } from "@/game/logic";
 import { getBrowserStorage } from "@/lib/storage";
 import { MAX_REPLAY_MOVES } from "./replayCode";
+import { projectReplayStates } from "./replayLink";
 import { finishedRoundReplay } from "./replayTranscript";
 
 export interface ArchivedMatch {
@@ -219,6 +222,36 @@ export function filterMatches(
     }
     return true;
   });
+}
+
+export interface ArchivedMatchReplay {
+  variant: GameVariant;
+  moves: Move[];
+  states: GameState[];
+  gameState: GameState;
+  transcriptDate: string;
+}
+
+export function replayForArchivedMatch(
+  match: ArchivedMatch,
+): ArchivedMatchReplay | null {
+  const states = projectReplayStates(match.variant, match.moves);
+  const final = states?.[states.length - 1];
+  if (states === null || final === undefined) return null;
+  final.players[PlayerSymbol.X].username = match.players[PlayerSymbol.X];
+  final.players[PlayerSymbol.O].username = match.players[PlayerSymbol.O];
+  final.winner = match.winner;
+  if (match.forfeited !== undefined) final.forfeited = match.forfeited;
+  if (match.winner !== null || match.forfeited === true) {
+    final.gameStatus = GameStatus.COMPLETED;
+  }
+  return {
+    variant: match.variant,
+    moves: [...match.moves],
+    states,
+    gameState: final,
+    transcriptDate: localIsoDate(new Date(match.playedAt)),
+  };
 }
 
 export function archiveEntryForFinishedRound(

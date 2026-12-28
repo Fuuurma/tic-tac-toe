@@ -200,6 +200,7 @@ export const es: Record<StringKey, string> = {
   "archive.win": "{name} gana",
   "archive.draw": "Empate",
   "archive.forfeit": "{name} gana por abandono",
+  "archive.replayLabel": "Ver la repetición: {players}",
 
   "settings.playersTitle": "Jugadores",
   "settings.data": "Datos y privacidad",

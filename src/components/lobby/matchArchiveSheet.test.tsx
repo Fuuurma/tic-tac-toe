@@ -1,7 +1,7 @@
 "@vitest-environment jsdom";
 
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import {
   AI_Difficulty,
   GameModes,
@@ -112,5 +112,51 @@ describe("MatchArchiveSheet", () => {
     const dialog = screen.getByRole("dialog", { name: "Match archive" });
     expect(within(dialog).getByText("No finished games yet.")).toBeTruthy();
     expect(within(dialog).queryAllByRole("listitem")).toHaveLength(0);
+  });
+
+  it("hands a replayable row to onReplayMatch as an accessible button", () => {
+    const onReplayMatch = vi.fn();
+    const saved = entry({ id: "m1" });
+    render(
+      <MatchArchiveSheet
+        open
+        onClose={vi.fn()}
+        entries={[saved]}
+        onReplayMatch={onReplayMatch}
+      />,
+    );
+
+    const dialog = screen.getByRole("dialog", { name: "Match archive" });
+    const button = within(dialog).getByRole("button", {
+      name: "Watch replay: Ada (X) vs Bob (O)",
+    });
+    fireEvent.click(button);
+    expect(onReplayMatch).toHaveBeenCalledTimes(1);
+    expect(onReplayMatch).toHaveBeenCalledWith(saved);
+  });
+
+  it("omits entries whose moves cannot be replayed", () => {
+    const broken = entry({
+      id: "broken",
+      players: { X: "Eve", O: "Mallory" },
+      moves: [
+        { from: null, to: 0 },
+        { from: null, to: 0 },
+      ],
+    });
+    const valid = entry({ id: "valid" });
+    render(
+      <MatchArchiveSheet
+        open
+        onClose={vi.fn()}
+        entries={[broken, valid]}
+        onReplayMatch={vi.fn()}
+      />,
+    );
+
+    const rows = screen.getAllByRole("listitem");
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.textContent).toContain("Ada (X) vs Bob (O)");
+    expect(rows[0]!.textContent).not.toContain("Eve");
   });
 });

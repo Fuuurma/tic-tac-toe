@@ -211,6 +211,7 @@ interface LobbyFormProps {
   initialOnlineSetup?: OnlineSetupDraft | null;
   onStart: (payload: LobbyFormPayload) => void;
   onReplayTutorial?: () => void;
+  onReplayArchivedMatch?: (match: ArchivedMatch) => void;
   autoFocusStart?: boolean;
 }
 
@@ -412,7 +413,7 @@ const lobbyStartGate = ({
   return { onlineUnavailable, startDisabled, startTitle, roomFieldError, startReason };
 };
 
-export function LobbyForm({ roomInvite, initialOnlineSetup, onStart, onReplayTutorial, autoFocusStart }: LobbyFormProps) {
+export function LobbyForm({ roomInvite, initialOnlineSetup, onStart, onReplayTutorial, onReplayArchivedMatch, autoFocusStart }: LobbyFormProps) {
   // Subscribes so a language switch re-renders the whole form.
   useStrings();
   const invite = roomInvite ?? NO_ROOM_INVITE;
@@ -1112,6 +1113,7 @@ export function LobbyForm({ roomInvite, initialOnlineSetup, onStart, onReplayTut
         open={archiveOpen}
         onClose={() => setArchiveOpen(false)}
         entries={archiveEntries}
+        onReplayMatch={onReplayArchivedMatch}
       />
 
       {(everSettings || settingsOpen) && (

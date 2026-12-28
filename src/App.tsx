@@ -62,7 +62,13 @@ import {
 } from "@/lib/challengeLink";
 import { encodeMoveLink, NO_PLAY_LINK, readPlayLink } from "@/lib/moveLink";
 import { NO_REPLAY_LINK, readReplayLink } from "@/lib/replayLink";
+import {
+  replayForArchivedMatch,
+  type ArchivedMatch,
+  type ArchivedMatchReplay,
+} from "@/lib/matchHistory";
 import { ReplayLinkNotice } from "@/components/lobby/replayLinkNotice";
+import { ReplayShareActions } from "@/components/game/replayShareActions";
 import {
   classifyBootRoute,
   preferencesIdentity,
@@ -257,6 +263,7 @@ export default function App() {
   );
   const [lastOnlineSetup, setLastOnlineSetup] = useState<GameSetup | null>(null);
   const [focusLobbyStart, setFocusLobbyStart] = useState(false);
+  const [archiveReplay, setArchiveReplay] = useState<ArchivedMatchReplay | null>(null);
 
   useEffect(() => {
     setUpdatePromptGameActive(view === "game");
@@ -322,6 +329,13 @@ export default function App() {
     setView("game");
   }, []);
 
+  const handleReplayArchivedMatch = useCallback((match: ArchivedMatch) => {
+    const replay = replayForArchivedMatch(match);
+    if (replay === null) return;
+    setArchiveReplay(replay);
+    setView("replay");
+  }, []);
+
   const handleExit = () => {
     clearOnlineSession();
     clearHostSnapshot();
@@ -372,23 +386,43 @@ export default function App() {
                   setOnboardingMode("replay");
                   setView("onboarding");
                 }}
+                onReplayArchivedMatch={handleReplayArchivedMatch}
               />
             </div>
           </div>
         )}
-        {view === "replay" && replayLink.kind === "ready" && (
+        {view === "replay" && (archiveReplay !== null || replayLink.kind === "ready") && (
           <ErrorBoundary>
             <Suspense fallback={<GameSurfaceFallback />}>
-              <ReplayTheater
-                variant={replayLink.variant}
-                states={replayLink.states}
-                onExit={() => {
-                  setView("lobby");
-                  if (typeof window !== "undefined") {
-                    window.history.replaceState({}, "", window.location.pathname);
-                  }
-                }}
-              />
+              {archiveReplay !== null ? (
+                <div className="flex w-full max-w-md flex-col">
+                  <ReplayTheater
+                    variant={archiveReplay.variant}
+                    states={archiveReplay.states}
+                    onExit={() => {
+                      setArchiveReplay(null);
+                      setView("lobby");
+                    }}
+                  />
+                  <ReplayShareActions
+                    variant={archiveReplay.variant}
+                    moves={archiveReplay.moves}
+                    gameState={archiveReplay.gameState}
+                    transcriptDate={archiveReplay.transcriptDate}
+                  />
+                </div>
+              ) : replayLink.kind === "ready" ? (
+                <ReplayTheater
+                  variant={replayLink.variant}
+                  states={replayLink.states}
+                  onExit={() => {
+                    setView("lobby");
+                    if (typeof window !== "undefined") {
+                      window.history.replaceState({}, "", window.location.pathname);
+                    }
+                  }}
+                />
+              ) : null}
             </Suspense>
           </ErrorBoundary>
         )}

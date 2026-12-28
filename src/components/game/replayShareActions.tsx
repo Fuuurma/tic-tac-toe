@@ -1,10 +1,10 @@
 import { useRef, useState } from "react";
 import { Check, Copy } from "lucide-react";
-import { localIsoDate, type GameVariant } from "@/game/constants";
+import type { GameVariant } from "@/game/constants";
 import type { GameState, Move } from "@/game/logic";
-import { formatTranscript } from "@/game/notation";
 import { encodeReplayCode } from "@/lib/replayCode";
 import { buildReplayUrl } from "@/lib/replayLink";
+import { roundTranscript } from "@/lib/replayTranscript";
 import { t, useStrings } from "@/i18n/language";
 import { cn } from "@/lib/utils";
 import { copyLink } from "../challengeShareButton";
@@ -14,11 +14,12 @@ interface ReplayShareActionsProps {
   variant: GameVariant;
   moves: readonly Move[];
   gameState: GameState;
+  transcriptDate?: string;
 }
 
 type CopyKind = "link" | "transcript";
 
-export function ReplayShareActions({ variant, moves, gameState }: ReplayShareActionsProps) {
+export function ReplayShareActions({ variant, moves, gameState, transcriptDate }: ReplayShareActionsProps) {
   useStrings();
   const [status, setStatus] = useState<"idle" | "copied" | "failed">("idle");
   const [copiedKind, setCopiedKind] = useState<CopyKind | null>(null);
@@ -34,16 +35,7 @@ export function ReplayShareActions({ variant, moves, gameState }: ReplayShareAct
             `${window.location.origin}${window.location.pathname}`,
             encodeReplayCode({ variant, moves: [...moves] }),
           )
-        : formatTranscript(
-            {
-              playerX: gameState.players.X.username,
-              playerO: gameState.players.O.username,
-              result: gameState.winner === null ? "Draw" : `${gameState.winner} wins`,
-              date: localIsoDate(),
-            },
-            moves,
-            variant,
-          );
+        : roundTranscript(gameState, moves, transcriptDate);
     try {
       if (await copyLink(text)) {
         setFallbackText(null);
