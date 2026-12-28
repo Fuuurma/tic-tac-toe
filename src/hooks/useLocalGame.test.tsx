@@ -24,7 +24,7 @@ import {
   SymbolShape,
   TURN_DURATION_MS,
 } from "@/game/constants";
-import { applyMove, createInitialGameState } from "@/game/logic";
+import { applyMove, createInitialGameState, legalMoves } from "@/game/logic";
 import { getAIMove } from "@/game/ai";
 import { replayLinkState } from "@/lib/moveLink";
 import { useLocalGame, type LocalGameInput } from "./useLocalGame";
@@ -508,6 +508,42 @@ describe("committed local moves", () => {
     act(() => opening.forEach(result.current.handleCellClick));
     stepSeconds(TURN_DURATION_MS / 1000);
     expect(result.current.moves).toEqual([...placements, { from: 0, to: 2 }]);
+  });
+
+  it.each([
+    { index: 1, expected: { from: null, to: 4 } },
+    { index: 3, expected: { from: 0, to: 4 } },
+  ])(
+    "records the exact forced Slide move at legalMoves[$index] even when its board matches the placement",
+    ({ index, expected }) => {
+      const { result } = renderHook(
+        () => useLocalGame(makeInput({ variant: GameVariants.SLIDE })),
+      );
+      act(() => opening.forEach(result.current.handleCellClick));
+      const legal = legalMoves(result.current.gameState);
+      expect(legal[index]).toEqual(expected);
+      vi.mocked(Math.random).mockReturnValue((index + 0.5) / legal.length);
+      stepSeconds(TURN_DURATION_MS / 1000);
+      expect(result.current.moves).toEqual([...placements, expected]);
+      expect(result.current.gameState.board[0]).toBeNull();
+      expect(result.current.gameState.board[4]).toBe(PlayerSymbol.X);
+      expect(result.current.gameState.turnNotice).toBe("Ada ran out of time");
+    },
+  );
+
+  it("appends nothing when a tick expires against a snapshot a click already replaced", () => {
+    const { result } = renderHook(
+      () => useLocalGame(makeInput({ variant: GameVariants.SLIDE })),
+    );
+    act(() => opening.forEach(result.current.handleCellClick));
+    stepSeconds(TURN_DURATION_MS / 1000 - 1);
+    act(() => {
+      result.current.handleCellClick(2);
+      vi.advanceTimersByTime(1000);
+    });
+    expect(result.current.moves).toEqual([...placements, { from: null, to: 2 }]);
+    expect(result.current.gameState.moveCount).toBe(opening.length + 1);
+    expect(result.current.gameState.currentPlayer).toBe(PlayerSymbol.O);
   });
 });
 

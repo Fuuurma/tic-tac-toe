@@ -1,6 +1,6 @@
 import { freezeRemaining, rebuildDeadline } from "@/game/turnClock";
 import { applyMove, randomLegalMove, turnDurationOf } from "@/game/logic";
-import type { GameState } from "@/game/logic";
+import type { GameState, Move } from "@/game/logic";
 import { GameStatus, TURN_DURATION_MS } from "@/game/constants";
 import { t } from "@/i18n/language";
 
@@ -27,7 +27,7 @@ export interface LocalTurnTimerDeps {
    * random move for the player who just paused.
    */
   pausedRef: { current: boolean };
-  setGameState: React.Dispatch<React.SetStateAction<GameState>>;
+  setGameState: (update: React.SetStateAction<GameState>, move?: Move) => void;
 }
 
 const displayRemainingByState = new WeakMap<GameState, number>();
@@ -80,15 +80,16 @@ export function commitLocalMove(
   deps: Pick<LocalTurnTimerDeps, "setGameState">,
   prev: GameState,
   next: GameState,
+  move?: Move,
   rebase?: (cur: GameState) => GameState,
 ) {
-  deps.setGameState((cur) => (cur === prev ? next : rebase ? rebase(cur) : cur));
+  deps.setGameState((cur) => (cur === prev ? next : rebase ? rebase(cur) : cur), move);
 }
 
 /** Starts (or restarts) the 1s turn-clock tick. Call from effects or
  *  event handlers — never during render. */
 export function startLocalTurnTimer(deps: LocalTurnTimerDeps) {
-  const { stateRef, tickRef, pausedRef, setGameState } = deps;
+  const { stateRef, tickRef, pausedRef } = deps;
   stopLocalTurnTimer(deps);
   tickRef.current = window.setInterval(() => {
     // Updaters must stay pure (StrictMode double-invokes them), so the
@@ -112,15 +113,16 @@ export function startLocalTurnTimer(deps: LocalTurnTimerDeps) {
       if (random === null) return;
       const updated = applyMove(prev, random);
       if (!updated) return;
-      setGameState((cur) =>
-        cur === prev
-          ? {
-              ...updated,
-              turnNotice: t("peer.timeout", {
-                name: prev.players[prev.currentPlayer].username || t("game.playerFallback"),
-              }),
-            }
-          : cur,
+      commitLocalMove(
+        deps,
+        prev,
+        {
+          ...updated,
+          turnNotice: t("peer.timeout", {
+            name: prev.players[prev.currentPlayer].username || t("game.playerFallback"),
+          }),
+        },
+        random,
       );
       return;
     }

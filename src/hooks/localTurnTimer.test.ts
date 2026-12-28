@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import { GameStatus, PlayerSymbol } from "@/game/constants";
-import { freshGameState, makeMove } from "@/game/logic";
+import { GameStatus, GameVariants, PlayerSymbol } from "@/game/constants";
+import { freshGameState, legalMoves, makeMove } from "@/game/logic";
 import type { GameState } from "@/game/logic";
 import {
   commitLocalMove,
@@ -100,6 +100,43 @@ describe("startLocalTurnTimer forced move", () => {
     vi.advanceTimersByTime(1000);
 
     expect(getGame().turnNotice).toBe("Player ran out of time");
+  });
+
+  it("passes the exact forced Slide move through the guarded commit", () => {
+    const game = activeGame({
+      variant: GameVariants.SLIDE,
+      board: [
+        PlayerSymbol.X,
+        PlayerSymbol.X,
+        null,
+        PlayerSymbol.O,
+        null,
+        PlayerSymbol.X,
+        PlayerSymbol.O,
+        null,
+        PlayerSymbol.O,
+      ],
+      moves: {
+        [PlayerSymbol.X]: [0, 1, 5],
+        [PlayerSymbol.O]: [3, 6, 8],
+      },
+      moveCount: 6,
+    });
+    const legal = legalMoves(game);
+    expect(legal[3]).toEqual({ from: 0, to: 4 });
+    vi.spyOn(Math, "random").mockReturnValue(3.5 / legal.length);
+    const { deps, setGameState, getGame } = makeDeps(game);
+
+    startLocalTurnTimer(deps);
+    vi.advanceTimersByTime(1000);
+
+    expect(setGameState).toHaveBeenCalledWith(expect.any(Function), {
+      from: 0,
+      to: 4,
+    });
+    expect(getGame().board[0]).toBeNull();
+    expect(getGame().board[4]).toBe(PlayerSymbol.X);
+    expect(getGame().turnNotice).toBe("Ada ran out of time");
   });
 
   it("a game-ending forced move keeps the notice and the winner", () => {

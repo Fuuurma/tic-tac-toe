@@ -387,7 +387,7 @@ export function useLocalGame(input: LocalGameInput) {
         if (move === null) return;
         const next = applyMove(prev, move);
         if (!next) return;
-        commitLocalMove({ setGameState: (update) => setGameState(update, move) }, prev, next, (cur) => {
+        commitLocalMove({ setGameState }, prev, next, move, (cur) => {
           // The turn clock ticks on the same 1s cadence the AI's move is
           // scheduled against, so `cur` is often the same game one tick
           // newer: same side, same turn, only the clock moved on. Re-derive
