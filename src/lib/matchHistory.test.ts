@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import {
   MATCH_HISTORY_LIMIT,
   MATCH_HISTORY_STORAGE_KEY,
+  archiveEntryForFinishedRound,
   clearMatchHistory,
   deleteMatch,
   filterMatches,
@@ -12,13 +13,16 @@ import {
   type ArchivedMatch,
 } from "./matchHistory";
 import { decodeReplayCode, encodeReplayCode } from "./replayCode";
+import { projectReplayStates } from "./replayLink";
 import {
   AI_Difficulty,
   GameModes,
+  GameStatus,
   GameVariants,
   PlayerSymbol,
+  type GameVariant,
 } from "@/game/constants";
-import type { Move } from "@/game/logic";
+import type { GameState, Move } from "@/game/logic";
 
 function fakeStorage() {
   const data = new Map<string, string>();
@@ -340,5 +344,95 @@ describe("replay codes from archived matches", () => {
     expect(decoded).not.toBeNull();
     expect(decoded?.variant).toBe(GameVariants.MOVE);
     expect(decoded?.moves).toEqual(sampleMoves);
+  });
+});
+
+const VANISH_WIN: Move[] = [
+  { from: null, to: 0 },
+  { from: null, to: 3 },
+  { from: null, to: 1 },
+  { from: null, to: 4 },
+  { from: null, to: 2 },
+];
+
+const finishedRound = (
+  moves: readonly Move[] = VANISH_WIN,
+  variant: GameVariant = GameVariants.VANISH,
+): GameState => {
+  const states = projectReplayStates(variant, moves);
+  if (states === null) throw new Error("fixture moves must replay cleanly");
+  const state = states[states.length - 1]!;
+  state.players[PlayerSymbol.X].username = "Ada";
+  state.players[PlayerSymbol.O].username = "Bob";
+  state.gameMode = GameModes.VS_FRIEND;
+  state.gameStatus = GameStatus.COMPLETED;
+  state.winner = PlayerSymbol.X;
+  return state;
+};
+
+describe("archiveEntryForFinishedRound", () => {
+  it("maps a finished local round into stored-entry fields with a copied move list", () => {
+    const state = finishedRound();
+    const entry = archiveEntryForFinishedRound(state, GameModes.VS_FRIEND, VANISH_WIN);
+    expect(entry).toEqual({
+      variant: GameVariants.VANISH,
+      mode: GameModes.VS_FRIEND,
+      players: { X: "Ada", O: "Bob" },
+      winner: PlayerSymbol.X,
+      moves: VANISH_WIN,
+    });
+    expect(entry?.moves).not.toBe(VANISH_WIN);
+    expect(entry !== null && "aiDifficulty" in entry).toBe(false);
+  });
+
+  it("carries the difficulty the computer round was created at", () => {
+    const state = finishedRound();
+    state.gameMode = GameModes.VS_COMPUTER;
+    state.aiDifficulty = AI_Difficulty.HARD;
+    const entry = archiveEntryForFinishedRound(state, GameModes.VS_COMPUTER, VANISH_WIN);
+    expect(entry).toMatchObject({
+      mode: GameModes.VS_COMPUTER,
+      aiDifficulty: AI_Difficulty.HARD,
+    });
+  });
+
+  it("keeps a draw and a forfeit result on the entry", () => {
+    const draw = finishedRound();
+    draw.winner = null;
+    expect(
+      archiveEntryForFinishedRound(draw, GameModes.VS_FRIEND, VANISH_WIN),
+    ).toMatchObject({ winner: null });
+
+    const forfeitMoves = VANISH_WIN.slice(0, 4);
+    const forfeit = finishedRound(forfeitMoves);
+    forfeit.gameStatus = GameStatus.COMPLETED;
+    forfeit.winner = PlayerSymbol.X;
+    forfeit.forfeited = true;
+    expect(
+      archiveEntryForFinishedRound(forfeit, GameModes.VS_FRIEND, forfeitMoves),
+    ).toMatchObject({ winner: PlayerSymbol.X, forfeited: true });
+  });
+
+  it("returns null for active, waiting, online and move-mismatched rounds", () => {
+    const done = finishedRound();
+    const active = { ...done, gameStatus: GameStatus.ACTIVE, winner: null };
+    expect(
+      archiveEntryForFinishedRound(active, GameModes.VS_FRIEND, VANISH_WIN),
+    ).toBeNull();
+    const waiting = { ...done, gameStatus: GameStatus.WAITING, winner: null };
+    expect(
+      archiveEntryForFinishedRound(waiting, GameModes.VS_FRIEND, VANISH_WIN),
+    ).toBeNull();
+    expect(
+      archiveEntryForFinishedRound(done, GameModes.ONLINE, VANISH_WIN),
+    ).toBeNull();
+    expect(
+      archiveEntryForFinishedRound(done, GameModes.VS_FRIEND, VANISH_WIN.slice(0, 3)),
+    ).toBeNull();
+    const tampered = { ...done, board: [...done.board] };
+    tampered.board[8] = PlayerSymbol.O;
+    expect(
+      archiveEntryForFinishedRound(tampered, GameModes.VS_FRIEND, VANISH_WIN),
+    ).toBeNull();
   });
 });

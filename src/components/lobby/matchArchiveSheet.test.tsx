@@ -1,0 +1,116 @@
+"@vitest-environment jsdom";
+
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { cleanup, render, screen, within } from "@testing-library/react";
+import {
+  AI_Difficulty,
+  GameModes,
+  GameVariants,
+  PlayerSymbol,
+} from "@/game/constants";
+import { getLocale } from "@/i18n/language";
+import type { ArchivedMatch } from "@/lib/matchHistory";
+import { MatchArchiveSheet } from "./matchArchiveSheet";
+
+if (!HTMLDialogElement.prototype.showModal) {
+  HTMLDialogElement.prototype.showModal = function showModal() {
+    this.setAttribute("open", "");
+  };
+  HTMLDialogElement.prototype.close = function close() {
+    this.removeAttribute("open");
+  };
+}
+
+afterEach(cleanup);
+
+const playedAtFormat = () =>
+  new Intl.DateTimeFormat(getLocale(), {
+    dateStyle: "medium",
+    timeStyle: "short",
+  });
+
+const entry = (overrides: Partial<ArchivedMatch> = {}): ArchivedMatch => ({
+  id: "m1",
+  playedAt: "2026-12-28T15:04:00.000Z",
+  variant: GameVariants.VANISH,
+  mode: GameModes.VS_FRIEND,
+  players: { X: "Ada", O: "Bob" },
+  winner: PlayerSymbol.X,
+  moves: [{ from: null, to: 0 }],
+  ...overrides,
+});
+
+describe("MatchArchiveSheet", () => {
+  it("lists rounds newest first with players, rules, result and played time", () => {
+    const older = entry({
+      id: "old",
+      playedAt: "2026-12-20T10:00:00.000Z",
+    });
+    const newer = entry({
+      id: "new",
+      playedAt: "2026-12-28T15:04:00.000Z",
+      variant: GameVariants.MOVE,
+      mode: GameModes.VS_COMPUTER,
+      aiDifficulty: AI_Difficulty.HARD,
+      players: { X: "Zed", O: "CPU" },
+      winner: PlayerSymbol.O,
+    });
+    render(
+      <MatchArchiveSheet
+        open
+        onClose={vi.fn()}
+        entries={[older, newer]}
+      />,
+    );
+
+    const dialog = screen.getByRole("dialog", { name: "Match archive" });
+    const rows = within(dialog).getAllByRole("listitem");
+    expect(rows).toHaveLength(2);
+
+    const format = playedAtFormat();
+    expect(rows[0]!.textContent).toContain("Zed (X) vs CPU (O)");
+    expect(rows[0]!.textContent).toContain("Move");
+    expect(rows[0]!.textContent).toContain("vs Computer");
+    expect(rows[0]!.textContent).toContain("Hard");
+    expect(rows[0]!.textContent).toContain("CPU wins");
+    expect(rows[0]!.textContent).toContain(format.format(new Date(newer.playedAt)));
+
+    expect(rows[1]!.textContent).toContain("Ada (X) vs Bob (O)");
+    expect(rows[1]!.textContent).toContain("Vanish");
+    expect(rows[1]!.textContent).toContain("vs Friend");
+    expect(rows[1]!.textContent).toContain("Ada wins");
+    expect(rows[1]!.textContent).toContain(format.format(new Date(older.playedAt)));
+  });
+
+  it("reports a draw and a forfeit without inventing a winner name", () => {
+    render(
+      <MatchArchiveSheet
+        open
+        onClose={vi.fn()}
+        entries={[
+          entry({ id: "draw", winner: null }),
+          entry({
+            id: "forfeit",
+            winner: PlayerSymbol.O,
+            forfeited: true,
+            playedAt: "2026-12-29T09:00:00.000Z",
+          }),
+        ]}
+      />,
+    );
+
+    const rows = screen.getAllByRole("listitem");
+    expect(rows).toHaveLength(2);
+    expect(rows[0]!.textContent).toContain("Bob wins by forfeit");
+    expect(rows[1]!.textContent).toContain("Draw");
+    expect(rows[1]!.textContent).not.toContain("wins");
+  });
+
+  it("shows a calm empty state when nothing is archived", () => {
+    render(<MatchArchiveSheet open onClose={vi.fn()} entries={[]} />);
+
+    const dialog = screen.getByRole("dialog", { name: "Match archive" });
+    expect(within(dialog).getByText("No finished games yet.")).toBeTruthy();
+    expect(within(dialog).queryAllByRole("listitem")).toHaveLength(0);
+  });
+});

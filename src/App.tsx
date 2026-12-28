@@ -50,6 +50,7 @@ import { dailyPuzzleShareUrl } from "@/lib/dailyPuzzleLink";
 import { useGameStats } from "@/hooks/useGameStats";
 import { useRecordGauntletResult } from "@/hooks/useRecordGauntletResult";
 import { useRecordLocalResult } from "@/hooks/useRecordLocalResult";
+import { useRecordMatchArchive } from "@/hooks/useRecordMatchArchive";
 import { useDocumentHidden } from "@/hooks/useDocumentHidden";
 import { NO_ROOM_INVITE, readRoomInvite } from "@/lib/roomId";
 import {
@@ -564,7 +565,7 @@ function LocalGameSurface({
   );
   // The local game's status line renders from `gameState.turnNotice` (see
   // the StatusLine below), so the hook returns no message of its own.
-  const { gameState, moves, humanSymbol, handleCellClick, handleReset, exit, setPaused, paused, selectableIndices, selectedIndex, cancelSelection, targetIndices } = useLocalGame(input);
+  const { gameState, moves, humanSymbol, handleCellClick, handleReset, exit, setPaused, paused, selectableIndices, selectedIndex, cancelSelection, targetIndices, roundId } = useLocalGame(input);
   const gameStats = useGameStats();
   const { stats } = gameStats;
   useRecordLocalResult(
@@ -577,6 +578,7 @@ function LocalGameSurface({
     humanSymbol,
     config,
   );
+  useRecordMatchArchive(gameState, moves, config.gameMode, roundId);
 
   const playCode = useMemo(
     () => config.gameMode === GameModes.VS_FRIEND && moves.length > 0

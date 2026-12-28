@@ -427,5 +427,5 @@ export function useLocalGame(input: LocalGameInput) {
     [stopTimer],
   );
 
-  return { gameState, moves, humanSymbol, handleCellClick, handleReset, exit, setPaused, paused, selectableIndices, selectedIndex: selectedFrom, cancelSelection, targetIndices };
+  return { gameState, moves, humanSymbol, handleCellClick, handleReset, exit, setPaused, paused, selectableIndices, selectedIndex: selectedFrom, cancelSelection, targetIndices, roundId };
 }

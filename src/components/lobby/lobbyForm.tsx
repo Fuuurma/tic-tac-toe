@@ -40,6 +40,8 @@ import { GameMark } from "./gameMark";
 import { modeRowClass } from "./modeRowClass";
 import { GauntletRow } from "./gauntletRow";
 import { GameOptionsSheet, GameOptionsSummary } from "./gameOptionsSheet";
+import { MatchArchiveSheet } from "./matchArchiveSheet";
+import { loadMatchHistory, type ArchivedMatch } from "@/lib/matchHistory";
 import { rulesSummary } from "./rulesSummary";
 import { PhoneJourneyActions } from "./phoneJourneyActions";
 import { FriendPlayChoice } from "./friendPlayChoice";
@@ -50,6 +52,7 @@ import {
   Plus,
   LogIn,
   Hash,
+  History,
   TriangleAlert,
   Settings2,
   Crown,
@@ -453,6 +456,8 @@ export function LobbyForm({ roomInvite, initialOnlineSetup, onStart, onReplayTut
   const [preferencesOpen, setPreferencesOpen] = useState(false);
   const [howToPlayOpen, setHowToPlayOpen] = useState(false);
   const [optionsOpen, setOptionsOpen] = useState(false);
+  const [archiveOpen, setArchiveOpen] = useState(false);
+  const [archiveEntries, setArchiveEntries] = useState<readonly ArchivedMatch[]>([]);
   const [everSettings, setEverSettings] = useState(false);
   const [everPreferences, setEverPreferences] = useState(false);
   const [everHowToPlay, setEverHowToPlay] = useState(false);
@@ -804,6 +809,11 @@ export function LobbyForm({ roomInvite, initialOnlineSetup, onStart, onReplayTut
     [startGame],
   );
 
+  const openArchive = useCallback(() => {
+    setArchiveEntries(loadMatchHistory());
+    setArchiveOpen(true);
+  }, []);
+
   const aiDifficultyLabel = getDifficultyLabel(aiDifficulty);
 
   if (gameMode !== GameModes.VS_COMPUTER && moreModesOpen) {
@@ -827,7 +837,10 @@ export function LobbyForm({ roomInvite, initialOnlineSetup, onStart, onReplayTut
         variant="glass"
         className="lobby-screen-glass flex min-h-0 flex-1 flex-col gap-0 overflow-clip py-0 max-sm:rounded-none max-sm:border-0 max-sm:shadow-none"
       >
-        <LobbyCardHeader onOpenPreferences={() => setPreferencesOpen(true)} />
+        <LobbyCardHeader
+          onOpenPreferences={() => setPreferencesOpen(true)}
+          onOpenArchive={openArchive}
+        />
         <CardContent className="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 pb-4 pt-0 sm:px-6">
           <div className={cn("flex flex-col gap-3 sm:gap-3.5", !showPhoneSetup && "max-sm:my-auto")}>
           {error && (
@@ -1095,6 +1108,12 @@ export function LobbyForm({ roomInvite, initialOnlineSetup, onStart, onReplayTut
         }}
       />
 
+      <MatchArchiveSheet
+        open={archiveOpen}
+        onClose={() => setArchiveOpen(false)}
+        entries={archiveEntries}
+      />
+
       {(everSettings || settingsOpen) && (
         <Suspense fallback={null}>
           <SettingsSheet
@@ -1313,7 +1332,13 @@ function useOnlineMatch(invite: RoomInvite, onlineDraft: OnlineSetupDraft | null
   };
 }
 
-function LobbyCardHeader({ onOpenPreferences }: { onOpenPreferences: () => void }) {
+function LobbyCardHeader({
+  onOpenPreferences,
+  onOpenArchive,
+}: {
+  onOpenPreferences: () => void;
+  onOpenArchive: () => void;
+}) {
   return (
     <CardHeader className="flex-row items-center gap-3 px-4 pb-3 pt-4 text-left sm:px-6 sm:pb-5 sm:pt-7">
       <GameMark />
@@ -1342,6 +1367,15 @@ function LobbyCardHeader({ onOpenPreferences }: { onOpenPreferences: () => void 
         </h1>
       </div>
       <div className="flex shrink-0 items-center gap-1.5">
+        <button
+          type="button"
+          onClick={onOpenArchive}
+          aria-label={t("archive.open")}
+          title={t("archive.open")}
+          className="glass-interactive flex size-11 shrink-0 items-center justify-center rounded-lg text-muted-foreground"
+        >
+          <History className="size-4.5" aria-hidden="true" />
+        </button>
         {/* One control for theme, language, help and the tutorial. It
             opens on the App tab because that is what the masthead icon
             promises; the lobby's identity setup is reached from the

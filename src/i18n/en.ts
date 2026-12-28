@@ -193,6 +193,13 @@ export const en = {
   "duel.lost_one": "Your friend won in {target} move. Their result stands.",
   "duel.share": "Challenge a friend",
 
+  "archive.open": "Match archive",
+  "archive.title": "Match archive",
+  "archive.empty": "No finished games yet.",
+  "archive.win": "{name} wins",
+  "archive.draw": "Draw",
+  "archive.forfeit": "{name} wins by forfeit",
+
   "settings.playersTitle": "Players",
   "settings.data": "Data and privacy",
   "settings.title": "Settings",

@@ -194,6 +194,13 @@ export const es: Record<StringKey, string> = {
   "duel.lost_one": "Tu amigo ganó en {target} jugada. Su resultado se mantiene.",
   "duel.share": "Retar a un amigo",
 
+  "archive.open": "Archivo de partidas",
+  "archive.title": "Archivo de partidas",
+  "archive.empty": "Aún no hay partidas terminadas.",
+  "archive.win": "{name} gana",
+  "archive.draw": "Empate",
+  "archive.forfeit": "{name} gana por abandono",
+
   "settings.playersTitle": "Jugadores",
   "settings.data": "Datos y privacidad",
   "settings.title": "Ajustes",

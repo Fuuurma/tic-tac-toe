@@ -7,9 +7,10 @@ import {
   type GameMode,
   type GameVariant,
 } from "@/game/constants";
-import type { Move } from "@/game/logic";
+import type { GameState, Move } from "@/game/logic";
 import { getBrowserStorage } from "@/lib/storage";
 import { MAX_REPLAY_MOVES } from "./replayCode";
+import { finishedRoundReplay } from "./replayTranscript";
 
 export interface ArchivedMatch {
   id: string;
@@ -218,4 +219,30 @@ export function filterMatches(
     }
     return true;
   });
+}
+
+export function archiveEntryForFinishedRound(
+  gameState: GameState,
+  gameMode: GameMode,
+  moves: readonly Move[],
+): Omit<ArchivedMatch, "id" | "playedAt"> | null {
+  const replay = finishedRoundReplay(gameState, gameMode, moves);
+  if (replay === null) return null;
+  return {
+    variant: replay.variant,
+    mode: gameMode,
+    ...(gameMode === GameModes.VS_COMPUTER &&
+    gameState.aiDifficulty !== undefined
+      ? { aiDifficulty: gameState.aiDifficulty }
+      : {}),
+    players: {
+      [PlayerSymbol.X]: gameState.players[PlayerSymbol.X].username,
+      [PlayerSymbol.O]: gameState.players[PlayerSymbol.O].username,
+    },
+    winner: gameState.winner,
+    ...(gameState.forfeited !== undefined
+      ? { forfeited: gameState.forfeited }
+      : {}),
+    moves: [...replay.moves],
+  };
 }

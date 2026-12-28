@@ -556,3 +556,18 @@ it("keeps the original linked opening when continuing and restarting it", () => 
   act(() => result.current.handleReset());
   expect(result.current.moves).toEqual(seededMoves);
 });
+
+describe("useLocalGame roundId", () => {
+  it("exposes the existing round counter and increments it on every reset", () => {
+    const { result } = renderHook(() => useLocalGame(makeInput()));
+    expect(result.current.roundId).toBe(0);
+    act(() => {
+      result.current.handleReset();
+    });
+    expect(result.current.roundId).toBe(1);
+    act(() => {
+      result.current.handleReset();
+    });
+    expect(result.current.roundId).toBe(2);
+  });
+});

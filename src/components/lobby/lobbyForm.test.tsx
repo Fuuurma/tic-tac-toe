@@ -2,7 +2,11 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import { AI_Difficulty, GameModes, GameVariants, PlayerTypes } from "@/game/constants";
+import { AI_Difficulty, GameModes, GameVariants, PlayerSymbol, PlayerTypes } from "@/game/constants";
+import {
+  MATCH_HISTORY_STORAGE_KEY,
+  saveMatch,
+} from "@/lib/matchHistory";
 import { roomInvite } from "@/lib/roomId";
 import { LobbyForm } from "./lobbyForm";
 
@@ -228,5 +232,65 @@ describe("LobbyForm phone journey actions", () => {
       (screen.getByRole("textbox", { name: /Room code/ }) as HTMLInputElement).value,
     ).toBe("friday-game");
     expect(screen.getByRole("button", { name: "Join Room" })).toBeTruthy();
+  });
+});
+
+describe("LobbyForm match archive", () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+  });
+
+  const archiveFields = {
+    variant: GameVariants.VANISH,
+    mode: GameModes.VS_FRIEND,
+    players: { X: "Ada", O: "Bob" },
+    winner: PlayerSymbol.X,
+    moves: [{ from: null, to: 0 }],
+  };
+
+  it("opens the archive sheet from a masthead control above the journeys", () => {
+    render(<LobbyForm onStart={vi.fn()} />);
+
+    const trigger = screen.getByRole("button", { name: "Match archive" });
+    const playNow = screen.getByRole("button", { name: "Play now" });
+    expect(
+      trigger.compareDocumentPosition(playNow) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+
+    fireEvent.click(trigger);
+    const dialog = screen.getByRole("dialog", { name: "Match archive" });
+    expect(within(dialog).getByText("No finished games yet.")).toBeTruthy();
+  });
+
+  it("lists stored rounds newest first inside the sheet", () => {
+    saveMatch({ ...archiveFields, playedAt: "2026-12-20T10:00:00.000Z" });
+    saveMatch({
+      ...archiveFields,
+      variant: GameVariants.MOVE,
+      mode: GameModes.VS_COMPUTER,
+      aiDifficulty: AI_Difficulty.HARD,
+      players: { X: "Zed", O: "CPU" },
+      winner: PlayerSymbol.O,
+      playedAt: "2026-12-28T15:04:00.000Z",
+    });
+    render(<LobbyForm onStart={vi.fn()} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Match archive" }));
+    const dialog = screen.getByRole("dialog", { name: "Match archive" });
+    const rows = within(dialog).getAllByRole("listitem");
+    expect(rows).toHaveLength(2);
+    expect(rows[0]!.textContent).toContain("Zed (X) vs CPU (O)");
+    expect(rows[0]!.textContent).toContain("CPU wins");
+    expect(rows[1]!.textContent).toContain("Ada (X) vs Bob (O)");
+    expect(rows[1]!.textContent).toContain("Ada wins");
+  });
+
+  it("still opens the sheet when stored history is corrupt", () => {
+    window.localStorage.setItem(MATCH_HISTORY_STORAGE_KEY, "{not json");
+    render(<LobbyForm onStart={vi.fn()} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Match archive" }));
+    const dialog = screen.getByRole("dialog", { name: "Match archive" });
+    expect(within(dialog).getByText("No finished games yet.")).toBeTruthy();
   });
 });
