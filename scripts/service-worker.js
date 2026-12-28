@@ -12,7 +12,7 @@ const PRECACHE = /*__PRECACHE_MANIFEST__*/ { cache: "ttt-shell-dev", urls: [] };
 
 const PRECACHE_CACHE_PREFIX = "ttt-shell-";
 const RUNTIME_CACHE = "ttt-runtime";
-const NAVIGATION_FALLBACK = "/index.html";
+const NAVIGATION_FALLBACK = "/";
 const SKIP_WAITING_MESSAGE = "SKIP_WAITING";
 
 self.addEventListener("install", (event) => {
@@ -79,10 +79,9 @@ self.addEventListener("fetch", (event) => {
  * chunks — the stale-shell trap. A failed network falls back to that
  * consistent pair, which is what makes the app work offline. */
 function navigation(request) {
-  const path = new URL(request.url).pathname;
-  const html = path.endsWith("/") ? path + "index.html" : path;
-  const fallback = html.endsWith(".html") && PRECACHE.urls.includes(html)
-    ? html
+  const path = new URL(request.url).pathname.replace(/\/index\.html$/, "/");
+  const fallback = path.endsWith("/") && PRECACHE.urls.includes(path)
+    ? path
     : NAVIGATION_FALLBACK;
   return fetch(request).catch(() =>
     caches

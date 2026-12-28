@@ -45,6 +45,13 @@ test("Settings opens the privacy page online and offline", async ({ page, contex
   const policy = await opened;
   const title = policy.getByRole("heading", { name: "Privacy Policy", exact: true });
   await expect(title).toBeVisible();
+  const cachedPages = await policy.evaluate(async () => {
+    return Promise.all(["/", "/privacy/"].map(async path => {
+      const response = await caches.match(path);
+      return response?.ok && !response.redirected;
+    }));
+  });
+  expect(cachedPages).toEqual([true, true]);
   await context.setOffline(true);
   await policy.reload();
   await expect(title).toBeVisible();

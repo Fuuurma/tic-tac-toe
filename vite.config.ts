@@ -27,7 +27,8 @@ function walkStaticFiles(root: string, prefix: string, out: Map<string, number>)
     if (entry.isDirectory()) {
       walkStaticFiles(full, `${prefix}${entry.name}/`, out);
     } else if (!SW_IGNORED_FILES.has(entry.name)) {
-      out.set(`/${prefix}${entry.name}`, statSync(full).size);
+      const resource = entry.name === "index.html" ? "" : entry.name;
+      out.set(`/${prefix}${resource}`, statSync(full).size);
     }
   }
 }
