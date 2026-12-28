@@ -19,6 +19,7 @@ import {
   turnDurationOf,
   variantOf,
   type GameState,
+  type Move,
 } from "@/game/logic";
 import {
   RIVAL_MAX_LEVEL,
@@ -61,7 +62,7 @@ import {
   type ChallengeLink,
   type PuzzleIdentity,
 } from "@/lib/challengeLink";
-import { NO_PLAY_LINK, readPlayLink, type PlayLink } from "@/lib/moveLink";
+import { encodeMoveLink, NO_PLAY_LINK, readPlayLink, type PlayLink } from "@/lib/moveLink";
 import {
   clearOnlineSession,
   readOnlineSession,
@@ -102,6 +103,8 @@ const SettingsSheet = lazy(() =>
 );
 
 type View = "onboarding" | "lobby" | "game";
+
+type RoundSetup = GameSetup & { seededMoves?: Move[] };
 
 const NO_RECORD_STATE = freshGameState();
 
@@ -220,7 +223,7 @@ export default function App() {
         : "lobby",
   );
   const [onboardingMode, setOnboardingMode] = useState<"first-run" | "replay">("first-run");
-  const [config, setConfig] = useState<GameSetup | null>(() =>
+  const [config, setConfig] = useState<RoundSetup | null>(() =>
     resumedSession
       ? resumedGameSetup(resumedSession)
       : resumedHost
@@ -261,7 +264,11 @@ export default function App() {
           : payload
         : null,
     );
-    setConfig(payload);
+    setConfig(
+      payload.seeded && payload.gameMode === GameModes.VS_FRIEND && playLink.kind === "ready"
+        ? { ...payload, seededMoves: playLink.link.moves }
+        : payload,
+    );
     setView("game");
     if (payload.onlineRoomId && typeof window !== "undefined") {
       window.history.replaceState({}, "", window.location.pathname);
@@ -367,7 +374,7 @@ function GameView({
   resumeLocal,
   onExit,
 }: {
-  config: GameSetup;
+  config: RoundSetup;
   resumeLocal?: LocalGameSnapshot | null;
   onExit: () => void;
 }) {
@@ -408,7 +415,7 @@ function LocalGameSurface({
   resumeLocal,
   onExit,
 }: {
-  config: GameSetup;
+  config: RoundSetup;
   resumeLocal?: LocalGameSnapshot | null;
   onExit: () => void;
 }) {
@@ -489,6 +496,7 @@ function LocalGameSurface({
       turnDurationMs: config.turnDurationMs,
       resume: resumeLocal,
       seeded: config.seeded,
+      seededMoves: config.seededMoves,
     }),
     [
       config.gameMode,
@@ -505,12 +513,13 @@ function LocalGameSurface({
       config.dailyPuzzle,
       config.turnDurationMs,
       config.seeded,
+      config.seededMoves,
       resumeLocal,
     ],
   );
   // The local game's status line renders from `gameState.turnNotice` (see
   // the StatusLine below), so the hook returns no message of its own.
-  const { gameState, humanSymbol, handleCellClick, handleReset, exit, setPaused, paused, selectableIndices, selectedIndex, cancelSelection, targetIndices } = useLocalGame(input);
+  const { gameState, moves, humanSymbol, handleCellClick, handleReset, exit, setPaused, paused, selectableIndices, selectedIndex, cancelSelection, targetIndices } = useLocalGame(input);
   const gameStats = useGameStats();
   const { stats } = gameStats;
   useRecordLocalResult(
@@ -524,15 +533,21 @@ function LocalGameSurface({
     config,
   );
 
+  const playCode = useMemo(
+    () => config.gameMode === GameModes.VS_FRIEND && moves.length > 0
+      ? encodeMoveLink(config.variant, moves)
+      : undefined,
+    [config.gameMode, config.variant, moves],
+  );
   const snapshotFor = useCallback(
-    (state: GameState): LocalGameSnapshot => ({
+    (state: GameState): LocalGameSnapshot & { gameState: GameState & { playCode?: string } } => ({
       version: 1,
       savedAtIso: localIsoDate(),
       setup: config,
       humanSymbol,
-      gameState: state,
+      gameState: playCode ? { ...state, playCode } : state,
     }),
-    [config, humanSymbol],
+    [config, humanSymbol, playCode],
   );
 
   useEffect(() => {
@@ -626,6 +641,7 @@ function LocalGameSurface({
     <div className="group/game relative flex h-full w-full max-w-md flex-col items-stretch gap-2 sm:h-auto sm:gap-3 landscape-short:max-w-3xl landscape-short:flex-row landscape-short:items-start">
       <div className="max-sm:contents landscape-short:min-w-0 landscape-short:flex-1">
         <PlayersPanel
+          moves={moves}
           gameState={gameState}
           stats={stats}
           gameMode={config.gameMode}

@@ -16,7 +16,7 @@ import {
   GameVariants,
   oppositeSymbol,
 } from "@/game/constants";
-import { mustRelocate, turnDurationOf, variantOf, type GameState } from "@/game/logic";
+import { mustRelocate, turnDurationOf, variantOf, type GameState, type Move } from "@/game/logic";
 import { RIVAL_START_LEVEL } from "@/game/rival";
 import type { GameStats } from "@/hooks/useGameStats";
 import {
@@ -25,6 +25,8 @@ import {
 } from "@/hooks/localTurnTimer";
 import { Button } from "@/components/ui/button";
 import { GameMark } from "@/components/lobby/gameMark";
+import { MAX_REPLAY_MOVES } from "@/lib/replayCode";
+import { PlayLinkSendButton } from "./playLinkSendButton";
 import { Confirm } from "./confirm";
 import { RecordBreakdown } from "./recordBreakdown";
 import { SymbolShapeRenderer } from "./symbolShapeRenderer";
@@ -37,6 +39,7 @@ import { MorphIcon } from "morphicons/react";
 import { ThinkingOrb } from "thinking-orbs";
 
 interface PlayersPanelProps {
+  moves?: readonly Move[];
   gameState: GameState;
   message: string;
   stats?: GameStats;
@@ -116,6 +119,7 @@ const HUD_ACTION =
 const HUD_ACTION_LABEL = "text-xs font-medium leading-none sm:hidden";
 
 export function PlayersPanel({
+  moves,
   gameState,
   message,
   stats,
@@ -317,7 +321,18 @@ export function PlayersPanel({
           isGameOver={isGameOver}
           winnerColor={winnerColor}
           newGameButtonRef={playAgainRef}
-        />
+        >
+          {isActive && (gameMode ?? gameState.gameMode) === GameModes.VS_FRIEND &&
+            moves && moves.length > 0 && moves.length === gameState.moveCount &&
+            moves.length <= MAX_REPLAY_MOVES && (
+              <PlayLinkSendButton
+                key={moves.length}
+                state={gameState}
+                moves={moves}
+                className={HUD_ACTION}
+              />
+            )}
+        </HudToolbar>
       </div>
 
       <PlayerCardGrid
@@ -797,6 +812,7 @@ function HudActionButton({
 }
 
 interface HudToolbarProps {
+  children?: React.ReactNode;
   onOpenSettings?: () => void;
   onEditIdentity?: () => void;
   onNewGameClick?: () => void;
@@ -809,6 +825,7 @@ interface HudToolbarProps {
 }
 
 function HudToolbar({
+  children,
   onOpenSettings,
   onEditIdentity,
   onNewGameClick,
@@ -823,7 +840,7 @@ function HudToolbar({
     <div
       role="toolbar"
       aria-label={t("game.actions")}
-      className="flex shrink-0 justify-end gap-1.5 max-sm:order-9 max-sm:mt-auto max-sm:justify-stretch max-sm:gap-2 max-sm:px-4 max-sm:pt-3 max-sm:pb-[max(0.75rem,var(--inset-bottom))]"
+      className="relative flex shrink-0 justify-end gap-1.5 sm:has-[button:nth-of-type(5)]:gap-1 sm:has-[button:nth-of-type(5)]:[&>button]:w-8 max-sm:order-9 max-sm:mt-auto max-sm:justify-stretch max-sm:gap-2 max-sm:px-4 max-sm:pt-3 max-sm:pb-[max(0.75rem,var(--inset-bottom))]"
     >
       {onOpenSettings && (
         <HudActionButton
@@ -841,6 +858,7 @@ function HudToolbar({
           onClick={onEditIdentity}
         />
       )}
+      {children}
       {onNewGameClick && (
         <HudActionButton
           icon={RotateCcw}

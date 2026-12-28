@@ -13,18 +13,22 @@ const copyViaTextarea = (link: string): boolean => {
     textarea.setAttribute("readonly", "");
     textarea.style.position = "fixed";
     textarea.style.opacity = "0";
+    const previous = document.activeElement;
     document.body.appendChild(textarea);
-    textarea.focus();
-    textarea.select();
-    const copied = document.execCommand("copy");
-    textarea.remove();
-    return copied;
+    try {
+      textarea.focus();
+      textarea.select();
+      return document.execCommand("copy");
+    } finally {
+      textarea.remove();
+      if (previous instanceof HTMLElement) previous.focus({ preventScroll: true });
+    }
   } catch {
     return false;
   }
 };
 
-const copyLink = async (link: string): Promise<boolean> => {
+export const copyLink = async (link: string): Promise<boolean> => {
   try {
     if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
       await navigator.clipboard.writeText(link);

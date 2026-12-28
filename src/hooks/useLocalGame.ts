@@ -17,6 +17,9 @@ import {
 } from "@/game/constants";
 import {
   type GameState,
+  type Move,
+  mustRelocate,
+  variantOf,
   applyMove,
   createInitialGameState,
   freshGameState,
@@ -28,6 +31,7 @@ import {
 import { getAIMove } from "@/game/ai";
 import { dailyPuzzleMoves } from "@/game/dailyPuzzle";
 import { selectionClick, selectionInteraction, selectionKey as selectionKeyFor, shiftTargets } from "@/lib/moveSelection";
+import { decodeMoveLink } from "@/lib/moveLink";
 import { puzzleGameState } from "@/lib/challengeLink";
 import { restoreLocalGameClock, type LocalGameSnapshot } from "@/lib/localGameSnapshot";
 import { loadRivalLevels } from "@/lib/rivalProgress";
@@ -53,6 +57,7 @@ export interface LocalGameInput {
   turnDurationMs?: number | null;
   resume?: LocalGameSnapshot | null;
   seeded?: GameState | null;
+  seededMoves?: Move[];
 }
 
 function buildInitialState(input: LocalGameInput, humanSymbol: PlayerSymbol): GameState {
@@ -119,6 +124,23 @@ const seededOpeningState = (input: LocalGameInput): GameState | null => {
     : seeded;
 };
 
+function resumedMoves(state: GameState): Move[] {
+  if (!("playCode" in state) || typeof state.playCode !== "string") return [];
+  const link = decodeMoveLink(state.playCode);
+  if (!link || link.variant !== variantOf(state) || link.moves.length !== state.moveCount) return [];
+  for (const symbol of [PlayerSymbol.X, PlayerSymbol.O]) {
+    if (link.state.moves[symbol].join() !== state.moves[symbol].join()) return [];
+  }
+  return link.moves;
+}
+
+function timeoutMove(prev: GameState, to: number, next: GameState): Move {
+  const marks = prev.moves[prev.currentPlayer];
+  const removed = marks.find((cell) => next.board[cell] === null);
+  const from = mustRelocate(prev) || removed !== marks[0] ? removed ?? null : null;
+  return { from, to };
+}
+
 export function useLocalGame(input: LocalGameInput) {
   const resumed = input.resume ?? null;
   const seeded = input.seeded ?? null;
@@ -131,11 +153,25 @@ export function useLocalGame(input: LocalGameInput) {
           ? PlayerSymbol.X
           : randomPlayerSymbol(),
   );
-  const [gameState, setGameState] = useState<GameState>(() =>
-    resumed
+  const [{ gameState, moves }, setRound] = useState(() => ({
+    gameState: resumed
       ? restoreLocalGameClock(resumed.gameState)
       : seededOpeningState(input) ?? buildInitialState(input, humanSymbol),
-  );
+    moves: resumed ? resumedMoves(resumed.gameState) : input.seededMoves ?? [],
+  }));
+  const setGameState = useCallback((update: React.SetStateAction<GameState>, move?: Move) => {
+    setRound((round) => {
+      const prev = round.gameState;
+      if (typeof update !== "function") return { gameState: update, moves: [] };
+      const next = update(prev);
+      if (next === prev) return round;
+      if (next.moveCount === prev.moveCount || next.lastMoveIndex === null) {
+        return { ...round, gameState: next };
+      }
+      const committed = move ?? timeoutMove(prev, next.lastMoveIndex, next);
+      return { gameState: next, moves: [...round.moves, committed] };
+    });
+  }, []);
   const [roundId, setRoundId] = useState(0);
   const [paused, setPausedState] = useState(false);
   const pausedRef = useRef(false);
@@ -182,7 +218,7 @@ export function useLocalGame(input: LocalGameInput) {
       pausedRef,
       setGameState,
     });
-  }, []);
+  }, [setGameState]);
 
   const handleCellClick = useCallback(
     (index: number) => {
@@ -203,7 +239,7 @@ export function useLocalGame(input: LocalGameInput) {
           setGameState((cur) => {
             if (cur.players[cur.currentPlayer].type === PlayerTypes.COMPUTER) return cur;
             return makeShift(cur, click.from, click.to) ?? cur;
-          });
+          }, { from: click.from, to: click.to });
           setSelection((cur) => ({ ...cur, from: null }));
           return;
         }
@@ -215,9 +251,9 @@ export function useLocalGame(input: LocalGameInput) {
         const next = makeMove(prev, index);
         if (!next) return prev;
         return next;
-      });
+      }, { from: null, to: index });
     },
-    [selection.from],
+    [selection.from, setGameState],
   );
 
   const handleReset = useCallback(() => {
@@ -240,8 +276,9 @@ export function useLocalGame(input: LocalGameInput) {
         : randomPlayerSymbol();
     setHumanSymbol(newSymbol);
     setRoundId((id) => id + 1);
-    setGameState(
-      input.seeded
+    setRound({
+      moves: input.seededMoves ?? [],
+      gameState: input.seeded
         ? input.gameMode === GameModes.VS_FRIEND
           ? friendSeededGameState(input.seeded, input)
           : puzzleGameState(input.seeded, {
@@ -256,7 +293,7 @@ export function useLocalGame(input: LocalGameInput) {
                 input.seeded.players[oppositeSymbol(input.seeded.currentPlayer)].shape,
             })
         : buildInitialState(input, newSymbol),
-    );
+    });
     // The fresh game is ACTIVE again, so gameIsActive stays true and the
     // active-game effect never re-runs to restart the interval stopped
     // above — without this the reset game's turns never expire.
@@ -270,7 +307,7 @@ export function useLocalGame(input: LocalGameInput) {
       aiTimeoutRef.current = null;
     }
     setGameState(freshGameState());
-  }, [stopTimer]);
+  }, [stopTimer, setGameState]);
 
   // Pause/unpause is one atomic transition: the flag and the gameState
   // deadline adjustment move together at the call site, not in an effect —
@@ -306,7 +343,7 @@ export function useLocalGame(input: LocalGameInput) {
       if (prev.turnDeadlineAt === undefined) return prev;
       return { ...prev, turnDeadlineAt: rebuildDeadline(prev.turnTimeRemaining, Date.now()) };
     });
-  }, [stopTimer]);
+  }, [stopTimer, setGameState]);
 
   useEffect(() => {
     if (gameIsActive && !paused) {
@@ -350,7 +387,7 @@ export function useLocalGame(input: LocalGameInput) {
         if (move === null) return;
         const next = applyMove(prev, move);
         if (!next) return;
-        commitLocalMove({ setGameState }, prev, next, (cur) => {
+        commitLocalMove({ setGameState: (update) => setGameState(update, move) }, prev, next, (cur) => {
           // The turn clock ticks on the same 1s cadence the AI's move is
           // scheduled against, so `cur` is often the same game one tick
           // newer: same side, same turn, only the clock moved on. Re-derive
@@ -377,6 +414,7 @@ export function useLocalGame(input: LocalGameInput) {
     currentPlayerType,
     paused,
     roundId,
+    setGameState,
   ]);
 
   useEffect(
@@ -389,5 +427,5 @@ export function useLocalGame(input: LocalGameInput) {
     [stopTimer],
   );
 
-  return { gameState, humanSymbol, handleCellClick, handleReset, exit, setPaused, paused, selectableIndices, selectedIndex: selectedFrom, cancelSelection, targetIndices };
+  return { gameState, moves, humanSymbol, handleCellClick, handleReset, exit, setPaused, paused, selectableIndices, selectedIndex: selectedFrom, cancelSelection, targetIndices };
 }

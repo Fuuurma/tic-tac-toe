@@ -26,6 +26,7 @@ import {
 } from "@/game/constants";
 import { applyMove, createInitialGameState } from "@/game/logic";
 import { getAIMove } from "@/game/ai";
+import { replayLinkState } from "@/lib/moveLink";
 import { useLocalGame, type LocalGameInput } from "./useLocalGame";
 
 // F578: the mock delegates to the real engine — every existing assertion
@@ -165,6 +166,10 @@ describe("useLocalGame timeout notice", () => {
     act(() => {
       vi.advanceTimersByTime(700);
     });
+    expect(result.current.moves).toEqual([
+      { from: null, to: 0 },
+      { from: null, to: result.current.gameState.lastMoveIndex },
+    ]);
     expect(result.current.gameState.moveCount).toBe(2);
     expect(result.current.gameState.currentPlayer).toBe(PlayerSymbol.X);
     expect(result.current.gameState.turnNotice).toBeUndefined();
@@ -466,4 +471,52 @@ describe("useLocalGame AI difficulty source (F578)", () => {
     });
     expect(result.current.gameState.aiDifficulty).toBe(AI_Difficulty.HARD);
   });
+});
+
+describe("committed local moves", () => {
+  const opening = [0, 3, 1, 6, 5, 8];
+  const placements = opening.map((to) => ({ from: null, to }));
+
+  it.each([GameVariants.MOVE, GameVariants.SLIDE])(
+    "records a %s relocation only on commit and clears the round on reset",
+    (variant) => {
+      const { result } = renderHook(() => useLocalGame(makeInput({ variant })), {
+        reactStrictMode: true,
+      });
+      const click = (cell: number) => act(() => result.current.handleCellClick(cell));
+      opening.forEach(click);
+      click(0);
+      expect(result.current.moves).toEqual(placements);
+      act(() => result.current.cancelSelection());
+      expect(result.current.moves).toEqual(placements);
+      click(0);
+      click(4);
+      expect(result.current.moves).toEqual([...placements, { from: 0, to: 4 }]);
+      act(() => result.current.handleReset());
+      expect(result.current.moves).toEqual([]);
+    },
+  );
+
+  it("keeps vanished placements and ignores rejected clicks in a batch", () => {
+    const { result } = renderHook(() => useLocalGame(makeInput()));
+    act(() => [...opening, 8, 4].forEach(result.current.handleCellClick));
+    expect(result.current.moves).toEqual([...placements, { from: null, to: 4 }]);
+  });
+
+  it("records the source of a forced Move relocation", () => {
+    const { result } = renderHook(() => useLocalGame(makeInput({ variant: GameVariants.MOVE })));
+    act(() => opening.forEach(result.current.handleCellClick));
+    stepSeconds(TURN_DURATION_MS / 1000);
+    expect(result.current.moves).toEqual([...placements, { from: 0, to: 2 }]);
+  });
+});
+
+it("keeps the original linked opening when continuing and restarting it", () => {
+  const seededMoves = [{ from: null, to: 4 }];
+  const seeded = replayLinkState(GameVariants.VANISH, seededMoves);
+  const { result } = renderHook(() => useLocalGame(makeInput({ seeded, seededMoves })));
+  act(() => result.current.handleCellClick(0));
+  expect(result.current.moves).toEqual([...seededMoves, { from: null, to: 0 }]);
+  act(() => result.current.handleReset());
+  expect(result.current.moves).toEqual(seededMoves);
 });
