@@ -11,9 +11,7 @@ import { RulesPicker } from "./rulesPicker";
 import { RulePractice } from "./rulePractice";
 import { TURN_DURATION_OPTIONS } from "@/game/constants";
 import { ChevronRight, Dumbbell } from "lucide-react";
-
-const clockShortLabel = (value: number | null): string =>
-  value === null ? t("timer.off") : `${value / 1000}s`;
+import { clockShortLabel, rulesSummary } from "./rulesSummary";
 
 export function GameOptionsSummary({
   variantLabel,
@@ -35,9 +33,7 @@ export function GameOptionsSummary({
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="text-xs text-muted-foreground">{t("lobby.rulesClock")}</span>
         <span className="truncate text-sm font-semibold text-foreground">
-          {variantLabel}
-          <span aria-hidden="true"> · </span>
-          {clockShortLabel(turnDurationMs)}
+          {rulesSummary(variantLabel, turnDurationMs)}
         </span>
       </span>
       <ChevronRight className="size-4 shrink-0 text-muted-foreground/70" aria-hidden="true" />
@@ -61,7 +57,7 @@ function ClockSegments({
     <div
       role="radiogroup"
       aria-label={t("timer.group")}
-      className="grid grid-cols-4 gap-1.5"
+      className={cn("grid gap-1.5", allowOff ? "grid-cols-4" : "grid-cols-3")}
       onKeyDown={handleRadioGroupKeyDown}
     >
       {options.map((value) => {
@@ -136,7 +132,7 @@ export function GameOptionsSheet({
       title={t("lobby.gameOptions")}
       size="auto"
     >
-      <div className="flex flex-col gap-4 px-4 pb-4">
+      <div className="flex flex-col gap-4">
         {subview !== null ? (
           <RulePractice variant={subview} onExit={() => setSubview(null)} />
         ) : (

@@ -699,6 +699,7 @@ function LocalGameSurface({
       </div>
       <Suspense fallback={null}>
         <HelpDrawer
+          variant={variantOf(gameState)}
           inline
           isOpen={howToPlayOpen}
           onClose={() => setHowToPlayOpen(false)}
@@ -721,6 +722,7 @@ function LocalGameSurface({
 
       <Suspense fallback={null}>
         <PreferencesSheet
+          inMatch
           moveConfirmation={gameState.gameMode === GameModes.VS_FRIEND && gameState.turnDurationMs === null
             ? { enabled: confirmMoves, onChange: setConfirmMoves }
             : undefined}

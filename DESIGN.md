@@ -163,17 +163,16 @@ opponent's on the right, "vs" between, each half opening its own form.
 Rules and clock are one summary row ("Slide · 10s", small "Rules & clock"
 label, chevron) that opens the Game options sheet — the tiles and their
 one-line descriptions earn their space there, not in the lobby stack.
-In vs Computer on desktop the stack leads with the gauntlet next-rung row
-and the Daily puzzle row; Master Challenge, Past puzzles, Puzzle Rush,
-Weekly Championship, Tournament and saved drills sit one tap deeper behind
-a single muted More modes disclosure that expands in place. The Master
-Challenge stays a compact secondary row (crown, title, chevron), not a
-marketing card: the game HUD explains the puzzle. On phones all of that,
-plus the mode radio, the Rules & clock summary and the Quick/Create/Join
-selector, waits behind Custom setup; Play a friend opens one focused
-choice with Same device and Create invite, and Create invite explains the
-existing offline or unavailable reason instead of offering a dead action
-when online play cannot run.
+On desktop, vs Computer offers Daily puzzle and a single More modes
+disclosure for Gauntlet and Master Challenge. Both start regular games
+on the same board. On phones, Custom setup replaces the quick actions.
+Returning restores the computer matchup. Play now shows the saved rules
+and clock. Play a friend offers Same device and Create invite.
+
+Settings shows the current preferences and How to play. Data and privacy
+groups the optional counts and privacy link. Transfer and reset belong
+in the lobby only. Help explains the selected rules and clock. Keep
+predictions, move suggestions and grades out of every surface.
 
 ## Onboarding
 

@@ -46,6 +46,7 @@ import {
   type OpponentSettings,
 } from "./playerSettingsSheet";
 import { GameOptionsSheet, GameOptionsSummary } from "./gameOptionsSheet";
+import { rulesSummary } from "./rulesSummary";
 import { PhoneJourneyActions } from "./phoneJourneyActions";
 import { FriendPlayChoice } from "./friendPlayChoice";
 import { PlayLinkOffer } from "./playLinkOffer";
@@ -313,10 +314,10 @@ export function LobbyForm({ roomInvite, initialOnlineSetup, onStart, onReplayTut
   const [howToPlayOpen, setHowToPlayOpen] = useState(false);
   const [optionsOpen, setOptionsOpen] = useState(false);
   const [moreModesOpen, setMoreModesOpen] = useState(false);
-  const [phoneCustomSetupOpen, setPhoneCustomSetupOpen] = useState(false);
+  const [phoneCustomSetupOpen, setPhoneCustomSetupOpen] = useState(Boolean(onlineDraft));
   const [friendChoiceOpen, setFriendChoiceOpen] = useState(false);
 
-  const payload: LobbyFormPayload = useMemo(
+  const payload = useMemo(
     () => ({
       // Raw state, not pre-sanitized: the inputs now store the typed text via
       // filterDisplayNameInput, and validate() compares it against the
@@ -344,7 +345,7 @@ export function LobbyForm({ roomInvite, initialOnlineSetup, onStart, onReplayTut
           : turnDurationMs,
       onlineRoomId: onlineRoomId.trim(),
       onlineAction,
-    }),
+    } satisfies LobbyFormPayload),
     [
       displayName,
       color,
@@ -385,7 +386,7 @@ export function LobbyForm({ roomInvite, initialOnlineSetup, onStart, onReplayTut
   const startReasonId = useId();
   const moreModesPanelId = useId();
   const customSetupPanelId = useId();
-  const showPhoneSetup = invite.present || phoneCustomSetupOpen;
+  const showPhoneSetup = invite.present || phoneCustomSetupOpen || gameMode !== GameModes.VS_COMPUTER;
   const createInviteReason = ONLINE_UNAVAILABLE
     ? t("lobby.backendMissing")
     : offline
@@ -615,7 +616,7 @@ export function LobbyForm({ roomInvite, initialOnlineSetup, onStart, onReplayTut
       >
         <LobbyCardHeader onOpenPreferences={() => setPreferencesOpen(true)} />
         <CardContent className="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 pb-4 pt-0 sm:px-6">
-          <div className="flex flex-col gap-3 sm:gap-3.5">
+          <div className={cn("flex flex-col gap-3 sm:gap-3.5", !showPhoneSetup && "max-sm:my-auto")}>
           {error && (
             <div
               role="alert"
@@ -645,8 +646,10 @@ export function LobbyForm({ roomInvite, initialOnlineSetup, onStart, onReplayTut
             }}
           />
 
-          {!invite.present && (
+          {!showPhoneSetup && (
             <PhoneJourneyActions
+              color={color}
+              summary={rulesSummary(variantLabel(variant), turnDurationMs)}
               onPlayNow={startPlayNow}
               friendChoiceOpen={friendChoiceOpen}
               onToggleFriendChoice={() =>
@@ -677,7 +680,7 @@ export function LobbyForm({ roomInvite, initialOnlineSetup, onStart, onReplayTut
             <div className={cn(!showPhoneSetup && "max-sm:hidden")}>
               <GameOptionsSummary
                 variantLabel={variantLabel(variant)}
-                turnDurationMs={turnDurationMs}
+                turnDurationMs={payload.turnDurationMs}
                 onOpen={() => setOptionsOpen(true)}
               />
             </div>
@@ -685,7 +688,7 @@ export function LobbyForm({ roomInvite, initialOnlineSetup, onStart, onReplayTut
 
           {gameMode === GameModes.VS_COMPUTER && (
             <>
-              <div className="flex flex-col gap-1.5">
+              <div className={cn("flex flex-col gap-1.5", showPhoneSetup && "max-sm:hidden")}>
                 <div className="flex items-stretch gap-2">
                   <button
                     type="button"
@@ -772,16 +775,24 @@ export function LobbyForm({ roomInvite, initialOnlineSetup, onStart, onReplayTut
           {!invite.present && (
             <button
               type="button"
-              aria-expanded={phoneCustomSetupOpen}
+              aria-expanded={showPhoneSetup}
               aria-controls={customSetupPanelId}
-              onClick={() => setPhoneCustomSetupOpen((open) => !open)}
+              onClick={() => {
+                if (gameMode !== GameModes.VS_COMPUTER) {
+                  handleGameModeChange(GameModes.VS_COMPUTER);
+                }
+                setFriendChoiceOpen(false);
+                setMoreModesOpen(false);
+                setError(null);
+                setPhoneCustomSetupOpen(!showPhoneSetup);
+              }}
               className="flex min-h-11 w-full items-center justify-center gap-1.5 px-4 text-sm font-medium text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1 sm:hidden"
             >
               <span>{t("lobby.customSetup")}</span>
               <ChevronDown
                 className={cn(
                   "size-4 shrink-0 transition-transform",
-                  phoneCustomSetupOpen && "rotate-180",
+                  showPhoneSetup && "rotate-180",
                 )}
                 aria-hidden="true"
               />
@@ -835,7 +846,7 @@ export function LobbyForm({ roomInvite, initialOnlineSetup, onStart, onReplayTut
           setVariant(next);
           savePreferences({ variant: next });
         }}
-        selectedDuration={turnDurationMs}
+        selectedDuration={payload.turnDurationMs}
         allowOff={gameMode !== GameModes.ONLINE}
         onDurationChange={(next) => {
           setTurnDurationMs(next);
@@ -864,21 +875,14 @@ export function LobbyForm({ roomInvite, initialOnlineSetup, onStart, onReplayTut
           setPreferencesOpen(false);
           setHowToPlayOpen(true);
         }}
-        onReplayTutorial={
-          onReplayTutorial
-            ? () => {
-                setPreferencesOpen(false);
-                onReplayTutorial();
-              }
-            : undefined
-        }
       />
 
       <HelpDrawer
         isOpen={howToPlayOpen}
         onClose={() => setHowToPlayOpen(false)}
         onReplayTutorial={onReplayTutorial}
-        turnDurationMs={turnDurationMs}
+        variant={payload.variant}
+        turnDurationMs={payload.turnDurationMs}
       />
     </form>
   );

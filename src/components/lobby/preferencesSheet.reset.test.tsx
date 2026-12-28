@@ -66,6 +66,7 @@ describe("PreferencesSheet reset record", () => {
       <PreferencesSheet isOpen onClose={vi.fn()} onHowToPlay={vi.fn()} />,
     );
 
+    fireEvent.click(screen.getByRole("button", { name: "Data and privacy" }));
     fireEvent.click(screen.getByRole("button", { name: "Reset record" }));
     expect(
       await screen.findByRole("dialog", { name: "Reset your record?" }),

@@ -53,7 +53,7 @@ export function StepShell({
     >
       <Card
         variant="glass"
-        className="animate-step-in flex min-h-0 flex-1 flex-col gap-0 overflow-clip py-0 max-sm:rounded-none max-sm:border-0 max-sm:shadow-none"
+        className="motion-safe:animate-step-in flex min-h-0 flex-1 flex-col gap-0 overflow-clip py-0 max-sm:rounded-none max-sm:border-0 max-sm:shadow-none"
       >
         {!hero && (
           <header className="flex shrink-0 flex-col gap-3 px-4 pb-3 pt-[max(1rem,var(--inset-top))] sm:px-6 sm:pt-6">

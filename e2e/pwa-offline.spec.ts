@@ -34,3 +34,18 @@ test("app shell and a local game work offline", async ({ page, context }) => {
     page.getByRole("button", { name: /Row 1 column 1, occupied/ }),
   ).toBeVisible();
 });
+
+test("Settings opens the privacy page online and offline", async ({ page, context }) => {
+  await page.goto("/");
+  await page.evaluate(async () => { await navigator.serviceWorker.ready; });
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await page.getByRole("button", { name: "Data and privacy" }).click();
+  const opened = context.waitForEvent("page");
+  await page.getByRole("link", { name: "Privacy" }).click();
+  const policy = await opened;
+  const title = policy.getByRole("heading", { name: "Privacy Policy", exact: true });
+  await expect(title).toBeVisible();
+  await context.setOffline(true);
+  await policy.reload();
+  await expect(title).toBeVisible();
+});

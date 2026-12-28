@@ -1,5 +1,5 @@
-import { useState, type ReactNode } from "react";
-import { ChevronRight, Download, Settings2 } from "lucide-react";
+import { useId, useState, type ReactNode } from "react";
+import { ChevronDown, ChevronRight, Download, Settings2 } from "lucide-react";
 import { Sheet } from "@/components/ui/sheet";
 import { Confirm } from "@/components/game/confirm";
 import { LanguageSwitcher } from "./languageSwitcher";
@@ -31,33 +31,18 @@ const THEME_LABEL_KEYS: Record<PaletteThemeId, StringKey> = {
   ocean: "settings.supporterThemeOcean",
 };
 
-/**
- * App preferences: the settings that are not about who is playing.
- *
- * Theme, language and the two learning entries used to be scattered — the
- * theme toggle in the lobby masthead AND the player form, language in the
- * player form AND the onboarding welcome, help as four separate entry points,
- * the tutorial buried at the bottom of the rules sheet. They now live here, and
- * here is the only place they live.
- *
- * Deliberately NOT the same surface as the You/Opponent form. That form is a
- * setup task with its own tabs; folding these rows into it as a third tab made
- * one dialog answer two unrelated questions ("who plays" and "how does the app
- * behave"), and made the guest case awkward. Separate sheets, one entry point
- * each: the gear opens this, the player cards open that.
- */
 export function PreferencesSheet({
   isOpen,
   onClose,
   onHowToPlay,
   moveConfirmation,
-  onReplayTutorial,
+  inMatch = false,
 }: {
   isOpen: boolean;
   onClose: () => void;
   onHowToPlay: () => void;
   moveConfirmation?: { enabled: boolean; onChange: (enabled: boolean) => void };
-  onReplayTutorial?: () => void;
+  inMatch?: boolean;
 }) {
   // Subscribes so a language switch re-renders the labels.
   useStrings();
@@ -68,25 +53,10 @@ export function PreferencesSheet({
     installState === "unavailable" &&
     isIosPlatform() &&
     !isStandaloneDisplay();
-  const [showResetConfirm, setShowResetConfirm] = useState(false);
-  const [showTransfer, setShowTransfer] = useState(false);
   const [selectedTheme, setSelectedTheme] = useState<PaletteThemeId>(() =>
     readSelectedSupporterTheme(),
   );
-  const [usageEnabled, setUsageEnabled] = useState(() => isUsageOptedIn());
   const themesUnlocked = isPackUnlocked(readSupporterEntitlement(), "premium-themes");
-
-  const handleResetConfirm = () => {
-    resetStats();
-    setShowResetConfirm(false);
-  };
-
-  const handleUsageToggle = () => {
-    const next = !usageEnabled;
-    setUsageEnabled(next);
-    setUsageOptedIn(next);
-    if (next) void flushUsage();
-  };
 
   const handleSelectTheme = (themeId: PaletteThemeId) => {
     const theme = PALETTE_THEMES[themeId];
@@ -96,131 +66,80 @@ export function PreferencesSheet({
   };
 
   return (
-    <>
-      <Sheet
-        open={isOpen}
-        onClose={onClose}
-        title={t("settings.title")}
-        // Short list: content-height on phones, so the game stays visible behind.
-        size="auto"
-        compactMobile
-        dragFromBody
-      >
-        {isOpen && (
-          <div className="flex flex-col">
-            <Row label={t("settings.appearance")}>
-              <ThemeSegmented className={SEGMENTED_WIDTH} />
-            </Row>
-            <Row label={t("settings.language")}>
-              <LanguageSwitcher className={SEGMENTED_WIDTH} />
-            </Row>
-            <Row label={t("settings.sound")}>
-              <SoundToggle className={SEGMENTED_WIDTH} />
-            </Row>
-            {moveConfirmation && (
-              <Row label={t("moveConfirm.toggle")}>
-                <PreferenceSwitch
-                  label={t("moveConfirm.toggle")}
-                  enabled={moveConfirmation.enabled}
-                  onToggle={() => moveConfirmation.onChange(!moveConfirmation.enabled)}
-                />
-              </Row>
-            )}
-            <Group label={t("settings.learn")}>
-              <LinkRow label={t("settings.howToPlay")} onClick={onHowToPlay} />
-              {onReplayTutorial && (
-                <LinkRow label={t("help.replay")} onClick={onReplayTutorial} />
-              )}
-            </Group>
-            <Group label={t("settings.record")}>
-              <LinkRow
-                label={t("settings.resetRecord")}
-                onClick={() => setShowResetConfirm(true)}
+    <Sheet
+      open={isOpen}
+      onClose={onClose}
+      title={t("settings.title")}
+      size="auto"
+    >
+      {isOpen && (
+        <div className="flex flex-col">
+          <Row label={t("settings.appearance")}>
+            <ThemeSegmented className={SEGMENTED_WIDTH} />
+          </Row>
+          <Row label={t("settings.language")}>
+            <LanguageSwitcher className={SEGMENTED_WIDTH} />
+          </Row>
+          <Row label={t("settings.sound")}>
+            <SoundToggle className={SEGMENTED_WIDTH} />
+          </Row>
+          {moveConfirmation && (
+            <Row label={t("moveConfirm.toggle")}>
+              <PreferenceSwitch
+                label={t("moveConfirm.toggle")}
+                enabled={moveConfirmation.enabled}
+                onToggle={() => moveConfirmation.onChange(!moveConfirmation.enabled)}
               />
-              <LinkRow
-                label={t("settings.transferTitle")}
-                onClick={() => setShowTransfer(true)}
-              />
-            </Group>
-            {themesUnlocked && (
-              <div className="flex flex-col gap-2 px-4 py-3">
-                <span className="text-xs font-semibold text-muted-foreground">
-                  {t("settings.supporterBoardTheme")}
-                </span>
-                <div className="grid grid-cols-3 gap-2">
-                  {(Object.keys(PALETTE_THEMES) as PaletteThemeId[]).map((themeId) => {
-                    const isSelected = selectedTheme === themeId;
-                    return (
-                      <button
-                        key={themeId}
-                        type="button"
-                        data-theme-id={themeId}
-                        aria-pressed={isSelected}
-                        onClick={() => handleSelectTheme(themeId)}
-                        className={cn(
-                          "flex min-h-10 items-center justify-center rounded-lg border px-2 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-60",
-                          isSelected
-                            ? "border-primary bg-primary/10 text-primary"
-                            : "border-border/60 text-foreground hover:border-primary/40",
-                        )}
-                      >
-                        {t(THEME_LABEL_KEYS[themeId])}
-                      </button>
-                    );
-                  })}
-                </div>
+            </Row>
+          )}
+          {themesUnlocked && (
+            <div className="flex flex-col gap-2 px-4 py-3">
+              <span className="text-xs font-semibold text-muted-foreground">
+                {t("settings.supporterBoardTheme")}
+              </span>
+              <div className="grid grid-cols-3 gap-2">
+                {(Object.keys(PALETTE_THEMES) as PaletteThemeId[]).map((themeId) => {
+                  const isSelected = selectedTheme === themeId;
+                  return (
+                    <button
+                      key={themeId}
+                      type="button"
+                      data-theme-id={themeId}
+                      aria-pressed={isSelected}
+                      onClick={() => handleSelectTheme(themeId)}
+                      className={cn(
+                        "flex min-h-10 items-center justify-center rounded-lg border px-2 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-60",
+                        isSelected
+                          ? "border-primary bg-primary/10 text-primary"
+                          : "border-border/60 text-foreground hover:border-primary/40",
+                      )}
+                    >
+                      {t(THEME_LABEL_KEYS[themeId])}
+                    </button>
+                  );
+                })}
               </div>
-            )}
-            <Group label={t("settings.app")}>
-              {installState === "available" ? (
-                <LinkRow
-                  label={t("settings.installApp")}
-                  icon={
-                    <Download
-                      className="size-4 shrink-0 text-muted-foreground"
-                      aria-hidden="true"
-                    />
-                  }
-                  onClick={() => void promptInstall()}
+            </div>
+          )}
+          <LinkRow label={t("settings.howToPlay")} onClick={onHowToPlay} />
+          {installState === "available" ? (
+            <LinkRow
+              label={t("settings.installApp")}
+              icon={
+                <Download
+                  className="size-4 shrink-0 text-muted-foreground"
+                  aria-hidden="true"
                 />
-              ) : showIosGuidance ? (
-                <IosInstallGuidance />
-              ) : null}
-              <div className="flex min-h-14 w-full items-center justify-between gap-3 border-b border-border/60 py-2">
-                <span className="flex min-w-0 flex-col">
-                  <span className="text-sm font-semibold text-foreground">
-                    {t("settings.usageAnalytics")}
-                  </span>
-                  <span className="text-xs leading-relaxed text-muted-foreground">
-                    {t("settings.usageAnalyticsDescription")}
-                  </span>
-                </span>
-                <PreferenceSwitch
-                  label={t("settings.usageAnalytics")}
-                  enabled={usageEnabled}
-                  onToggle={handleUsageToggle}
-                />
-              </div>
-              <LinkRow label={t("settings.privacy")} href="/privacy.html" />
-            </Group>
-          </div>
-        )}
-      </Sheet>
-      <Confirm
-        isOpen={showResetConfirm}
-        title={t("settings.resetRecordTitle")}
-        description={t("settings.resetRecordBody")}
-        confirmText={t("settings.resetRecordConfirm")}
-        destructive
-        onConfirm={handleResetConfirm}
-        onCancel={() => setShowResetConfirm(false)}
-      />
-      <ProgressTransferSheet
-        open={showTransfer}
-        onClose={() => setShowTransfer(false)}
-        title={t("settings.transferTitle")}
-      />
-    </>
+              }
+              onClick={() => void promptInstall()}
+            />
+          ) : showIosGuidance ? (
+            <IosInstallGuidance />
+          ) : null}
+          <DataControls inMatch={inMatch} />
+        </div>
+      )}
+    </Sheet>
   );
 }
 
@@ -248,23 +167,94 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-function Group({ label, children }: { label: string; children: ReactNode }) {
+function DataControls({ inMatch }: { inMatch: boolean }) {
+  const panelId = useId();
+  const [expanded, setExpanded] = useState(false);
+  const [showResetConfirm, setShowResetConfirm] = useState(false);
+  const [showTransfer, setShowTransfer] = useState(false);
+  const [usageEnabled, setUsageEnabled] = useState(isUsageOptedIn);
+
+  const handleUsageToggle = () => {
+    const next = !usageEnabled;
+    setUsageEnabled(next);
+    setUsageOptedIn(next);
+    if (next) void flushUsage();
+  };
+
+  const handleResetConfirm = () => {
+    resetStats();
+    setShowResetConfirm(false);
+  };
+
   return (
-    <div className="mt-4 flex flex-col">
-      <h3 className="m-0 mb-1 text-xs font-semibold text-muted-foreground">{label}</h3>
-      {children}
-    </div>
+    <>
+      <button
+        type="button"
+        className={linkClass}
+        aria-expanded={expanded}
+        aria-controls={panelId}
+        onClick={() => setExpanded(!expanded)}
+      >
+        {t("settings.data")}
+        <ChevronDown
+          aria-hidden="true"
+          className={cn("size-4 text-muted-foreground transition-transform", expanded && "rotate-180")}
+        />
+      </button>
+      {expanded && (
+        <div id={panelId} className="glass-well rounded-xl px-3">
+          <div className="flex min-h-14 w-full items-center justify-between gap-3 border-b border-border/60 py-2">
+            <span className="flex min-w-0 flex-col">
+              <span className="text-sm font-semibold text-foreground">
+                {t("settings.usageAnalytics")}
+              </span>
+              <span className="text-xs leading-relaxed text-muted-foreground">
+                {t("settings.usageAnalyticsDescription")}
+              </span>
+            </span>
+            <PreferenceSwitch
+              label={t("settings.usageAnalytics")}
+              enabled={usageEnabled}
+              onToggle={handleUsageToggle}
+            />
+          </div>
+          <LinkRow label={t("settings.privacy")} href="/privacy/" />
+          {!inMatch && (
+            <>
+              <LinkRow label={t("settings.transferTitle")} onClick={() => setShowTransfer(true)} />
+              <LinkRow label={t("settings.resetRecord")} destructive onClick={() => setShowResetConfirm(true)} />
+            </>
+          )}
+        </div>
+      )}
+      <Confirm
+        isOpen={showResetConfirm}
+        title={t("settings.resetRecordTitle")}
+        description={t("settings.resetRecordBody")}
+        confirmText={t("settings.resetRecordConfirm")}
+        destructive
+        onConfirm={handleResetConfirm}
+        onCancel={() => setShowResetConfirm(false)}
+      />
+      <ProgressTransferSheet
+        open={showTransfer}
+        onClose={() => setShowTransfer(false)}
+        title={t("settings.transferTitle")}
+      />
+    </>
   );
 }
+
+const linkClass =
+  "flex min-h-12 w-full items-center justify-between gap-3 border-b border-border/60 text-left text-sm font-semibold text-foreground transition-colors last:border-b-0 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1";
 
 /** A row whose whole width is the action. */
 function LinkRow(
   props:
-    | { label: string; icon?: ReactNode; onClick: () => void; href?: undefined }
+    | { label: string; icon?: ReactNode; onClick: () => void; destructive?: boolean; href?: undefined }
     | { label: string; icon?: ReactNode; href: string; onClick?: undefined },
 ) {
-  const className =
-    "flex min-h-14 w-full items-center justify-between gap-3 border-b border-border/60 text-left text-sm font-semibold text-foreground transition-colors last:border-b-0 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1";
+  const className = cn(linkClass, "destructive" in props && props.destructive && "text-destructive hover:text-destructive");
   const icon =
     props.icon ?? (
       <ChevronRight
@@ -290,7 +280,6 @@ function LinkRow(
 
 /** The control the gear renders. Kept here so the icon and the sheet agree. */
 export const SettingsIcon = Settings2;
-
 
 function PreferenceSwitch({ label, enabled, onToggle }: {
   label: string;

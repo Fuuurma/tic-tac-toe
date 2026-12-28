@@ -76,7 +76,7 @@ export const es: Record<StringKey, string> = {
   "variant.slide": "Deslizar",
   "variant.vanish.desc": "Tu marca más antigua desaparece en tu 4.ª jugada",
   "variant.move.desc": "Tras 3 marcas, mueve una de las tuyas a cualquier casilla vacía",
-  "variant.slide.desc": "Coloca (la más antigua desaparece) o desliza una marca un paso",
+  "variant.slide.desc": "Con 3 marcas, desliza una un paso o sustituye la más antigua",
   "timer.group": "Tiempo por turno",
   "timer.5": "5 segundos",
   "timer.10": "10 segundos",
@@ -179,6 +179,7 @@ export const es: Record<StringKey, string> = {
   "duel.share": "Retar a un amigo",
 
   "settings.playersTitle": "Jugadores",
+  "settings.data": "Datos y privacidad",
   "settings.title": "Ajustes",
   "settings.tabs": "Pestañas de ajustes",
   "settings.you": "Tú",
@@ -201,7 +202,6 @@ export const es: Record<StringKey, string> = {
   "settings.editOpponent": "Editar ajustes del rival",
 
   "settings.open": "Ajustes",
-  "settings.app": "App",
   "settings.installApp": "Instalar app",
   "settings.installIos": "Añadir a pantalla de inicio",
   "settings.installIos.step1": "Toca el botón Compartir en Safari.",
@@ -210,9 +210,7 @@ export const es: Record<StringKey, string> = {
   "settings.appearance": "Apariencia",
   "settings.language": "Idioma",
   "settings.sound": "Sonido",
-  "settings.learn": "Aprender",
   "settings.howToPlay": "Cómo jugar",
-  "settings.record": "Tu récord",
   "settings.resetRecord": "Reiniciar récord",
   "settings.resetRecordTitle": "¿Reiniciar tu récord?",
   "settings.resetRecordBody":
@@ -342,29 +340,20 @@ export const es: Record<StringKey, string> = {
   "help.title": "Cómo jugar",
   "help.close": "Cerrar ayuda",
   "help.replay": "Repetir tutorial",
-  "help.tip1.title": "Límite de tres marcas",
-  "help.tip1.body":
-    "Cada jugador solo puede tener 3 marcas a la vez en el tablero. Si colocas una cuarta, la más antigua desaparece: planifica tus movimientos.",
-  "help.tip2.title": "La más antigua sale primero",
-  "help.tip2.body":
-    "Al colocar tu cuarta marca, la más antigua se retira sola. Fíjate en el borde que se mueve: esa es la próxima en salir.",
+  "help.tip1.title": "Reglas de Desaparecer",
+  "help.tip1.body": "Al colocar la cuarta marca, desaparece la más antigua. El borde en movimiento te indica cuál es.",
   "help.tip3.title": "Cómo ganar",
   "help.tip3.body":
     "Consigue 3 de tus marcas en línea, en fila, columna o diagonal. Las casillas ganadoras se iluminan con el color del ganador.",
   "help.tip4.title": "Atajos de teclado",
-  "help.tip4.body":
-    "Con teclado, pulsa del 1 al 9 para colocar tu marca en la casilla correspondiente, o entra en el tablero con Tab y usa las flechas para elegir casilla. Es de izquierda a derecha y de arriba abajo: el 1 es arriba a la izquierda y el 9 abajo a la derecha.",
+  "help.tip4.body": "Pulsa del 1 al 9 para elegir casilla, de arriba a la izquierda a abajo a la derecha. También puedes usar las flechas e Intro.",
   "help.tip5.title": "Temporizador",
-  "help.tip5.body":
-    "Tienes {seconds} segundos por turno. Si se agotan, se juega una jugada legal al azar por ti. Mantente atento.",
-  "help.tip5.body.off":
-    "No hay límite de tiempo por turno. Tómate todo el tiempo que quieras: la partida te espera.",
+  "help.tip5.body": "Tienes {seconds} segundos por turno. Si se acaba el tiempo, el juego elige una jugada válida al azar.",
+  "help.tip5.body.off": "No hay límite de tiempo.",
   "help.tip6.title": "Reglas de Mover",
-  "help.tip6.body":
-    "En la variante Mover nada desaparece. Cuando tengas 3 marcas en el tablero, en cada turno recoges una de tus marcas y la mueves a cualquier casilla vacía. Tres en racha sigue ganando.",
+  "help.tip6.body": "Cuando tengas tres marcas, toca una de ellas y luego cualquier casilla vacía para moverla.",
   "help.tip7.title": "Reglas de Deslizar",
-  "help.tip7.body":
-    "En la variante Deslizar eliges en cada turno: colocar una marca nueva (la más antigua desaparece) o deslizar una de tus marcas un solo paso en cualquier dirección, incluidas las diagonales. Tres en raya sigue ganando.",
+  "help.tip7.body": "Cuando tengas tres marcas, desliza una a una casilla vecina, incluso en diagonal. También puedes colocar otra y la más antigua desaparecerá.",
 
   "ob.shell.skip": "Omitir",
   "ob.shell.step": "Paso {current} de {total}",

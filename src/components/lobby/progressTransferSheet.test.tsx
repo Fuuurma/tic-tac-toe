@@ -59,16 +59,17 @@ afterEach(() => {
 });
 
 describe("ProgressTransferSheet", () => {
-  it("renders the current progress as a transfer code", () => {
+  it("reveals the current progress only for manual copying", async () => {
     window.localStorage.setItem("tic-tac-toe:guestId", "guest:current");
     window.localStorage.setItem(
       "tic-tac-toe:stats:guest:current",
       JSON.stringify({ wins: 3 }),
     );
 
-    renderSheet();
-
-    const code = screen.getByLabelText("Your transfer code").textContent ?? "";
+    renderSheet({ copyText: vi.fn().mockResolvedValue(false) });
+    expect(screen.queryByLabelText("Your transfer code")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Copy code" }));
+    const code = (await screen.findByLabelText("Your transfer code")).textContent ?? "";
     const parsed = parseProgressBackup(code);
     expect(parsed?.guestId).toBe("guest:current");
     expect(parsed?.entries["tic-tac-toe:stats:guest:current"]).toBe(
@@ -81,11 +82,12 @@ describe("ProgressTransferSheet", () => {
     const copyText = vi.fn().mockResolvedValue(true);
 
     renderSheet({ copyText });
-    const code = screen.getByLabelText("Your transfer code").textContent ?? "";
     fireEvent.click(screen.getByRole("button", { name: "Copy code" }));
 
-    expect(copyText).toHaveBeenCalledWith(code);
+    expect(copyText).toHaveBeenCalledTimes(1);
+    expect(parseProgressBackup(copyText.mock.calls[0][0])?.guestId).toBe("guest:current");
     expect(await screen.findByText("Code copied.")).toBeTruthy();
+    expect(screen.queryByLabelText("Your transfer code")).toBeNull();
   });
 
   it("asks for a manual copy when the clipboard is refused", async () => {
@@ -183,6 +185,7 @@ describe("ProgressTransferSheet", () => {
     expect(
       screen.queryByRole("dialog", { name: "Transfer progress" }),
     ).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Data and privacy" }));
     fireEvent.click(screen.getByRole("button", { name: "Transfer progress" }));
 
     expect(

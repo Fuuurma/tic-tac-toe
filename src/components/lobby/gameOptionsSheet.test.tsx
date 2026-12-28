@@ -67,12 +67,18 @@ describe("LobbyForm game options summary", () => {
   it("offers Off for local modes but never for Online create", () => {
     render(<LobbyForm onStart={vi.fn()} />);
     openOptions();
-    expect(screen.getByRole("radio", { name: "No clock" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("radio", { name: "No clock" }));
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
     fireEvent.click(screen.getByRole("radio", { name: "Online" }));
     fireEvent.click(screen.getByRole("radio", { name: "Create" }));
     openOptions();
     expect(screen.queryByRole("radio", { name: "No clock" })).toBeNull();
+    expect(screen.getByRole("radio", { name: "10 seconds" }).getAttribute("aria-checked")).toBe("true");
+    const summary = screen.getByRole("button", { name: "Game options" });
+    expect(summary.textContent).toContain("10s");
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    fireEvent.click(screen.getByRole("radio", { name: "vs Computer" }));
+    expect(summary.textContent).toContain("No clock");
   });
 
   it("turning the clock off lands null in the GameSetup", () => {

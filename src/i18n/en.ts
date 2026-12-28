@@ -77,7 +77,7 @@ export const en = {
   "variant.slide": "Slide",
   "variant.vanish.desc": "Your oldest mark disappears on your 4th move",
   "variant.move.desc": "After 3 marks, move one of yours to any empty cell",
-  "variant.slide.desc": "Place (oldest vanishes) or slide a mark one step",
+  "variant.slide.desc": "After 3 marks, slide one step or replace your oldest",
   "timer.group": "Turn timer",
   "timer.5": "5 seconds",
   "timer.10": "10 seconds",
@@ -178,6 +178,7 @@ export const en = {
   "duel.share": "Challenge a friend",
 
   "settings.playersTitle": "Players",
+  "settings.data": "Data and privacy",
   "settings.title": "Settings",
   "settings.tabs": "Settings tabs",
   "settings.you": "You",
@@ -200,7 +201,6 @@ export const en = {
   "settings.editOpponent": "Edit opponent settings",
 
   "settings.open": "Settings",
-  "settings.app": "App",
   "settings.installApp": "Install app",
   "settings.installIos": "Add to Home Screen",
   "settings.installIos.step1": "Tap the Share button in Safari.",
@@ -209,9 +209,7 @@ export const en = {
   "settings.appearance": "Appearance",
   "settings.language": "Language",
   "settings.sound": "Sound",
-  "settings.learn": "Learn",
   "settings.howToPlay": "How to play",
-  "settings.record": "Your record",
   "settings.resetRecord": "Reset record",
   "settings.resetRecordTitle": "Reset your record?",
   "settings.resetRecordBody":
@@ -341,29 +339,20 @@ export const en = {
   "help.title": "How to play",
   "help.close": "Close help",
   "help.replay": "Replay tutorial",
-  "help.tip1.title": "Three-piece limit",
-  "help.tip1.body":
-    "Each player can only have 3 marks on the board at once. Place a 4th and your oldest mark vanishes, so plan your moves.",
-  "help.tip2.title": "Oldest mark moves first",
-  "help.tip2.body":
-    "When you place your 4th mark, the oldest one is automatically removed. Watch the wiggling border. That is the mark that goes next.",
+  "help.tip1.title": "Vanish rules",
+  "help.tip1.body": "Place a fourth mark and your oldest disappears. Its border moves to show which one goes next.",
   "help.tip3.title": "Win condition",
   "help.tip3.body":
     "Get 3 of your marks in a row, column, or diagonal. Winning cells light up in the winner's own color.",
   "help.tip4.title": "Keyboard shortcuts",
-  "help.tip4.body":
-    "On a keyboard, press 1-9 to place your mark on the matching cell, or Tab into the board and use the arrow keys to pick a cell. The layout reads left to right, top to bottom: 1 is top-left, 9 is bottom-right.",
+  "help.tip4.body": "Press 1–9 to pick a square, from top left to bottom right. Or use the arrow keys and Enter.",
   "help.tip5.title": "Turn timer",
-  "help.tip5.body":
-    "You have {seconds} seconds per turn. Run out and a random legal move is played for you. Stay sharp.",
-  "help.tip5.body.off":
-    "There is no time limit per turn. Take as long as you like — the game waits for you.",
+  "help.tip5.body": "You have {seconds} seconds per turn. When time runs out, the game makes a random legal move.",
+  "help.tip5.body.off": "There is no time limit.",
   "help.tip6.title": "Move rules",
-  "help.tip6.body":
-    "In the Move variant nothing disappears. Once you have 3 marks on the board, each turn you pick up one of your marks and move it to any empty cell. Three in a row still wins.",
+  "help.tip6.body": "Once you have three marks, tap one of yours and then any empty square to move it.",
   "help.tip7.title": "Slide rules",
-  "help.tip7.body":
-    "In the Slide variant you choose each turn: place a new mark (your oldest vanishes) or slide one of your marks a single step in any direction, diagonals included. Three in a row still wins.",
+  "help.tip7.body": "Once you have three marks, slide one to a neighboring square, even diagonally. Or place a new mark and your oldest disappears.",
 
   "ob.shell.skip": "Skip",
   "ob.shell.step": "Step {current} of {total}",

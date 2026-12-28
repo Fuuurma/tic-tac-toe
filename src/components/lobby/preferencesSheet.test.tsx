@@ -31,15 +31,11 @@ describe("PreferencesSheet", () => {
     resetUsageCounterForTests();
   });
 
-  const renderSheet = (props: { onReplayTutorial?: () => void } = {}) =>
-    render(
-      <PreferencesSheet
-        isOpen
-        onClose={vi.fn()}
-        onHowToPlay={vi.fn()}
-        onReplayTutorial={props.onReplayTutorial}
-      />,
-    );
+  const renderSheet = (inMatch = false) =>
+    render(<PreferencesSheet isOpen inMatch={inMatch} onClose={vi.fn()} onHowToPlay={vi.fn()} />);
+
+  const openData = () =>
+    fireEvent.click(screen.getByRole("button", { name: "Data and privacy" }));
 
   it("is the dialog named Settings", () => {
     renderSheet();
@@ -60,28 +56,21 @@ describe("PreferencesSheet", () => {
     expect(screen.queryByRole("radio", { name: "AI" })).toBeNull();
   });
 
-  it("fires onHowToPlay and onReplayTutorial", () => {
-    const onHowToPlay = vi.fn();
-    const onReplayTutorial = vi.fn();
-    render(
-      <PreferencesSheet
-        isOpen
-        onClose={vi.fn()}
-        onHowToPlay={onHowToPlay}
-        onReplayTutorial={onReplayTutorial}
-      />,
-    );
-
-    fireEvent.click(screen.getByRole("button", { name: "How to play" }));
-    fireEvent.click(screen.getByRole("button", { name: "Replay tutorial" }));
-
-    expect(onHowToPlay).toHaveBeenCalledTimes(1);
-    expect(onReplayTutorial).toHaveBeenCalledTimes(1);
+  it("keeps destructive and transfer actions one level deeper", () => {
+    renderSheet();
+    expect(screen.queryByRole("button", { name: "Reset record" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Transfer progress" })).toBeNull();
+    openData();
+    expect(screen.getByRole("button", { name: "Transfer progress" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Reset record" })).toBeTruthy();
   });
 
-  it("omits the tutorial row when replay is not offered (mid-game)", () => {
-    renderSheet();
-    expect(screen.queryByRole("button", { name: "Replay tutorial" })).toBeNull();
+  it("keeps privacy accessible without restore or reset during a game", () => {
+    renderSheet(true);
+    openData();
+    expect(screen.getByRole("link", { name: "Privacy" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Transfer progress" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Reset record" })).toBeNull();
   });
 
   it("shows the install row only while the browser offers a prompt", async () => {
@@ -120,8 +109,9 @@ describe("PreferencesSheet", () => {
 
   it("links Privacy to the privacy policy in a new tab", () => {
     renderSheet();
+    openData();
     const link = screen.getByRole("link", { name: "Privacy" });
-    expect(link.getAttribute("href")).toBe("/privacy.html");
+    expect(link.getAttribute("href")).toBe("/privacy/");
     expect(link.getAttribute("target")).toBe("_blank");
     expect(link.getAttribute("rel")).toContain("noreferrer");
     link.focus();
@@ -130,6 +120,7 @@ describe("PreferencesSheet", () => {
 
   it("offers an off-by-default anonymous usage counts switch", () => {
     renderSheet();
+    openData();
     const toggle = screen.getByRole("switch", { name: "Anonymous usage counts" });
     expect(toggle.getAttribute("aria-checked")).toBe("false");
     expect(
@@ -141,6 +132,7 @@ describe("PreferencesSheet", () => {
 
   it("records opt-in and opt-out from the usage switch", () => {
     renderSheet();
+    openData();
     const toggle = screen.getByRole("switch", { name: "Anonymous usage counts" });
 
     fireEvent.click(toggle);
@@ -158,10 +150,12 @@ describe("PreferencesSheet", () => {
     ).toEqual(["usage_opted_in", "usage_opted_out"]);
   });
 
-  it("groups the privacy link under App rather than Learn or Record", () => {
+  it("collapses privacy controls with their disclosure", () => {
     renderSheet();
+    openData();
     const link = screen.getByRole("link", { name: "Privacy" });
-    const appGroup = screen.getByRole("heading", { name: "App" }).parentElement;
-    expect(appGroup?.contains(link)).toBe(true);
+    expect(link.isConnected).toBe(true);
+    openData();
+    expect(screen.queryByRole("link", { name: "Privacy" })).toBeNull();
   });
 });

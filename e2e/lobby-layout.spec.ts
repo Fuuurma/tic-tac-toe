@@ -84,3 +84,37 @@ test("phone Play now starts the saved computer game in one tap", async ({ page }
   await page.getByRole("button", { name: "Play now" }).click();
   await expect(page.getByRole("group", { name: "Tic Tac Toe game board" })).toBeVisible();
 });
+
+test("custom setup replaces quick actions and returns to a computer matchup", async ({ page }) => {
+  await page.goto("/");
+  const setup = page.getByRole("button", { name: "Custom setup" });
+  await setup.click();
+  await expect(page.getByRole("button", { name: "Play now" })).toBeHidden();
+  await page.getByRole("radio", { name: "vs Friend" }).click();
+  await setup.click();
+  await expect(page.getByRole("button", { name: "Daily puzzle" })).toBeVisible();
+  await page.getByRole("button", { name: "Play now" }).click();
+  await expect(page.getByRole("heading", { name: "vs Computer" })).toBeVisible();
+});
+
+test("short phone settings and rules follow the chosen game", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto("/");
+  const click = (name: string) => page.getByRole("button", { name, exact: true }).click();
+  await click("Custom setup");
+  await click("Game options");
+  await page.getByRole("radio", { name: /^Move/ }).click();
+  await page.getByRole("radio", { name: "No clock" }).click();
+  await page.keyboard.press("Escape");
+  await click("Start Game");
+  await click("Settings");
+  const modal = page.getByRole("dialog", { name: "Settings" });
+  await expect(modal.getByRole("heading", { name: "Settings" })).toBeInViewport({ ratio: 1 });
+  await expect(modal.getByRole("button", { name: "Data and privacy" })).toBeInViewport({ ratio: 1 });
+  await click("How to play");
+  await expect(page.getByText("Move rules")).toBeVisible();
+  await expect(page.getByText("Slide rules")).toHaveCount(0);
+  await expect(page.getByText(/no time limit/i)).toBeVisible();
+  await click("Close help");
+  await expect(page.getByRole("group", { name: "Tic Tac Toe game board" })).toBeVisible();
+});

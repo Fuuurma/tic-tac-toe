@@ -1,3 +1,4 @@
+import { en } from "../i18n/en";
 import {
   GameVariants,
   PlayerSymbol,
@@ -19,18 +20,15 @@ export interface SharePreview {
 }
 
 const VARIANT_LABEL: Record<GameVariant, string> = {
-  [GameVariants.VANISH]: "Vanish",
-  [GameVariants.MOVE]: "Move",
-  [GameVariants.SLIDE]: "Slide",
+  [GameVariants.VANISH]: en["variant.vanish"],
+  [GameVariants.MOVE]: en["variant.move"],
+  [GameVariants.SLIDE]: en["variant.slide"],
 };
 
 const VARIANT_DESCRIPTION: Record<GameVariant, string> = {
-  [GameVariants.VANISH]:
-    "Your oldest mark disappears on your 4th move",
-  [GameVariants.MOVE]:
-    "After 3 marks, move one of yours to any empty cell",
-  [GameVariants.SLIDE]:
-    "Place (oldest vanishes) or slide a mark one step",
+  [GameVariants.VANISH]: en["variant.vanish.desc"],
+  [GameVariants.MOVE]: en["variant.move.desc"],
+  [GameVariants.SLIDE]: en["variant.slide.desc"],
 };
 
 const markPhrase = (count: number): string =>

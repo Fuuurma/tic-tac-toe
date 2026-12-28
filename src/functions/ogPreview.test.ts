@@ -480,7 +480,7 @@ describe("ogPreview share image and crawl surface", () => {
       "<loc>https://tic-tac-toe-1ou.pages.dev/</loc>",
     );
     expect(sitemap).toContain(
-      "<loc>https://tic-tac-toe-1ou.pages.dev/privacy.html</loc>",
+      "<loc>https://tic-tac-toe-1ou.pages.dev/privacy/</loc>",
     );
   });
 });

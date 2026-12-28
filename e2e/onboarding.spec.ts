@@ -223,6 +223,7 @@ test("the practice round can be replayed from Settings without touching the setu
   });
   await page.goto("/");
   await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await page.getByRole("button", { name: "How to play" }).click();
   await page.getByRole("button", { name: "Replay tutorial" }).click();
   await expect(page.getByRole("heading", { name: "Practice round" })).toBeVisible();
 

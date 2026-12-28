@@ -1,3 +1,4 @@
+import { turnDurationOf, variantOf } from "@/game/logic";
 import { useEffect, useMemo, useState } from "react";
 import { Bot, Check, Link2, Loader2, Share2, UserCheck } from "lucide-react";
 import {
@@ -364,6 +365,7 @@ export function QueueWarmup({
       {/* Warm-up is a local vs-Computer game: identity is the one chosen in
           the lobby, so this surface offers app preferences only. */}
       <PreferencesSheet
+        inMatch
         isOpen={settingsOpen}
         onClose={() => setSettingsOpen(false)}
         onHowToPlay={() => {
@@ -372,7 +374,13 @@ export function QueueWarmup({
         }}
       />
 
-      <HelpDrawer inline isOpen={howToPlayOpen} onClose={() => setHowToPlayOpen(false)} />
+      <HelpDrawer
+        inline
+        variant={variantOf(gameState)}
+        isOpen={howToPlayOpen}
+        onClose={() => setHowToPlayOpen(false)}
+        turnDurationMs={turnDurationOf(gameState)}
+      />
     </>
   );
 }

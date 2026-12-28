@@ -339,7 +339,9 @@ test.describe("on a phone", () => {
   test("a bottom sheet follows the finger and dismisses on a long drag", async ({ page }) => {
     await page.goto("/");
     await page.getByRole("button", { name: "Settings", exact: true }).click();
+    await page.setViewportSize({ width: 390, height: 568 });
     const settings = page.getByRole("dialog", { name: "Settings", exact: true });
+    await settings.getByRole("button", { name: "Data and privacy" }).click();
     await expect(settings).toBeVisible();
     await page.waitForTimeout(600);
 
@@ -353,7 +355,7 @@ test.describe("on a phone", () => {
     const topOf = async (dialog: import("@playwright/test").Locator) =>
       (await dialog.boundingBox())!.y;
     const sheetBody = (dialog: import("@playwright/test").Locator) =>
-      dialog.locator(".overflow-y-auto");
+      dialog.locator(".overflow-y-auto:visible");
 
     const settingsTop = await topOf(settings);
     const bodyBox = (await sheetBody(settings).boundingBox())!;
@@ -785,6 +787,7 @@ test("pausing freezes the countdown and the ring", async ({ page }) => {
 test("keeps the mobile layout usable in a single-column viewport", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
+  await page.getByRole("button", { name: "Custom setup" }).click();
   const startButton = page.getByRole("button", { name: "Start Game" });
   await expect(startButton).toBeVisible();
   const box = await startButton.boundingBox();
@@ -804,6 +807,7 @@ test("phone HUD keeps the Spanish AI tier readable while the orb thinks", async 
     );
   });
   await page.goto("/");
+  await page.getByRole("button", { name: "Personalizar" }).click();
   await page.getByRole("radio", { name: /ordenador/i }).click();
   await page.getByRole("button", { name: "Empezar" }).click();
 

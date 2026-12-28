@@ -12,7 +12,6 @@ import {
   planProgressRestore,
   type ProgressBackup,
 } from "@/lib/progressBackup";
-import { cn } from "@/lib/utils";
 
 type CopyStatus = "idle" | "copied" | "failed";
 type RestoreStatus = "idle" | "invalid" | "failed";
@@ -52,24 +51,28 @@ export function ProgressTransferSheet({
   const [importCode, setImportCode] = useState("");
   const [pending, setPending] = useState<ProgressBackup | null>(null);
   const [restoreStatus, setRestoreStatus] = useState<RestoreStatus>("idle");
+  const [manualCode, setManualCode] = useState("");
   const [wasOpen, setWasOpen] = useState(open);
 
   if (open !== wasOpen) {
     setWasOpen(open);
     if (!open) {
       setCopyStatus("idle");
+      setManualCode("");
       setImportCode("");
       setPending(null);
       setRestoreStatus("idle");
     }
   }
 
-  const storage = getBrowserStorage();
-  const exportCode = storage ? createProgressBackup(storage) : null;
+  const storage = open ? getBrowserStorage() : null;
 
   const handleCopy = async () => {
-    if (exportCode === null) return;
-    setCopyStatus((await copyText(exportCode)) ? "copied" : "failed");
+    if (!storage) return;
+    const code = createProgressBackup(storage);
+    const copied = await copyText(code);
+    setManualCode(copied ? "" : code);
+    setCopyStatus(copied ? "copied" : "failed");
   };
 
   const handleRestore = () => {
@@ -116,14 +119,8 @@ export function ProgressTransferSheet({
               <p className="text-sm text-muted-foreground">
                 {t("settings.transferExportHint")}
               </p>
-              {exportCode !== null ? (
+              {storage !== null ? (
                 <>
-                  <code
-                    aria-label={t("settings.transferCodeLabel")}
-                    className="block max-h-40 select-all overflow-y-auto rounded-lg border border-border bg-background px-3 py-2 font-mono text-sm leading-relaxed break-all text-foreground"
-                  >
-                    {exportCode}
-                  </code>
                   <Button
                     variant="glass"
                     className="w-full"
@@ -131,22 +128,20 @@ export function ProgressTransferSheet({
                   >
                     {t("settings.transferCopy")}
                   </Button>
-                  <p
-                    role="status"
-                    aria-live="polite"
-                    className={cn(
-                      "min-h-5 text-sm",
-                      copyStatus === "failed"
-                        ? "text-destructive"
-                        : "text-muted-foreground",
-                    )}
-                  >
-                    {copyStatus === "copied"
-                      ? t("settings.transferCopied")
-                      : copyStatus === "failed"
-                        ? t("settings.transferCopyFailed")
-                        : ""}
-                  </p>
+                  {copyStatus !== "idle" && (
+                    <p role="status" className="text-sm text-muted-foreground">
+                      {copyStatus === "copied" ? t("settings.transferCopied") : t("settings.transferCopyFailed")}
+                    </p>
+                  )}
+                  {copyStatus === "failed" && (
+                    <code
+                      tabIndex={0}
+                      aria-label={t("settings.transferCodeLabel")}
+                      className="block max-h-40 select-all overflow-y-auto rounded-lg border border-border bg-background px-3 py-2 font-mono text-sm leading-relaxed break-all text-foreground"
+                    >
+                      {manualCode}
+                    </code>
+                  )}
                 </>
               ) : (
                 <p className="text-sm text-muted-foreground">
@@ -163,11 +158,12 @@ export function ProgressTransferSheet({
               </p>
               <label
                 htmlFor={importId}
-                className="text-sm font-semibold text-foreground"
+                className="sr-only"
               >
                 {t("settings.transferImportLabel")}
               </label>
               <textarea
+                placeholder={t("settings.transferImportLabel")}
                 id={importId}
                 value={importCode}
                 onChange={(event) => {
@@ -180,7 +176,7 @@ export function ProgressTransferSheet({
                 className="min-h-24 w-full resize-y rounded-md border border-border bg-background px-2 py-2 font-mono text-base text-foreground focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none sm:text-sm"
               />
               <Button
-                size="lg"
+                disabled={!importCode.trim()}
                 className="w-full"
                 onClick={handleRestore}
               >

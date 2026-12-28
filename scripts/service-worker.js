@@ -79,10 +79,15 @@ self.addEventListener("fetch", (event) => {
  * chunks — the stale-shell trap. A failed network falls back to that
  * consistent pair, which is what makes the app work offline. */
 function navigation(request) {
+  const path = new URL(request.url).pathname;
+  const html = path.endsWith("/") ? path + "index.html" : path;
+  const fallback = html.endsWith(".html") && PRECACHE.urls.includes(html)
+    ? html
+    : NAVIGATION_FALLBACK;
   return fetch(request).catch(() =>
     caches
       .open(PRECACHE.cache)
-      .then((cache) => cache.match(NAVIGATION_FALLBACK))
+      .then((cache) => cache.match(fallback))
       .then((hit) => hit ?? Response.error()),
   );
 }

@@ -1,4 +1,5 @@
-import { Clock, Grid3x3, Keyboard, Move, MoveRight, RotateCcw, Trophy, ArrowRightLeft } from "lucide-react";
+import { Clock, Grid3x3, Keyboard, Move, RotateCcw, Trophy, ArrowRightLeft } from "lucide-react";
+import { GameVariants, type GameVariant } from "@/game/constants";
 import { Sheet } from "@/components/ui/sheet";
 import { useStrings } from "@/i18n/language";
 
@@ -6,30 +7,32 @@ interface HelpDrawerProps {
   isOpen: boolean;
   onClose: () => void;
   inline?: boolean;
+  variant: GameVariant;
   turnDurationMs?: number | null;
   /** Offered where leaving the screen costs nothing (the lobby), never mid-game. */
   onReplayTutorial?: () => void;
 }
 
-const TIPS: { Icon: typeof Clock; titleKey: `help.tip${1 | 2 | 3 | 4 | 5 | 6 | 7}.title`; bodyKey: `help.tip${1 | 2 | 3 | 4 | 5 | 6 | 7}.body` }[] = [
-  { Icon: Grid3x3, titleKey: "help.tip1.title", bodyKey: "help.tip1.body" },
-  { Icon: MoveRight, titleKey: "help.tip2.title", bodyKey: "help.tip2.body" },
-  { Icon: Trophy, titleKey: "help.tip3.title", bodyKey: "help.tip3.body" },
-  { Icon: Keyboard, titleKey: "help.tip4.title", bodyKey: "help.tip4.body" },
-  { Icon: Clock, titleKey: "help.tip5.title", bodyKey: "help.tip5.body" },
-  { Icon: Move, titleKey: "help.tip6.title", bodyKey: "help.tip6.body" },
-  { Icon: ArrowRightLeft, titleKey: "help.tip7.title", bodyKey: "help.tip7.body" },
-];
+const RULES = {
+  [GameVariants.VANISH]: { Icon: Grid3x3, titleKey: "help.tip1.title", bodyKey: "help.tip1.body" },
+  [GameVariants.MOVE]: { Icon: Move, titleKey: "help.tip6.title", bodyKey: "help.tip6.body" },
+  [GameVariants.SLIDE]: { Icon: ArrowRightLeft, titleKey: "help.tip7.title", bodyKey: "help.tip7.body" },
+} as const;
 
-export function HelpDrawer({ isOpen, onClose, inline = false, turnDurationMs, onReplayTutorial }: HelpDrawerProps) {
+export function HelpDrawer({ isOpen, onClose, inline = false, variant, turnDurationMs, onReplayTutorial }: HelpDrawerProps) {
   const { t } = useStrings();
+  const tips = [
+    { Icon: Trophy, titleKey: "help.tip3.title", bodyKey: "help.tip3.body" },
+    RULES[variant],
+    { Icon: Clock, titleKey: "help.tip5.title", bodyKey: "help.tip5.body" },
+    { Icon: Keyboard, titleKey: "help.tip4.title", bodyKey: "help.tip4.body" },
+  ] as const;
   return (
     <Sheet
       open={isOpen}
       onClose={onClose}
       inline={inline}
       size="auto"
-      compactMobile
       title={t("help.title")}
       closeLabel={t("help.close")}
       bodyClassName="sm:pb-5"
@@ -38,7 +41,7 @@ export function HelpDrawer({ isOpen, onClose, inline = false, turnDurationMs, on
       // the auto size's own max-h.
       className="max-sm:max-h-[75dvh]"
       footer={
-        onReplayTutorial ? (
+        onReplayTutorial && variant === GameVariants.VANISH ? (
           <button
             type="button"
             onClick={onReplayTutorial}
@@ -50,8 +53,8 @@ export function HelpDrawer({ isOpen, onClose, inline = false, turnDurationMs, on
         ) : undefined
       }
     >
-      <ul className="flex flex-col gap-5 pt-1">
-        {TIPS.map(({ Icon, titleKey, bodyKey }) => (
+      <ul className="flex flex-col gap-4">
+        {tips.map(({ Icon, titleKey, bodyKey }) => (
           <li key={titleKey} className="flex gap-3.5">
             <span
               aria-hidden="true"
@@ -61,7 +64,7 @@ export function HelpDrawer({ isOpen, onClose, inline = false, turnDurationMs, on
             </span>
             <div className="min-w-0 flex-1">
               <p className="text-base font-bold text-foreground">{t(titleKey)}</p>
-              <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
+              <p className="mt-0.5 text-sm leading-snug text-muted-foreground">
                 {bodyKey === "help.tip5.body"
                   ? turnDurationMs === null
                     ? t("help.tip5.body.off")

@@ -1184,6 +1184,7 @@ function OnlineSheets({
       />
 
       <PreferencesSheet
+        inMatch
         isOpen={preferencesOpen}
         onClose={() => setPreferencesOpen(false)}
         onHowToPlay={() => {
@@ -1191,7 +1192,13 @@ function OnlineSheets({
           setHowToPlayOpen(true);
         }}
       />
-      <HelpDrawer inline isOpen={howToPlayOpen} onClose={() => setHowToPlayOpen(false)} turnDurationMs={turnDurationOf(peer.state.gameState)} />
+      <HelpDrawer
+        inline
+        variant={variantOf(peer.state.gameState)}
+        isOpen={howToPlayOpen}
+        onClose={() => setHowToPlayOpen(false)}
+        turnDurationMs={turnDurationOf(peer.state.gameState)}
+      />
     </>
   );
 }

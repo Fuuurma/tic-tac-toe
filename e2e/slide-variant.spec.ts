@@ -25,10 +25,9 @@ test("local vs Friend Slide game: both place three, a diagonal slide completes t
   await page.getByRole("radio", { name: "vs Friend", exact: true }).click();
   await page.getByRole("button", { name: "Game options" }).click();
   await page.getByRole("radio", { name: "Slide", exact: true }).click();
+  await expect(page.getByRole("radio", { name: "Slide" })).toContainText("After 3 marks");
   await page.getByRole("button", { name: "Close" }).click();
-  await expect(
-    page.getByText("Place (oldest vanishes) or slide a mark one step"),
-  ).toBeVisible();
+  await expect(page.getByRole("button", { name: "Game options" })).toContainText("Slide");
   await page.getByRole("button", { name: "Start Game" }).click();
   await expect(
     page.getByRole("group", { name: "Tic Tac Toe game board" }),

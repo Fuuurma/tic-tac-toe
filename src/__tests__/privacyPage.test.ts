@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 const repoRoot = resolve(dirname(new URL(import.meta.url).pathname), "..", "..");
 const publicDir = join(repoRoot, "public");
 
-const privacyPath = join(publicDir, "privacy.html");
+const privacyPath = join(publicDir, "privacy", "index.html");
 const privacyHtml = existsSync(privacyPath) ? readFileSync(privacyPath, "utf8") : null;
 
 const readme = readFileSync(join(repoRoot, "README.md"), "utf8");
@@ -14,8 +14,8 @@ const en = readFileSync(join(repoRoot, "src/i18n/en.ts"), "utf8");
 const es = readFileSync(join(repoRoot, "src/i18n/es.ts"), "utf8");
 
 describe("privacy page", () => {
-  it("exists at public/privacy.html", () => {
-    expect(privacyHtml, "public/privacy.html is missing").not.toBeNull();
+  it("exists at public/privacy/index.html", () => {
+    expect(privacyHtml, "public/privacy/index.html is missing").not.toBeNull();
   });
 
   it("states the guest-only, no-account model", () => {
@@ -47,6 +47,7 @@ describe("privacy page", () => {
 
   it("publishes a contact address", () => {
     expect(privacyHtml).toMatch(/contact/i);
+    expect(privacyHtml).not.toContain("@example.com");
     expect(privacyHtml).toMatch(/[^\s"'<>]+@[^\s"'<>]+\.[^\s"'<>]+/);
   });
 
@@ -61,18 +62,15 @@ describe("privacy page", () => {
 });
 
 describe("privacy page reachability", () => {
-  it("redirects /privacy to /privacy.html before the SPA fallback", () => {
+  it("sends legacy links directly to the directory without a reverse redirect", () => {
     const lines = redirects.split("\n").map((line) => line.trim());
-    const redirectAt = lines.findIndex((line) =>
-      /^\/privacy\s+\/privacy\.html\s+301$/.test(line),
-    );
-    const fallbackAt = lines.indexOf("/* /index.html 200");
-    expect(redirectAt, "/privacy redirect missing from public/_redirects").toBeGreaterThanOrEqual(0);
-    expect(fallbackAt, "SPA fallback missing from public/_redirects").toBeGreaterThan(redirectAt);
+    expect(lines[0]).toBe("/privacy.html /privacy/ 301");
+    expect(lines[1]).toBe("/privacy /privacy/ 301");
+    expect(lines.some((line) => line.startsWith("/privacy/ "))).toBe(false);
   });
 
   it("is linked from README.md", () => {
-    expect(readme).toContain("/privacy.html");
+    expect(readme).toContain("/privacy/");
   });
 
   it("labels the Settings privacy row in English and Spanish", () => {

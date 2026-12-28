@@ -5,9 +5,7 @@ online rooms, and quick-match pairing.
 
 **Play the preview:** https://tic-tac-toe-1ou.pages.dev. No account.
 
-Privacy policy (required by app-store listings): served at
-<https://tic-tac-toe-1ou.pages.dev/privacy.html> — `/privacy` redirects there;
-source is `public/privacy.html`.
+[Privacy policy](https://tic-tac-toe-1ou.pages.dev/privacy/) lives in `public/privacy/index.html`.
 
 ## Stack
 

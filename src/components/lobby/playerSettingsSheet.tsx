@@ -85,7 +85,6 @@ export function SettingsSheet({
       // name + pickers), so a full-height page left a dead middle. Auto
       // pins the sheet to the content with the game visible behind it.
       size="auto"
-      compactMobile
       bodyClassName="max-sm:gap-6"
       style={{ "--player-color": COLOR_RGB[activeColor] } as CSSProperties}
     >
@@ -365,7 +364,7 @@ export function MatchupRow({
         >
           <SymbolShapeRenderer shape={settings.playerShape} strokeWidth={8} className="h-5 w-5" />
         </span>
-        <span className="min-w-0 truncate text-sm font-bold text-foreground">
+        <span className="min-w-0 line-clamp-2 text-sm leading-tight font-bold text-foreground [overflow-wrap:anywhere]">
           {settings.displayName || t("settings.youFallback")}
         </span>
       </button>
@@ -384,7 +383,7 @@ export function MatchupRow({
             className="flex min-w-0 flex-1 items-center justify-end gap-2.5 rounded-lg px-2 text-right transition-colors duration-150 hover:bg-foreground/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
           >
             <span className="flex min-w-0 flex-col items-end leading-tight">
-              <span className="max-w-full truncate text-sm font-bold text-foreground">{opponentDisplay}</span>
+              <span className={cn("max-w-full text-sm font-bold leading-tight text-foreground", isAI ? "truncate" : "line-clamp-2 [overflow-wrap:anywhere]")}>{opponentDisplay}</span>
               {isAI && aiDifficultyLabel && (
                 <span className="text-xs font-medium text-muted-foreground">{aiDifficultyLabel}</span>
               )}

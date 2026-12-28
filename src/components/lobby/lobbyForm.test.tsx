@@ -138,7 +138,9 @@ describe("LobbyForm phone journey actions", () => {
     const onStart = vi.fn();
     render(<LobbyForm onStart={onStart} />);
 
-    fireEvent.click(screen.getByRole("button", { name: "Play now" }));
+    const play = screen.getByRole("button", { name: "Play now" });
+    expect(play.textContent).toContain("Move · 10s");
+    fireEvent.click(play);
 
     expect(onStart).toHaveBeenCalledTimes(1);
     expect(onStart).toHaveBeenCalledWith(
