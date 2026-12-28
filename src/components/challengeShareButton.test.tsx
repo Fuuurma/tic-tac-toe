@@ -8,6 +8,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import { Color, GameModes, GameVariants } from "@/game/constants";
 import { createInitialGameState, makeMove, type GameState } from "@/game/logic";
@@ -197,8 +198,19 @@ describe("SolverReviewStrip share surface", () => {
     return view;
   };
 
+  const openReview = () => {
+    const region = screen.getByRole("region", { name: "Solver review" });
+    const toggle = within(region).getByRole("button", { name: "Solver review" });
+    if (toggle.getAttribute("aria-expanded") !== "true") fireEvent.click(toggle);
+    return toggle;
+  };
+
   it("offers the share action at the decisive turning point", () => {
     renderStrip([1, 4, 3, 2, 0, 6]);
+    expect(
+      screen.queryByRole("button", { name: "Share this puzzle" }),
+    ).toBeNull();
+    openReview();
     expect(
       screen.getByRole("button", { name: "Share this puzzle" }),
     ).toBeTruthy();
@@ -206,6 +218,7 @@ describe("SolverReviewStrip share surface", () => {
 
   it("offers no share action when the game held the solver line", () => {
     const view = renderStrip([1, 3, 0, 4, 2]);
+    openReview();
     expect(
       screen.queryByRole("button", { name: "Share this puzzle" }),
     ).toBeNull();

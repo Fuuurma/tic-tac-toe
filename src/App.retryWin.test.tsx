@@ -38,7 +38,13 @@ const clickCell = (cell: number) =>
     }),
   );
 
-const review = () => screen.queryByRole("region", { name: "Solver review" });
+const review = (name = "Solver review") => screen.queryByRole("region", { name });
+
+const openReview = (name = "Solver review") => {
+  const toggle = within(review(name)!).getByRole("button", { name });
+  if (toggle.getAttribute("aria-expanded") !== "true") fireEvent.click(toggle);
+  return toggle;
+};
 
 const startPassAndPlay = async () => {
   render(<App />);
@@ -49,6 +55,7 @@ const startPassAndPlay = async () => {
   });
   THROWN_WIN.forEach(clickCell);
   await screen.findByRole("region", { name: "Solver review" });
+  openReview();
 };
 
 const retryButton = () =>
@@ -149,6 +156,7 @@ describe("retrying a missed win from the finished local game", () => {
     await startPassAndPlay();
     act(() => setLocale("es"));
     const region = screen.getByRole("region", { name: "Análisis de la partida" });
+    openReview("Análisis de la partida");
     fireEvent.click(
       within(region).getByRole("button", { name: /Intenta esa jugada otra vez/ }),
     );
@@ -167,6 +175,7 @@ describe("retrying a missed win from the finished local game", () => {
     });
     [1, 3, 0, 4, 2].forEach(clickCell);
     await screen.findByRole("region", { name: "Solver review" });
+    openReview();
     expect(review()?.textContent).toMatch(/Every move held the solver line/);
     expect(
       within(review()!).queryByRole("button", { name: /Try that move again/ }),

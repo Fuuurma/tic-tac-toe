@@ -1,7 +1,7 @@
 "@vitest-environment jsdom";
 
 import { afterEach, describe, expect, it } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { GameVariants, PlayerSymbol } from "@/game/constants";
 import type { GameReview, PlyReview, ReviewGrade } from "@/game/review";
 import { setLocale } from "@/i18n/language";
@@ -49,6 +49,11 @@ const openLedger = (name = "Solver review") => {
   return toggle;
 };
 
+const ledgerPanel = (name = "Solver review") => {
+  const id = ledgerToggle(name).getAttribute("aria-controls");
+  return id === null ? null : document.getElementById(id);
+};
+
 afterEach(() => {
   cleanup();
   setLocale("en");
@@ -65,33 +70,21 @@ describe("GradeReview", () => {
 
     const toggle = ledgerToggle();
     expect(toggle.getAttribute("aria-expanded")).toBe("false");
-    expect(document.getElementById(toggle.getAttribute("aria-controls")!)).toBeNull();
+    expect(ledgerPanel()).toBeNull();
     expect(screen.queryAllByRole("listitem")).toHaveLength(0);
-    expect(screen.queryByText(/Decisive move/)).toBeNull();
-    expect(screen.queryByText("Best")).toBeNull();
   });
 
-  it("reveals every ply, grade count and decisive detail on activation", () => {
+  it("reveals every ply on activation and hides them again", () => {
     render(<GradeReview review={review()} />);
 
     const toggle = openLedger();
     expect(toggle.getAttribute("aria-expanded")).toBe("true");
-    expect(
-      document.getElementById(toggle.getAttribute("aria-controls")!),
-    ).not.toBeNull();
+    expect(ledgerPanel()).not.toBeNull();
     expect(rowCells()).toEqual([
       ["#1", "X", "Best"],
       ["#2", "O", "Good"],
       ["#3", "X", "Blunder"],
       ["#4", "O", "Ungraded"],
-    ]);
-    expect(screen.getByText("Decisive move: #3 by X (Blunder)")).toBeTruthy();
-    expect(screen.getAllByRole("definition").map((count) => count.textContent)).toEqual([
-      "1",
-      "1",
-      "1",
-      "1",
-      "0",
     ]);
 
     fireEvent.click(toggle);
@@ -111,38 +104,63 @@ describe("GradeReview", () => {
     ]);
   });
 
-  it("renders the counts the review carries instead of recounting the plies", () => {
-    render(<GradeReview review={review()} />);
-    openLedger();
+  it("renders caller content inside the panel only while open", () => {
+    render(
+      <GradeReview review={review()}>
+        <p>Verdict summary</p>
+        <button type="button">Retry the missed win</button>
+      </GradeReview>,
+    );
 
-    expect(screen.getAllByRole("term").map((term) => term.textContent)).toEqual([
-      "Best",
-      "Good",
-      "Mistake",
-      "Blunder",
-      "Ungraded",
-    ]);
-    expect(screen.getAllByRole("definition").map((count) => count.textContent)).toEqual([
-      "1",
-      "1",
-      "1",
-      "1",
-      "0",
-    ]);
+    expect(screen.queryByText("Verdict summary")).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: "Retry the missed win" }),
+    ).toBeNull();
+
+    openLedger();
+    const panel = ledgerPanel();
+    expect(panel).not.toBeNull();
+    expect(
+      within(panel!).getByText("Verdict summary"),
+    ).toBeTruthy();
+    expect(
+      within(panel!).getByRole("button", { name: "Retry the missed win" }),
+    ).toBeTruthy();
   });
 
-  it("calls out the biggest swing by ply", () => {
-    render(<GradeReview review={review()} />);
-    openLedger();
+  it("closes on Escape and returns focus to the toggle", () => {
+    render(
+      <GradeReview review={review()}>
+        <button type="button">Inside the panel</button>
+      </GradeReview>,
+    );
+    const toggle = openLedger();
+    const inside = screen.getByRole("button", { name: "Inside the panel" });
+    inside.focus();
 
-    expect(screen.getByText("Decisive move: #3 by X (Blunder)")).toBeTruthy();
+    fireEvent.keyDown(inside, { key: "Escape" });
+
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    expect(ledgerPanel()).toBeNull();
+    expect(document.activeElement).toBe(toggle);
   });
 
-  it("has no swing callout when nothing swung", () => {
-    render(<GradeReview review={review({ biggestSwing: null })} />);
-    openLedger();
+  it("leaves Escape inside a dialog to the dialog", () => {
+    render(
+      <GradeReview review={review()}>
+        <dialog open>
+          <button type="button">Sheet action</button>
+        </dialog>
+      </GradeReview>,
+    );
+    const toggle = openLedger();
+    const sheetAction = screen.getByRole("button", { name: "Sheet action" });
+    sheetAction.focus();
 
-    expect(screen.queryByText(/Decisive move/)).toBeNull();
+    fireEvent.keyDown(sheetAction, { key: "Escape" });
+
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    expect(ledgerPanel()).not.toBeNull();
   });
 
   it("shows a notice instead of rows for a variant the solver cannot grade", () => {
@@ -167,7 +185,7 @@ describe("GradeReview", () => {
     render(<GradeReview review={review()} />);
     openLedger("Análisis de la partida");
 
-    expect(screen.getByText("Jugada decisiva: n.º 3 de X (Error grave)")).toBeTruthy();
     expect(rowCells()[0]).toEqual(["#1", "X", "Óptima"]);
+    expect(rowCells()[2]).toEqual(["#3", "X", "Error grave"]);
   });
 });

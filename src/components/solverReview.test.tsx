@@ -108,11 +108,24 @@ const renderStrip = (start: GameState, cells: number[]) => {
   return { ...view, state };
 };
 
-const review = () => screen.queryByRole("region", { name: "Solver review" });
-const counts = () =>
-  within(review()!)
+const review = (name = "Solver review") => screen.queryByRole("region", { name });
+const reviewToggle = (name = "Solver review") =>
+  within(review(name)!).getByRole("button", { name });
+const openReview = (name = "Solver review") => {
+  const toggle = reviewToggle(name);
+  if (toggle.getAttribute("aria-expanded") !== "true") fireEvent.click(toggle);
+  return toggle;
+};
+const reviewPanel = (name = "Solver review") => {
+  const id = reviewToggle(name).getAttribute("aria-controls");
+  return id === null ? null : document.getElementById(id);
+};
+const counts = () => {
+  const list = within(review()!).getByRole("list", { name: "Grade counts" });
+  return within(list)
     .getAllByRole("listitem")
     .map((item) => item.textContent);
+};
 const clickCell = (cell: number) =>
   fireEvent.click(
     screen.getByRole("button", {
@@ -164,13 +177,19 @@ afterEach(() => {
 describe("SolverReviewStrip", () => {
   it("names the decisive blunder and counts every grade", () => {
     renderStrip(newGame(), BLUNDER_GAME);
-    expect(within(review()!).getByText("Decisive move: #3 by Ada (Blunder)")).toBeTruthy();
+    openReview();
+    expect(
+      within(reviewPanel()!).getByText("Decisive move: #3 by Ada (Blunder)"),
+    ).toBeTruthy();
     expect(counts()).toEqual(["Best 1", "Good 4", "Mistake 0", "Blunder 1"]);
   });
 
   it("says so when every move held the solver line", () => {
     renderStrip(newGame(), CLEAN_GAME);
-    expect(within(review()!).getByText("Every move held the solver line")).toBeTruthy();
+    openReview();
+    expect(
+      within(reviewPanel()!).getByText("Every move held the solver line"),
+    ).toBeTruthy();
     expect(counts()).toEqual(["Best 1", "Good 4", "Mistake 0", "Blunder 0"]);
   });
 
@@ -178,6 +197,7 @@ describe("SolverReviewStrip", () => {
     setLocale("es");
     renderStrip(newGame(), BLUNDER_GAME);
     const region = screen.getByRole("region", { name: "Análisis de la partida" });
+    openReview("Análisis de la partida");
     expect(region.textContent).toContain("Jugada decisiva: n.º 3 de Ada (Error grave)");
   });
 
@@ -197,6 +217,7 @@ describe("SolverReviewStrip", () => {
   it("ignores clock ticks and starts over with the next round", () => {
     const { rerender, state } = renderStrip(newGame(), BLUNDER_GAME);
     rerender(<SolverReviewStrip gameState={{ ...state }} />);
+    openReview();
     expect(counts()).toEqual(["Best 1", "Good 4", "Mistake 0", "Blunder 1"]);
     fireEvent.click(screen.getByRole("button", { name: "Dismiss solver review" }));
     expect(review()).toBeNull();
@@ -207,6 +228,7 @@ describe("SolverReviewStrip", () => {
       next = after(next, cell);
       rerender(<SolverReviewStrip gameState={next} />);
     }
+    openReview();
     expect(counts()).toEqual(["Best 1", "Good 4", "Mistake 0", "Blunder 0"]);
   });
 
@@ -230,7 +252,8 @@ describe("SolverReviewStrip", () => {
       },
     };
     renderStrip(start, BLUNDER_GAME);
-    const verdict = within(review()!).getByText(
+    openReview();
+    const verdict = within(reviewPanel()!).getByText(
       `Decisive move: #3 by ${longName} (Blunder)`,
     );
     expect(verdict.className).not.toContain("line-clamp");
@@ -260,8 +283,12 @@ describe("SolverReviewStrip", () => {
       });
     });
 
+    openReview();
     expect(
-      within(review()!).getByText("Decisive move: #3 by Ada (Blunder)"),
+      within(reviewPanel()!).getByText("Decisive move: #3 by Ada (Blunder)"),
+    ).toBeTruthy();
+    expect(
+      within(reviewPanel()!).getByText(/Missed wins saved to drills/),
     ).toBeTruthy();
     expect(readMistakeDrills().length).toBeGreaterThan(0);
   }, 30_000);
@@ -295,7 +322,10 @@ describe("the local game-over surface", () => {
     BLUNDER_GAME.slice(0, -1).forEach(clickCell);
     expect(review()).toBeNull();
     clickCell(6);
-    expect(review()?.textContent).toMatch(/Decisive move: #3 by .+ \(Blunder\)/);
+    openReview();
+    expect(reviewPanel()!.textContent).toMatch(
+      /Decisive move: #3 by .+ \(Blunder\)/,
+    );
     expect(document.activeElement).toBe(screen.getByRole("button", { name: "Play again" }));
 
     fireEvent.click(screen.getByRole("button", { name: "Play again" }));
@@ -325,7 +355,10 @@ describe("the local game-over surface", () => {
 
     render(<App />);
     BLUNDER_GAME.slice(4).forEach(clickCell);
-    expect(review()?.textContent).toMatch(/Decisive move: #3 by .+ \(Blunder\)/);
+    openReview();
+    expect(reviewPanel()!.textContent).toMatch(
+      /Decisive move: #3 by .+ \(Blunder\)/,
+    );
     expect(counts()).toEqual(["Best 1", "Good 4", "Mistake 0", "Blunder 1"]);
   });
 
@@ -352,6 +385,7 @@ describe("the local game-over surface", () => {
     fireEvent.click(screen.getByRole("button", { name: "Daily puzzle" }));
     await settleLazySurfaces();
     clickCell(2);
+    openReview();
     expect(counts()).toEqual(["Best 1", "Good 0", "Mistake 0", "Blunder 0"]);
   });
 
@@ -365,6 +399,79 @@ describe("the local game-over surface", () => {
     fireEvent.click(screen.getByRole("button", { name: "Play this puzzle" }));
     await settleLazySurfaces();
     act(() => clickCell(2));
+    openReview();
     expect(counts()).toEqual(["Best 1", "Good 0", "Mistake 0", "Blunder 0"]);
+  });
+
+  it("keeps verdict, counts, retry and sharing behind one Solver review toggle", async () => {
+    render(<App />);
+    fireEvent.click(screen.getByRole("radio", { name: /Friend/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Start Game" }));
+    await settleLazySurfaces();
+    [0, 3, 1, 4, 2].forEach(clickCell);
+
+    const region = await screen.findByRole("region", { name: "Solver review" });
+    expect(
+      within(region).getAllByRole("button", { name: "Solver review" }),
+    ).toHaveLength(1);
+    const toggle = reviewToggle();
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    expect(reviewPanel()).toBeNull();
+    expect(
+      within(region).queryByText(
+        /Decisive move|held the solver line|could not be graded/,
+      ),
+    ).toBeNull();
+    expect(within(region).queryAllByRole("listitem")).toHaveLength(0);
+    expect(
+      within(region).queryByRole("button", { name: /Try that move again/ }),
+    ).toBeNull();
+    expect(
+      within(region).queryByRole("button", { name: "Share this puzzle" }),
+    ).toBeNull();
+    expect(
+      within(region).queryByRole("button", { name: /Share board|Download board/ }),
+    ).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Dismiss solver review" }),
+    ).toBeTruthy();
+
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    const panel = reviewPanel();
+    expect(panel).not.toBeNull();
+    const inside = within(panel!);
+    expect(inside.getAllByText(/Decisive move: #1 by .+ \(/)).toHaveLength(1);
+    expect(counts()).toEqual(["Best 1", "Good 2", "Mistake 2", "Blunder 0"]);
+    expect(
+      inside.getByRole("button", { name: /Try that move again/ }),
+    ).toBeTruthy();
+    expect(
+      inside.getByRole("button", { name: "Share this puzzle" }),
+    ).toBeTruthy();
+    expect(
+      inside.getByRole("button", { name: /Share board|Download board/ }),
+    ).toBeTruthy();
+    expect(
+      inside.getByRole("list", { name: "Solver review" }).querySelectorAll("li"),
+    ).toHaveLength(5);
+  });
+
+  it("collapses the review again when the next round finishes", async () => {
+    render(<App />);
+    fireEvent.click(screen.getByRole("radio", { name: /Friend/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Start Game" }));
+    await settleLazySurfaces();
+    [0, 3, 1, 4, 2].forEach(clickCell);
+    await screen.findByRole("region", { name: "Solver review" });
+    openReview();
+    expect(reviewPanel()).not.toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Play again" }));
+    expect(review()).toBeNull();
+    [0, 3, 1, 4, 2].forEach(clickCell);
+    await screen.findByRole("region", { name: "Solver review" });
+    expect(reviewToggle().getAttribute("aria-expanded")).toBe("false");
+    expect(reviewPanel()).toBeNull();
   });
 });

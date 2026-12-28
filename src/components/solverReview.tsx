@@ -248,35 +248,46 @@ export function SolverReviewStrip({
       <section
         ref={sectionRef}
         aria-label={t("review.title")}
-        className="glass flex items-center gap-1 rounded-xl py-1 pl-3"
+        className="glass flex items-start gap-1 rounded-xl py-1 pl-3 pr-1"
       >
-        <div className="min-w-0 flex-1 py-1">
-          <p className="text-sm leading-snug font-semibold [overflow-wrap:anywhere]">{verdict}</p>
-          <ul className="mt-0.5 flex flex-wrap gap-x-3 text-xs text-muted-foreground">
-            {GRADE_ORDER.filter((grade) => grade !== "unknown" || review.counts.unknown > 0).map(
-              (grade) => (
+        <div className="min-w-0 flex-1">
+          <GradeReview review={review}>
+            <p className="text-sm leading-snug font-semibold [overflow-wrap:anywhere]">
+              {verdict}
+            </p>
+            <ul
+              aria-label={t("review.counts")}
+              className="mt-1 flex flex-wrap gap-x-3 text-xs text-muted-foreground"
+            >
+              {GRADE_ORDER.filter(
+                (grade) => grade !== "unknown" || review.counts.unknown > 0,
+              ).map((grade) => (
                 <li key={grade} className="whitespace-nowrap">
                   {t(GRADE_LABEL_KEYS[grade])}{" "}
                   <span className="font-semibold tabular-nums text-foreground">
                     {review.counts[grade]}
                   </span>
                 </li>
-              ),
+              ))}
+            </ul>
+            {drillCodes.length > 0 && (
+              <p className="mt-1 text-xs text-muted-foreground">
+                {t("drills.saved", { count: drillCodes.length })}
+              </p>
             )}
-          </ul>
-          {drillCodes.length > 0 && (
-            <p className="mt-0.5 text-xs text-muted-foreground">
-              {t("drills.saved", { count: drillCodes.length })}
-            </p>
-          )}
-          {retry !== null && (
-            <RetryWin
-              key={`${retry.ply}:${retry.position.board.join(",")}:${retry.position.moves.X.join("-")}/${retry.position.moves.O.join("-")}`}
-              retry={retry}
+            {retry !== null && (
+              <RetryWin
+                key={`${retry.ply}:${retry.position.board.join(",")}:${retry.position.moves.X.join("-")}/${retry.position.moves.O.join("-")}`}
+                retry={retry}
+              />
+            )}
+            <ChallengeShareButton state={turningPoint} />
+            <ShareBoardButton
+              state={turningPoint}
+              headline={shareHeadline}
+              url={shareUrl}
             />
-          )}
-          <ChallengeShareButton state={turningPoint} />
-          <ShareBoardButton state={turningPoint} headline={shareHeadline} url={shareUrl} />
+          </GradeReview>
         </div>
         <button
           type="button"
@@ -287,7 +298,6 @@ export function SolverReviewStrip({
           <X className="size-4" aria-hidden="true" />
         </button>
       </section>
-      <GradeReview review={review} />
     </div>
   );
 }
