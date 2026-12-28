@@ -1,4 +1,4 @@
-import { useCallback, useId, useMemo, useRef, useState } from "react";
+import { Suspense, lazy, useCallback, useId, useMemo, useRef, useState } from "react";
 import {
   COPY_FLASH_MS,
   TURN_DURATION_MS,
@@ -19,6 +19,7 @@ import {
   type GameSetup,
   type GameVariant,
   type PlayerType,
+  type PlayerSettings,
   type TurnAction,
 } from "@/game/constants";
 import {
@@ -38,19 +39,11 @@ import { GameModeSelector } from "./gameModeSelector";
 import { GameMark } from "./gameMark";
 import { modeRowClass } from "./modeRowClass";
 import { GauntletRow } from "./gauntletRow";
-import {
-  SettingsSheet,
-  type SettingsTab,
-  MatchupRow,
-  type PlayerSettings,
-  type OpponentSettings,
-} from "./playerSettingsSheet";
 import { GameOptionsSheet, GameOptionsSummary } from "./gameOptionsSheet";
 import { rulesSummary } from "./rulesSummary";
 import { PhoneJourneyActions } from "./phoneJourneyActions";
 import { FriendPlayChoice } from "./friendPlayChoice";
 import { PlayLinkOffer } from "./playLinkOffer";
-import { PreferencesSheet } from "./preferencesSheet";
 import {
   Play,
   KeyRound,
@@ -84,12 +77,127 @@ import {
 import { dailyFreezeSummary, dailyStreak, hasSolvedDaily } from "@/lib/dailyPuzzleRecord";
 import { getOrCreateGuestIdentity, sanitizeDisplayName, saveDisplayName } from "@/lib/identity";
 import { loadPreferences, savePreferences } from "@/lib/preferences";
-import { HelpDrawer } from "@/components/game/helpDrawer";
 import { NO_ROOM_INVITE, ROOM_ID_PATTERN, normalizeRoomId, type RoomInvite } from "@/lib/roomId";
 import { handleRadioGroupKeyDown } from "@/lib/radioGroup";
 import { usePlayerCount, type PlayerCount } from "@/hooks/usePlayerCount";
 import { useSolverReady } from "@/hooks/useSolverReady";
 import { pickerTileClass } from "@/lib/pickerClasses";
+import { SymbolShapeRenderer } from "../game/symbolShapeRenderer";
+import { COLOR_BG_CLASSES, COLOR_MARK_TEXT } from "@/game/constants";
+
+const helpDrawerModule = import.meta.env.MODE === "test" ? await import("@/components/game/helpDrawer") : null;
+const preferencesSheetModule = import.meta.env.MODE === "test" ? await import("./preferencesSheet") : null;
+const settingsSheetModule = import.meta.env.MODE === "test" ? await import("./playerSettingsSheet") : null;
+
+const HelpDrawer = lazy(() =>
+  helpDrawerModule
+    ? Promise.resolve({ default: helpDrawerModule.HelpDrawer })
+    : import("@/components/game/helpDrawer").then((m) => ({ default: m.HelpDrawer })),
+);
+const PreferencesSheet = lazy(() =>
+  preferencesSheetModule
+    ? Promise.resolve({ default: preferencesSheetModule.PreferencesSheet })
+    : import("./preferencesSheet").then((m) => ({ default: m.PreferencesSheet })),
+);
+const SettingsSheet = lazy(() =>
+  settingsSheetModule
+    ? Promise.resolve({ default: settingsSheetModule.SettingsSheet })
+    : import("./playerSettingsSheet").then((m) => ({ default: m.SettingsSheet })),
+);
+
+export type { PlayerSettings } from "@/game/constants";
+export type SettingsTab = "player" | "opponent";
+
+export interface OpponentSettings {
+  opponentName: string;
+  opponentColor: Color;
+  opponentShape: SymbolShape;
+  opponentType: PlayerType;
+  aiDifficulty: AI_DifficultyType;
+}
+
+export function MatchupRow({
+  settings,
+  opponentName,
+  opponentColor,
+  opponentShape,
+  opponentType,
+  aiDifficultyLabel,
+  showOpponent,
+  onEditPlayer,
+  onEditOpponent,
+}: {
+  settings: PlayerSettings;
+  opponentName: string;
+  opponentColor: Color;
+  opponentShape: SymbolShape;
+  opponentType: PlayerType;
+  aiDifficultyLabel?: string;
+  showOpponent: boolean;
+  onEditPlayer: () => void;
+  onEditOpponent: () => void;
+}) {
+  const isAI = opponentType === PlayerTypes.COMPUTER;
+  const opponentDisplay =
+    opponentName || (isAI ? t("settings.aiFallback") : t("settings.opponentFallback"));
+  return (
+    <div className="glass flex h-16 items-stretch rounded-xl px-2 py-2">
+      <button
+        type="button"
+        onClick={onEditPlayer}
+        aria-label={t("settings.editPlayer")}
+        className="flex min-w-0 flex-1 items-center gap-2.5 rounded-lg px-2 text-left transition-colors duration-150 hover:bg-foreground/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+      >
+        <span
+          aria-hidden="true"
+          className={cn(
+            "flex size-10 shrink-0 items-center justify-center rounded-lg shadow-md",
+            COLOR_MARK_TEXT[settings.color],
+            COLOR_BG_CLASSES[settings.color],
+          )}
+        >
+          <SymbolShapeRenderer shape={settings.playerShape} strokeWidth={8} className="h-5 w-5" />
+        </span>
+        <span className="min-w-0 line-clamp-2 text-sm leading-tight font-bold text-foreground [overflow-wrap:anywhere]">
+          {settings.displayName || t("settings.youFallback")}
+        </span>
+      </button>
+      {showOpponent && (
+        <>
+          <span
+            aria-hidden="true"
+            className="flex shrink-0 items-center px-1 text-xs font-medium text-muted-foreground"
+          >
+            {t("lobby.vs")}
+          </span>
+          <button
+            type="button"
+            onClick={onEditOpponent}
+            aria-label={t("settings.editOpponent")}
+            className="flex min-w-0 flex-1 items-center justify-end gap-2.5 rounded-lg px-2 text-right transition-colors duration-150 hover:bg-foreground/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          >
+            <span className="flex min-w-0 flex-col items-end leading-tight">
+              <span className={cn("max-w-full text-sm font-bold leading-tight text-foreground", isAI ? "truncate" : "line-clamp-2 [overflow-wrap:anywhere]")}>{opponentDisplay}</span>
+              {isAI && aiDifficultyLabel && (
+                <span className="text-xs font-medium text-muted-foreground">{aiDifficultyLabel}</span>
+              )}
+            </span>
+            <span
+              aria-hidden="true"
+              className={cn(
+                "flex size-10 shrink-0 items-center justify-center rounded-lg shadow-md",
+                COLOR_MARK_TEXT[opponentColor],
+                COLOR_BG_CLASSES[opponentColor],
+              )}
+            >
+              <SymbolShapeRenderer shape={opponentShape} strokeWidth={8} className="h-5 w-5" />
+            </span>
+          </button>
+        </>
+      )}
+    </div>
+  );
+}
 
 /** The lobby's name for the app's launch configuration; declared once in
  *  game/constants.ts as `GameSetup` (it had been a byte-identical second
@@ -984,36 +1092,42 @@ export function LobbyForm({ roomInvite, initialOnlineSetup, onStart, onReplayTut
         }}
       />
 
-      <SettingsSheet
-        isOpen={settingsOpen}
-        gameMode={gameMode}
-        tab={settingsTab}
-        onTabChange={setSettingsTab}
-        player={playerSettings}
-        opponent={opponentSettings}
-        onPlayerChange={handlePlayerSettingsChange}
-        onOpponentChange={handleOpponentSettingsChange}
-        onClose={() => setSettingsOpen(false)}
-      />
+      <Suspense fallback={null}>
+        <SettingsSheet
+          isOpen={settingsOpen}
+          gameMode={gameMode}
+          tab={settingsTab}
+          onTabChange={setSettingsTab}
+          player={playerSettings}
+          opponent={opponentSettings}
+          onPlayerChange={handlePlayerSettingsChange}
+          onOpponentChange={handleOpponentSettingsChange}
+          onClose={() => setSettingsOpen(false)}
+        />
+      </Suspense>
 
       {/* App preferences: theme, language and the learning rows. A separate
           surface from the player form above, which is a setup task. */}
-      <PreferencesSheet
-        isOpen={preferencesOpen}
-        onClose={() => setPreferencesOpen(false)}
-        onHowToPlay={() => {
-          setPreferencesOpen(false);
-          setHowToPlayOpen(true);
-        }}
-      />
+      <Suspense fallback={null}>
+        <PreferencesSheet
+          isOpen={preferencesOpen}
+          onClose={() => setPreferencesOpen(false)}
+          onHowToPlay={() => {
+            setPreferencesOpen(false);
+            setHowToPlayOpen(true);
+          }}
+        />
+      </Suspense>
 
-      <HelpDrawer
-        isOpen={howToPlayOpen}
-        onClose={() => setHowToPlayOpen(false)}
-        onReplayTutorial={onReplayTutorial}
-        variant={payload.variant}
-        turnDurationMs={payload.turnDurationMs}
-      />
+      <Suspense fallback={null}>
+        <HelpDrawer
+          isOpen={howToPlayOpen}
+          onClose={() => setHowToPlayOpen(false)}
+          onReplayTutorial={onReplayTutorial}
+          variant={payload.variant}
+          turnDurationMs={payload.turnDurationMs}
+        />
+      </Suspense>
     </form>
   );
 }

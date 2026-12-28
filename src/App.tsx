@@ -34,11 +34,8 @@ import { BackgroundPattern } from "@/components/backgroundPattern";
 import { LocalBoard } from "@/components/game/localBoard";
 import { PlayersPanel } from "@/components/game/playersPanel";
 import { ShareBoardButton } from "@/components/shareBoardButton";
-import type {
-  OpponentSettings,
-  PlayerSettings,
-  SettingsTab,
-} from "@/components/lobby/playerSettingsSheet";
+import type { OpponentSettings, SettingsTab } from "@/components/lobby/lobbyForm";
+import type { PlayerSettings } from "@/game/constants";
 import { setUpdatePromptGameActive } from "@/components/updatePromptStore";
 import { useLocalGame } from "@/hooks/useLocalGame";
 import { requestSolutions } from "@/lib/solverClient";

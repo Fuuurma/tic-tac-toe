@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import config from "../../vite.config";
 
 /**
@@ -58,5 +60,30 @@ describe("manualChunks package matching (work:246)", () => {
     expect(manualChunks(`${FLAT}/cn/index.js`)).toBeUndefined();
     expect(manualChunks(`${FLAT}/morphicons/dist/index.js`)).toBeUndefined();
     expect(manualChunks(`${FLAT}/lucide/dist/esm/lucide.js`)).toBeUndefined();
+  });
+});
+
+describe("sheet modules are lazy-loaded", () => {
+  const root = resolve(__dirname, "../..");
+  const files = [
+    "src/App.tsx",
+    "src/components/lobby/lobbyForm.tsx",
+    "src/components/game/queuePlay.tsx",
+    "src/components/onboarding/readyStep.tsx",
+    "src/components/game/onlineGameSurface.tsx",
+  ];
+  const sheets = ["playerSettingsSheet", "preferencesSheet", "helpDrawer"];
+
+  it("has no static import of sheet modules in app entry and surfaces", () => {
+    for (const file of files) {
+      const source = readFileSync(resolve(root, file), "utf8");
+      for (const sheet of sheets) {
+        const staticImport = new RegExp(
+          `^\\s*import\\b[^;]*?\\bfrom\\s+["'][^"']*${sheet}["']`,
+          "ms",
+        );
+        expect(source, `${file} statically imports ${sheet}`).not.toMatch(staticImport);
+      }
+    }
   });
 });

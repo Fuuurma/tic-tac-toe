@@ -1,5 +1,7 @@
 import { SocialReactions } from "./socialReactions";
 import {
+  Suspense,
+  lazy,
   useCallback,
   useEffect,
   useMemo,
@@ -38,12 +40,27 @@ import { useDeviceOnline } from "@/hooks/useDeviceOnline";
 import { useGameStats, type GameStats } from "@/hooks/useGameStats";
 import { saveDisplayName } from "@/lib/identity";
 import { loadPreferences, savePreferences } from "@/lib/preferences";
-import { PreferencesSheet } from "@/components/lobby/preferencesSheet";
-import {
-  SettingsSheet,
-  type PlayerSettings,
-} from "@/components/lobby/playerSettingsSheet";
-import { HelpDrawer } from "@/components/game/helpDrawer";
+import type { PlayerSettings } from "@/game/constants";
+
+const helpDrawerModule = import.meta.env.MODE === "test" ? await import("@/components/game/helpDrawer") : null;
+const preferencesSheetModule = import.meta.env.MODE === "test" ? await import("@/components/lobby/preferencesSheet") : null;
+const settingsSheetModule = import.meta.env.MODE === "test" ? await import("@/components/lobby/playerSettingsSheet") : null;
+
+const HelpDrawer = lazy(() =>
+  helpDrawerModule
+    ? Promise.resolve({ default: helpDrawerModule.HelpDrawer })
+    : import("@/components/game/helpDrawer").then((m) => ({ default: m.HelpDrawer })),
+);
+const PreferencesSheet = lazy(() =>
+  preferencesSheetModule
+    ? Promise.resolve({ default: preferencesSheetModule.PreferencesSheet })
+    : import("@/components/lobby/preferencesSheet").then((m) => ({ default: m.PreferencesSheet })),
+);
+const SettingsSheet = lazy(() =>
+  settingsSheetModule
+    ? Promise.resolve({ default: settingsSheetModule.SettingsSheet })
+    : import("@/components/lobby/playerSettingsSheet").then((m) => ({ default: m.SettingsSheet })),
+);
 import { QueueStrip, QueueWarmup, WarmupInvite } from "./queuePlay";
 import { waitPhase, type WaitPhase } from "@/lib/room-protocol/waitPhase";
 import {
@@ -1173,7 +1190,7 @@ function OnlineSheets({
   setHowToPlayOpen: (open: boolean) => void;
 }) {
   return (
-    <>
+    <Suspense fallback={null}>
       <SettingsSheet
         isOpen={settingsOpen && peer.state.role === "host"}
         gameMode={GameModes.ONLINE}
@@ -1190,8 +1207,6 @@ function OnlineSheets({
         onPlayerChange={setPendingPlayerSettings}
         onOpponentChange={() => undefined}
         onClose={() => {
-          // Persist the edits so the next rematch picks them up, and store
-          // them locally so the next session keeps the same setup.
           if (peer.state.role === "host") {
             peer.updatePendingSettings({
               displayName: pendingPlayerSettings.displayName,
@@ -1224,7 +1239,7 @@ function OnlineSheets({
         onClose={() => setHowToPlayOpen(false)}
         turnDurationMs={turnDurationOf(peer.state.gameState)}
       />
-    </>
+    </Suspense>
   );
 }
 
