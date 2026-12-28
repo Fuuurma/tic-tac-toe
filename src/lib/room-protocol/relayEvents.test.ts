@@ -173,6 +173,58 @@ describe("handleRelayEvent peer-reconnected", () => {
     expect(calls.committed[0].turnDeadlineAt).toBe(committed.turnDeadlineAt);
   });
 
+  it.each([5_000, 20_000])(
+    "host peer-reconnected resets to the room's configured %ims duration",
+    (turnDurationMs) => {
+      const game = activeGame({ turnDurationMs, turnTimeRemaining: 1_000 });
+      const { deps, calls } = makeDeps(game, "host");
+      const before = Date.now();
+
+      handleRelayEvent(deps, { type: "peer-reconnected" });
+
+      expect(calls.committed).toHaveLength(1);
+      const committed = calls.committed[0];
+      expect(committed.turnTimeRemaining).toBe(turnDurationMs);
+      expect(committed.turnDeadlineAt).toBeGreaterThanOrEqual(
+        before + turnDurationMs,
+      );
+      expect(committed.turnDeadlineAt).toBeLessThanOrEqual(
+        Date.now() + turnDurationMs + 500,
+      );
+
+      calls.committed.length = 0;
+      handleRelayEvent(deps, { type: "peer-reconnected" });
+      expect(calls.committed).toHaveLength(1);
+      expect(calls.committed[0].turnDeadlineAt).toBe(committed.turnDeadlineAt);
+      expect(calls.committed[0].turnTimeRemaining).toBe(turnDurationMs);
+    },
+  );
+
+  it.each([5_000, 20_000])(
+    "host welcome resets to the room's configured %ims duration",
+    (turnDurationMs) => {
+      const game = activeGame({ turnDurationMs, turnTimeRemaining: 1_000 });
+      const { deps, calls } = makeDeps(game, "host");
+      const before = Date.now();
+
+      handleRelayEvent(deps, {
+        type: "welcome",
+        role: "host",
+        opponent: { guestId: "g1", displayName: "Guest" },
+      });
+
+      expect(calls.committed).toHaveLength(1);
+      const committed = calls.committed[0];
+      expect(committed.turnTimeRemaining).toBe(turnDurationMs);
+      expect(committed.turnDeadlineAt).toBeGreaterThanOrEqual(
+        before + turnDurationMs,
+      );
+      expect(committed.turnDeadlineAt).toBeLessThanOrEqual(
+        Date.now() + turnDurationMs + 500,
+      );
+    },
+  );
+
   it("F288: host peer-reconnected while paused commits the frozen state unchanged, no reset or timer", () => {
     const game = activeGame();
     const { deps, calls } = makeDeps(game, "host");

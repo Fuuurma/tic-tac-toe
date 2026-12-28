@@ -136,6 +136,21 @@ function firstSnapshotPending(deps: RelayEventDeps): boolean {
   );
 }
 
+function reconnectResetState(
+  current: GameState,
+  reconnectResets: { current: { moveCount: number } },
+): GameState {
+  const fullResetAllowed = reconnectResets.current.moveCount !== current.moveCount;
+  reconnectResets.current.moveCount = current.moveCount;
+  if (!fullResetAllowed) return current;
+  const turnDurationMs = turnDurationOf(current) ?? TURN_DURATION_MS;
+  return {
+    ...current,
+    turnTimeRemaining: turnDurationMs,
+    turnDeadlineAt: Date.now() + turnDurationMs,
+  };
+}
+
 /** Handles one relay lifecycle event (routed by type in buildRoomClient). */
 export function handleRelayEvent(
   deps: RelayEventDeps,
@@ -224,17 +239,7 @@ export function handleRelayEvent(
         // re-broadcast when the unpause rebuilds the deadline.
         const clockLive = isGameActive(current) && !pausedRef.current;
         if (clockLive) {
-          const fullResetAllowed =
-            reconnectResetsRef.current.moveCount !== current.moveCount;
-          reconnectResetsRef.current.moveCount = current.moveCount;
-          const reconciled = fullResetAllowed
-            ? {
-                ...current,
-                turnTimeRemaining: turnDurationOf(current) ?? TURN_DURATION_MS,
-                turnDeadlineAt: Date.now() + (turnDurationOf(current) ?? TURN_DURATION_MS),
-              }
-            : current;
-          commitHostState(reconciled);
+          commitHostState(reconnectResetState(current, reconnectResetsRef));
         } else {
           commitHostState(current);
         }
@@ -336,17 +341,7 @@ export function handleRelayEvent(
         // reconnect cycles within the same turn keep the remaining
         // time, so a guest can't stall the timeout indefinitely. The
         // broadcast still catches the rejoining guest up either way.
-        const fullResetAllowed =
-          reconnectResetsRef.current.moveCount !== current.moveCount;
-        reconnectResetsRef.current.moveCount = current.moveCount;
-        const reconciled = fullResetAllowed
-          ? {
-              ...current,
-              turnTimeRemaining: TURN_DURATION_MS,
-              turnDeadlineAt: Date.now() + TURN_DURATION_MS,
-            }
-          : current;
-        commitHostState(reconciled);
+        commitHostState(reconnectResetState(current, reconnectResetsRef));
         startTimer();
       } else {
         commitHostState(current);
