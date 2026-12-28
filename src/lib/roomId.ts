@@ -22,16 +22,25 @@ export const readRoomInvite = (search: string): RoomInvite => {
   return raw === null ? NO_ROOM_INVITE : roomInvite(raw);
 };
 
-const fallbackRoomId = (): string =>
-  `${Math.random().toString(36).slice(2)}${Math.random().toString(36).slice(2)}`.padEnd(32, "0").slice(0, 32);
+const ROOM_ID_ALPHABET = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-";
 
-/**
- * A fresh room id. `crypto.randomUUID` where it exists, a padded double
- * `Math.random` otherwise — it lived in `lib/peer.ts`, next to the wire
- * protocol, while this module owned the pattern that validates it.
- */
+const ROOM_ID_LENGTH = 32;
+
+const fallbackRoomId = (): string => {
+  if (typeof crypto === "undefined" || typeof crypto.getRandomValues !== "function") {
+    throw new Error("Secure random number generation is unavailable");
+  }
+  const bytes = new Uint8Array(ROOM_ID_LENGTH);
+  crypto.getRandomValues(bytes);
+  let roomId = "";
+  for (const byte of bytes) {
+    roomId += ROOM_ID_ALPHABET[byte & 63];
+  }
+  return roomId;
+};
+
 export const generateRoomId = (): string => {
-  if (typeof crypto !== "undefined" && "randomUUID" in crypto) {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
     return crypto.randomUUID();
   }
   return fallbackRoomId();
