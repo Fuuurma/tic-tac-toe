@@ -164,6 +164,51 @@ describe("PlayersPanel replay share actions", () => {
     expect(transcript).toContain("X wins");
     expect(transcript).toContain("1. a1 a2");
     expect(transcript).toContain("3. c1");
+
+    const { roundTranscript } = await import("@/lib/replayTranscript");
+    expect(transcript).toBe(roundTranscript(state, moves));
+  });
+
+  it("keeps Play again visible and ahead of the copy actions in focus order", async () => {
+    const { projectReplayStates } = await import("@/lib/replayLink");
+    const moves = [
+      { from: null, to: 0 },
+      { from: null, to: 3 },
+      { from: null, to: 1 },
+      { from: null, to: 4 },
+      { from: null, to: 2 },
+    ];
+    const states = projectReplayStates(GameVariants.VANISH, moves);
+    if (states === null) throw new Error("expected states");
+    const state = states[states.length - 1]!;
+    state.players[PlayerSymbol.X].username = "Ada";
+    state.players[PlayerSymbol.O].username = "Bob";
+    state.gameMode = GameModes.VS_FRIEND;
+
+    render(
+      <PlayersPanel
+        gameState={state}
+        gameMode={GameModes.VS_FRIEND}
+        moves={moves}
+        message=""
+        onExit={vi.fn()}
+        onNewGame={vi.fn()}
+      />,
+    );
+
+    const again = screen.getByRole("button", { name: "Play again" });
+    const copyLink = screen.getByRole("button", { name: "Copy replay link" });
+    const copyTranscript = screen.getByRole("button", {
+      name: "Copy transcript",
+    });
+    expect(
+      again.compareDocumentPosition(copyLink) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).not.toBe(0);
+    expect(
+      again.compareDocumentPosition(copyTranscript) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).not.toBe(0);
   });
 
   it("hides replay actions when the move history does not match the visible board", async () => {

@@ -17,7 +17,6 @@ import {
   oppositeSymbol,
 } from "@/game/constants";
 import { mustRelocate, turnDurationOf, variantOf, type GameState, type Move } from "@/game/logic";
-import { projectReplayStates } from "@/lib/replayLink";
 import { RIVAL_START_LEVEL } from "@/game/rival";
 import type { GameStats } from "@/hooks/useGameStats";
 import {
@@ -27,6 +26,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { GameMark } from "@/components/lobby/gameMark";
 import { MAX_REPLAY_MOVES } from "@/lib/replayCode";
+import { finishedRoundReplay } from "@/lib/replayTranscript";
 import { PlayLinkSendButton } from "./playLinkSendButton";
 import { ReplayShareActions } from "./replayShareActions";
 import { Confirm } from "./confirm";
@@ -213,21 +213,7 @@ export function PlayersPanel({
   });
 
   const { isAITurn, activeLabel, relocating } = useActivePlayer(gameState, moveSelection ?? null);
-  const replayShare =
-    isTerminal &&
-    !isOnline &&
-    (gameMode === GameModes.VS_COMPUTER || gameMode === GameModes.VS_FRIEND) &&
-    moves !== undefined &&
-    moves.length === gameState.moveCount &&
-    moves.length <= MAX_REPLAY_MOVES
-      ? (() => {
-          const states = projectReplayStates(variantOf(gameState), moves);
-          const final = states?.[states.length - 1];
-          if (!final) return null;
-          if (final.board.some((cell, index) => cell !== gameState.board[index])) return null;
-          return { variant: variantOf(gameState), moves, gameState };
-        })()
-      : null;
+  const replayShare = finishedRoundReplay(gameState, gameMode, moves);
 
   // The panel owns only the pause a confirmation sheet causes; arming and
   // releasing it is one fact, so the click and confirm paths share it.
