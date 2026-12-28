@@ -2,7 +2,8 @@
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { GameVariants } from "@/game/constants";
+import { GameStatus, GameVariants } from "@/game/constants";
+import type { GameState, Move } from "@/game/logic";
 import { projectReplayStates } from "@/lib/replayLink";
 import { ReplayTheater } from "./replayTheater";
 
@@ -27,9 +28,13 @@ const cellLabel = (index: number) => {
   return cells[index]?.getAttribute("aria-label");
 };
 
-const setup = () => {
-  const states = projectReplayStates(GameVariants.VANISH, VANISH_EVICTION);
+const statesFor = (moves: readonly Move[]): GameState[] => {
+  const states = projectReplayStates(GameVariants.VANISH, moves);
   if (states === null) throw new Error("expected replay states");
+  return states;
+};
+
+const setup = (states: GameState[] = statesFor(VANISH_EVICTION)) => {
   const onExit = vi.fn();
   render(
     <ReplayTheater variant={GameVariants.VANISH} states={states} onExit={onExit} />,
@@ -85,5 +90,90 @@ describe("ReplayTheater", () => {
     fireEvent.click(screen.getByRole("button", { name: "Back to lobby" }));
 
     expect(onExit).toHaveBeenCalledTimes(1);
+  });
+
+  it("jumps to the last ply and back to the first", () => {
+    setup();
+    const first = screen.getByRole("button", { name: "First step" });
+    const last = screen.getByRole("button", { name: "Last step" });
+
+    expect(first).toHaveProperty("disabled", true);
+    expect(last).toHaveProperty("disabled", false);
+
+    fireEvent.click(last);
+    expect(screen.getByText("Step 7 of 7")).toBeTruthy();
+    expect(last).toHaveProperty("disabled", true);
+    expect(first).toHaveProperty("disabled", false);
+
+    fireEvent.click(first);
+    expect(screen.getByText("Step 0 of 7")).toBeTruthy();
+    expect(first).toHaveProperty("disabled", true);
+    expect(last).toHaveProperty("disabled", false);
+    expect(cellLabel(0)).toContain("Row 1 column 1, empty");
+  });
+
+  it("exposes first and last as native buttons a keyboard can reach and activate", () => {
+    setup();
+    const first = screen.getByRole("button", { name: "First step" });
+    const last = screen.getByRole("button", { name: "Last step" });
+
+    expect(first.tagName).toBe("BUTTON");
+    expect(last.tagName).toBe("BUTTON");
+
+    fireEvent.click(screen.getByRole("button", { name: "Next step" }));
+    last.focus();
+    expect(document.activeElement).toBe(last);
+    fireEvent.click(last);
+    expect(screen.getByText("Step 7 of 7")).toBeTruthy();
+
+    first.focus();
+    expect(document.activeElement).toBe(first);
+    fireEvent.click(first);
+    expect(screen.getByText("Step 0 of 7")).toBeTruthy();
+  });
+
+  it("announces the winner only while the final ply is shown", () => {
+    setup();
+
+    expect(screen.queryByText("Player X wins!")).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Next step" }));
+    expect(screen.queryByText("Player X wins!")).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Last step" }));
+    expect(screen.getByText("Player X wins!")).toBeTruthy();
+    expect(screen.getByText("Step 7 of 7").getAttribute("aria-live")).toBe("polite");
+
+    fireEvent.click(screen.getByRole("button", { name: "Previous step" }));
+    expect(screen.queryByText("Player X wins!")).toBeNull();
+  });
+
+  it("announces a draw on the final ply of a completed game without a winner", () => {
+    const states = statesFor(VANISH_EVICTION).map((state, index, all) =>
+      index === all.length - 1
+        ? {
+            ...state,
+            winner: null,
+            winningCombination: null,
+            gameStatus: GameStatus.COMPLETED,
+          }
+        : state,
+    );
+    setup(states);
+
+    fireEvent.click(screen.getByRole("button", { name: "Last step" }));
+
+    expect(screen.getByText("It's a draw.")).toBeTruthy();
+    expect(screen.queryByText(/wins!/)).toBeNull();
+  });
+
+  it("shows no result line while the replay is still in progress", () => {
+    setup(statesFor(VANISH_EVICTION.slice(0, 3)));
+
+    fireEvent.click(screen.getByRole("button", { name: "Last step" }));
+
+    expect(screen.getByText("Step 3 of 3")).toBeTruthy();
+    expect(screen.queryByText(/wins!/)).toBeNull();
+    expect(screen.queryByText("It's a draw.")).toBeNull();
   });
 });

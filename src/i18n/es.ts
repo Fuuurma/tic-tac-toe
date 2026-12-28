@@ -168,8 +168,10 @@ export const es: Record<StringKey, string> = {
 
   "replay.title": "Repetición",
   "replay.ply": "Paso {current} de {total}",
+  "replay.first": "Primer paso",
   "replay.previous": "Paso anterior",
   "replay.next": "Paso siguiente",
+  "replay.last": "Último paso",
   "replay.exit": "Volver al lobby",
   "replay.boardLabel": "Tablero de repetición",
   "replay.invalidTitle": "Este enlace de repetición no es válido",

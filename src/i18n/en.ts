@@ -167,8 +167,10 @@ export const en = {
 
   "replay.title": "Replay",
   "replay.ply": "Step {current} of {total}",
+  "replay.first": "First step",
   "replay.previous": "Previous step",
   "replay.next": "Next step",
+  "replay.last": "Last step",
   "replay.exit": "Back to lobby",
   "replay.boardLabel": "Replay board",
   "replay.invalidTitle": "This replay link isn't valid",

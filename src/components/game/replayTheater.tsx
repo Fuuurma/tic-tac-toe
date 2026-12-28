@@ -1,6 +1,13 @@
 import { useState } from "react";
-import { ChevronLeft, ChevronRight, LogOut } from "lucide-react";
-import { GameVariants, PLAYER_CONFIG, PlayerSymbol, type GameVariant } from "@/game/constants";
+import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, LogOut } from "lucide-react";
+import {
+  GameStatus,
+  GameVariants,
+  PLAYER_CONFIG,
+  PlayerSymbol,
+  type Color,
+  type GameVariant,
+} from "@/game/constants";
 import type { GameState } from "@/game/logic";
 import { Board } from "./board";
 import { Button } from "@/components/ui/button";
@@ -19,6 +26,21 @@ interface ReplayTheaterProps {
   onExit: () => void;
 }
 
+const replayResult = (state: GameState): { text: string; color: Color | null } | null => {
+  if (state.winner !== null) {
+    return {
+      text: t("game.winsHeadline", {
+        name: state.players[state.winner].username || t("game.playerFallback"),
+      }),
+      color: state.players[state.winner].color,
+    };
+  }
+  if (state.gameStatus === GameStatus.COMPLETED) {
+    return { text: t("game.draw"), color: null };
+  }
+  return null;
+};
+
 export function ReplayTheater({ variant, states, onExit }: ReplayTheaterProps) {
   useStrings();
   const [ply, setPly] = useState(0);
@@ -26,6 +48,7 @@ export function ReplayTheater({ variant, states, onExit }: ReplayTheaterProps) {
   const state = states[ply] ?? states[0];
   const atStart = ply === 0;
   const atEnd = ply === total;
+  const result = atEnd ? replayResult(state) : null;
 
   return (
     <div className="flex w-full max-w-md flex-col gap-3">
@@ -61,7 +84,36 @@ export function ReplayTheater({ variant, states, onExit }: ReplayTheaterProps) {
         onCellClick={() => {}}
       />
 
+      {result !== null && (
+        <p
+          role="status"
+          className={
+            result.color === null
+              ? "px-1 text-center text-sm text-muted-foreground"
+              : "px-1 text-center text-sm font-medium"
+          }
+          style={
+            result.color === null
+              ? undefined
+              : { color: `var(--color-mark-${result.color})` }
+          }
+        >
+          {result.text}
+        </p>
+      )}
+
       <div className="flex items-center gap-2 px-1">
+        <Button
+          type="button"
+          variant="glass"
+          size="lg"
+          className="min-h-11 min-w-11 px-4"
+          aria-label={t("replay.first")}
+          disabled={atStart}
+          onClick={() => setPly(0)}
+        >
+          <ChevronsLeft className="size-5" aria-hidden="true" />
+        </Button>
         <Button
           type="button"
           variant="glass"
@@ -83,6 +135,17 @@ export function ReplayTheater({ variant, states, onExit }: ReplayTheaterProps) {
           onClick={() => setPly((value) => Math.min(total, value + 1))}
         >
           <ChevronRight className="size-5" aria-hidden="true" />
+        </Button>
+        <Button
+          type="button"
+          variant="glass"
+          size="lg"
+          className="min-h-11 min-w-11 px-4"
+          aria-label={t("replay.last")}
+          disabled={atEnd}
+          onClick={() => setPly(total)}
+        >
+          <ChevronsRight className="size-5" aria-hidden="true" />
         </Button>
         <div className="flex-1" />
         <Button
