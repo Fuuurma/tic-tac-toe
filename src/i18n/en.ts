@@ -216,9 +216,6 @@ export const en = {
     "Wins, losses and streaks on this device go back to zero.",
   "settings.resetRecordConfirm": "Reset",
   "settings.privacy": "Privacy",
-  "settings.usageAnalytics": "Anonymous usage counts",
-  "settings.usageAnalyticsDescription":
-    "Only anonymous counts of how the game is used are kept on this device and sent as totals.",
   "settings.transferTitle": "Transfer progress",
   "settings.transferExportTitle": "Export",
   "settings.transferExportHint":

@@ -4,7 +4,6 @@ import { COPY_FLASH_MS } from "@/game/constants";
 import { variantOf, type GameState, type Move } from "@/game/logic";
 import { t, useStrings } from "@/i18n/language";
 import { buildPlayUrl, encodeMoveLink } from "@/lib/moveLink";
-import { recordUsage } from "@/lib/usageCounter";
 import { copyLink } from "../challengeShareButton";
 import { Button } from "../ui/button";
 
@@ -33,7 +32,6 @@ export function PlayLinkSendButton({ state, moves, className }: PlayLinkSendButt
     );
     const copied = await copyLink(link);
     setStatus(copied ? "copied" : "failed");
-    if (copied) recordUsage("play_link_sent");
   }
 
   const Icon = status === "copied" ? Check : Link2;

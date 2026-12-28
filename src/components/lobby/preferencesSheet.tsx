@@ -23,7 +23,6 @@ import {
   readSupporterEntitlement,
   writeSelectedSupporterTheme,
 } from "@/lib/supporterPacks";
-import { flushUsage, isUsageOptedIn, setUsageOptedIn } from "@/lib/usageCounter";
 
 const THEME_LABEL_KEYS: Record<PaletteThemeId, StringKey> = {
   classic: "settings.supporterThemeClassic",
@@ -172,14 +171,6 @@ function DataControls({ inMatch }: { inMatch: boolean }) {
   const [expanded, setExpanded] = useState(false);
   const [showResetConfirm, setShowResetConfirm] = useState(false);
   const [showTransfer, setShowTransfer] = useState(false);
-  const [usageEnabled, setUsageEnabled] = useState(isUsageOptedIn);
-
-  const handleUsageToggle = () => {
-    const next = !usageEnabled;
-    setUsageEnabled(next);
-    setUsageOptedIn(next);
-    if (next) void flushUsage();
-  };
 
   const handleResetConfirm = () => {
     resetStats();
@@ -203,21 +194,6 @@ function DataControls({ inMatch }: { inMatch: boolean }) {
       </button>
       {expanded && (
         <div id={panelId} className="glass-well rounded-xl px-3">
-          <div className="flex min-h-14 w-full items-center justify-between gap-3 border-b border-border/60 py-2">
-            <span className="flex min-w-0 flex-col">
-              <span className="text-sm font-semibold text-foreground">
-                {t("settings.usageAnalytics")}
-              </span>
-              <span className="text-xs leading-relaxed text-muted-foreground">
-                {t("settings.usageAnalyticsDescription")}
-              </span>
-            </span>
-            <PreferenceSwitch
-              label={t("settings.usageAnalytics")}
-              enabled={usageEnabled}
-              onToggle={handleUsageToggle}
-            />
-          </div>
           <LinkRow label={t("settings.privacy")} href="/privacy/" />
           {!inMatch && (
             <>

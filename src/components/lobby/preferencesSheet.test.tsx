@@ -118,36 +118,25 @@ describe("PreferencesSheet", () => {
     expect(document.activeElement).toBe(link);
   });
 
-  it("offers an off-by-default anonymous usage counts switch", () => {
+  it("offers no anonymous usage counts switch", () => {
     renderSheet();
     openData();
-    const toggle = screen.getByRole("switch", { name: "Anonymous usage counts" });
-    expect(toggle.getAttribute("aria-checked")).toBe("false");
+    expect(screen.queryByRole("switch")).toBeNull();
+    expect(screen.queryByText("Anonymous usage counts")).toBeNull();
     expect(
-      screen.getByText(
-        /Only anonymous counts of how the game is used are kept on this device and sent as totals/,
-      ),
-    ).toBeTruthy();
+      screen.queryByText(/Only anonymous counts of how the game is used/),
+    ).toBeNull();
   });
 
-  it("records opt-in and opt-out from the usage switch", () => {
+  it("keeps privacy actions and writes no usage events", () => {
     renderSheet();
     openData();
-    const toggle = screen.getByRole("switch", { name: "Anonymous usage counts" });
-
-    fireEvent.click(toggle);
-    expect(toggle.getAttribute("aria-checked")).toBe("true");
-    expect(isUsageOptedIn()).toBe(true);
-    expect(
-      JSON.parse(window.localStorage.getItem(USAGE_QUEUE_STORAGE_KEY) ?? "[]"),
-    ).toEqual(["usage_opted_in"]);
-
-    fireEvent.click(toggle);
-    expect(toggle.getAttribute("aria-checked")).toBe("false");
+    expect(screen.getByRole("link", { name: "Privacy" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Transfer progress" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Reset record" })).toBeTruthy();
+    expect(screen.queryByRole("switch")).toBeNull();
     expect(isUsageOptedIn()).toBe(false);
-    expect(
-      JSON.parse(window.localStorage.getItem(USAGE_QUEUE_STORAGE_KEY) ?? "[]"),
-    ).toEqual(["usage_opted_in", "usage_opted_out"]);
+    expect(window.localStorage.getItem(USAGE_QUEUE_STORAGE_KEY)).toBeNull();
   });
 
   it("collapses privacy controls with their disclosure", () => {

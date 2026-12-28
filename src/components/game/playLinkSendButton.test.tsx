@@ -75,7 +75,7 @@ it("copies the current path and full slide history once, then clears feedback on
   );
   const code = new URL(writeText.mock.calls[0][0]).searchParams.get("play");
   expect(decodeMoveLink(code ?? "")).toMatchObject({ variant, moves });
-  expect(recordUsage).toHaveBeenCalledExactlyOnceWith("play_link_sent");
+  expect(recordUsage).not.toHaveBeenCalled();
   view.rerender(panel(GameModes.VS_FRIEND, [...moves, { from: null, to: 2 }]));
   expect(screen.queryByText("Link copied")).toBeNull();
 });
@@ -92,7 +92,7 @@ it.each([true, false])("handles clipboard refusal when textarea copy returns %s"
   await screen.findByText(ok ? "Link copied" : "Couldn’t copy link");
   expect(selected).toBe(writeText.mock.calls[0][0]);
   expect(document.querySelector("textarea")).toBeNull();
-  expect(recordUsage).toHaveBeenCalledTimes(ok ? 1 : 0);
+  expect(recordUsage).not.toHaveBeenCalled();
   if (!ok) expect(screen.queryByText("Link copied")).toBeNull();
 });
 
@@ -142,5 +142,5 @@ it("allows retry after both clipboard paths throw and leaves no hidden field", a
   expect(recordUsage).not.toHaveBeenCalled();
   fireEvent.click(button);
   await screen.findByText("Link copied");
-  expect(recordUsage).toHaveBeenCalledExactlyOnceWith("play_link_sent");
+  expect(recordUsage).not.toHaveBeenCalled();
 });

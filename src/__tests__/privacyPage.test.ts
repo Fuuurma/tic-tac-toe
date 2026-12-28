@@ -45,6 +45,13 @@ describe("privacy page", () => {
     expect(privacyHtml).toMatch(/tracking/i);
   });
 
+  it("offers no usage counts the game cannot send", () => {
+    expect(privacyHtml).not.toMatch(/anonymous/i);
+    expect(privacyHtml).not.toMatch(/usage counts/i);
+    expect(privacyHtml).not.toMatch(/recuentos anónimos/i);
+    expect(privacyHtml).not.toMatch(/totals|totales/i);
+  });
+
   it("publishes a contact address", () => {
     expect(privacyHtml).toMatch(/contact/i);
     expect(privacyHtml).not.toContain("@example.com");

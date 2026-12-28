@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { useCallback, useId, useMemo, useRef, useState } from "react";
 import {
   COPY_FLASH_MS,
   TURN_DURATION_MS,
@@ -90,7 +90,6 @@ import { handleRadioGroupKeyDown } from "@/lib/radioGroup";
 import { usePlayerCount, type PlayerCount } from "@/hooks/usePlayerCount";
 import { useSolverReady } from "@/hooks/useSolverReady";
 import { pickerTileClass } from "@/lib/pickerClasses";
-import { recordUsage } from "@/lib/usageCounter";
 
 /** The lobby's name for the app's launch configuration; declared once in
  *  game/constants.ts as `GameSetup` (it had been a byte-identical second
@@ -308,9 +307,6 @@ const lobbyStartGate = ({
 export function LobbyForm({ roomInvite, initialOnlineSetup, onStart, onReplayTutorial, autoFocusStart }: LobbyFormProps) {
   // Subscribes so a language switch re-renders the whole form.
   useStrings();
-  useEffect(() => {
-    recordUsage("app_started");
-  }, []);
   const invite = roomInvite ?? NO_ROOM_INVITE;
   const onlineDraft = initialOnlineSetup?.gameMode === GameModes.ONLINE ? initialOnlineSetup : null;
   const {
@@ -490,18 +486,15 @@ export function LobbyForm({ roomInvite, initialOnlineSetup, onStart, onReplayTut
   }, [startPayload, payload, variant, turnDurationMs]);
 
   const startGauntletRung = useCallback(
-    (tier: AI_DifficultyType) => {
-      const started = startPayload({
+    (tier: AI_DifficultyType) =>
+      startPayload({
         ...payload,
         gameMode: GameModes.VS_COMPUTER,
         variant,
         aiDifficulty: tier,
         opponentType: PlayerTypes.COMPUTER,
         gauntlet: true,
-      });
-      if (started) recordUsage("gauntlet_started");
-      return started;
-    },
+      }),
     [startPayload, payload, variant],
   );
 
@@ -566,7 +559,6 @@ export function LobbyForm({ roomInvite, initialOnlineSetup, onStart, onReplayTut
       return;
     }
     saveDisplayName(payload.displayName);
-    recordUsage("daily_puzzle_started");
     onStart({
       ...payload,
       gameMode: GameModes.VS_COMPUTER,
