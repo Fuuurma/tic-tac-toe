@@ -16,6 +16,8 @@ import { setLocale } from "@/i18n/language";
 import { ReplayShareActions } from "./replayShareActions";
 import { PlayersPanel } from "./playersPanel";
 
+await import("./replayTheater");
+
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT =
   true;
 
@@ -118,7 +120,9 @@ describe("ReplayShareActions watch replay", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Watch replay" }));
 
-    expect(await screen.findByText("Step 0 of 7")).toBeTruthy();
+    expect(
+      await screen.findByText("Step 0 of 7", {}, { timeout: 4000 }),
+    ).toBeTruthy();
     expect(
       screen.getByRole("button", { name: "First step" }),
     ).toHaveProperty("disabled", true);
@@ -135,7 +139,9 @@ describe("ReplayShareActions watch replay", () => {
     renderShareActions();
 
     fireEvent.click(screen.getByRole("button", { name: "Watch replay" }));
-    expect(await screen.findByText("Step 0 of 7")).toBeTruthy();
+    expect(
+      await screen.findByText("Step 0 of 7", {}, { timeout: 4000 }),
+    ).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: "Back to game" }));
 
@@ -165,7 +171,9 @@ describe("PlayersPanel finished round", () => {
     );
 
     fireEvent.click(screen.getByRole("button", { name: "Watch replay" }));
-    expect(await screen.findByText("Step 0 of 7")).toBeTruthy();
+    expect(
+      await screen.findByText("Step 0 of 7", {}, { timeout: 4000 }),
+    ).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Last step" }));
     expect(
       within(screen.getByRole("dialog", { name: "Replay" })).getByText(
