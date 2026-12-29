@@ -21,6 +21,7 @@ import {
   PlayerSymbol,
   SymbolShape,
 } from "@/game/constants";
+import { loadMatchHistory } from "@/lib/matchHistory";
 import type { PeerRoomState } from "@/hooks/usePeerRoom";
 import { setLocale } from "@/i18n/language";
 
@@ -263,6 +264,45 @@ describe("OnlineGameSurface terminal rematch affordances", () => {
     );
     render(<OnlineGameSurface config={config} onExit={vi.fn()} />);
     screen.getByRole("button", { name: "Cancel rematch" });
+  });
+});
+
+describe("OnlineGameSurface match archiving", () => {
+  it("archives the finished online round once, then a rematch again", () => {
+    window.localStorage.clear();
+    const roundMoves = [0, 3, 1, 4, 2].map((to) => ({ from: null, to }));
+    const final = projectReplayStates(GameVariants.VANISH, roundMoves)!.at(-1)!;
+    const terminal = { ...final, gameMode: GameModes.ONLINE };
+    const peer = makePeer("guest", { gameState: terminal, roundMoves });
+    mocks.usePeerRoom.mockReturnValue(peer);
+    const { rerender } = render(
+      <OnlineGameSurface config={config} onExit={vi.fn()} />,
+    );
+    expect(loadMatchHistory()).toMatchObject([
+      { mode: GameModes.ONLINE, winner: PlayerSymbol.X, moves: roundMoves },
+    ]);
+
+    peer.state = { ...peer.state, gameState: { ...terminal } };
+    rerender(<OnlineGameSurface config={config} onExit={vi.fn()} />);
+    expect(loadMatchHistory()).toHaveLength(1);
+
+    peer.state = {
+      ...peer.state,
+      gameState: {
+        ...freshGameState(),
+        gameMode: GameModes.ONLINE,
+        gameStatus: GameStatus.ACTIVE,
+        winner: null,
+        moveCount: 0,
+      },
+      roundMoves: [],
+    };
+    rerender(<OnlineGameSurface config={config} onExit={vi.fn()} />);
+    peer.state = { ...peer.state, gameState: { ...terminal }, roundMoves };
+    rerender(<OnlineGameSurface config={config} onExit={vi.fn()} />);
+    const history = loadMatchHistory();
+    expect(history).toHaveLength(2);
+    expect(new Set(history.map((match) => match.id)).size).toBe(2);
   });
 });
 
