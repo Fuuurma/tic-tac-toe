@@ -176,4 +176,84 @@ describe("ReplayTheater", () => {
     expect(screen.queryByText(/wins!/)).toBeNull();
     expect(screen.queryByText("It's a draw.")).toBeNull();
   });
+
+  it("steps one ply per arrow key and clamps at the first and last ply", () => {
+    setup();
+    const next = screen.getByRole("button", { name: "Next step" });
+    const previous = screen.getByRole("button", { name: "Previous step" });
+
+    expect(fireEvent.keyDown(window, { key: "ArrowLeft" })).toBe(false);
+    expect(screen.getByText("Step 0 of 7")).toBeTruthy();
+    expect(previous).toHaveProperty("disabled", true);
+
+    expect(fireEvent.keyDown(window, { key: "ArrowRight" })).toBe(false);
+    expect(screen.getByText("Step 1 of 7")).toBeTruthy();
+    expect(cellLabel(0)).toContain("occupied by X");
+    expect(next).toHaveProperty("disabled", false);
+
+    for (let ply = 2; ply <= 7; ply += 1) {
+      fireEvent.keyDown(window, { key: "ArrowRight" });
+      expect(screen.getByText(`Step ${ply} of 7`)).toBeTruthy();
+    }
+    expect(next).toHaveProperty("disabled", true);
+    expect(cellLabel(0)).toContain("empty");
+    expect(cellLabel(7)).toContain("occupied by X");
+
+    expect(fireEvent.keyDown(window, { key: "ArrowRight" })).toBe(false);
+    expect(screen.getByText("Step 7 of 7")).toBeTruthy();
+
+    expect(fireEvent.keyDown(window, { key: "ArrowLeft" })).toBe(false);
+    expect(screen.getByText("Step 6 of 7")).toBeTruthy();
+    expect(cellLabel(0)).toContain("occupied by X");
+    expect(cellLabel(7)).toContain("empty");
+    expect(next).toHaveProperty("disabled", false);
+  });
+
+  it("jumps to the first and last ply with Home and End", () => {
+    setup();
+    const first = screen.getByRole("button", { name: "First step" });
+    const last = screen.getByRole("button", { name: "Last step" });
+
+    fireEvent.click(screen.getByRole("button", { name: "Next step" }));
+    expect(screen.getByText("Step 1 of 7")).toBeTruthy();
+
+    fireEvent.keyDown(window, { key: "End" });
+    expect(screen.getByText("Step 7 of 7")).toBeTruthy();
+    expect(screen.getByText("Player X wins!")).toBeTruthy();
+    expect(last).toHaveProperty("disabled", true);
+    expect(first).toHaveProperty("disabled", false);
+    expect(cellLabel(7)).toContain("occupied by X");
+
+    fireEvent.keyDown(window, { key: "Home" });
+    expect(screen.getByText("Step 0 of 7")).toBeTruthy();
+    expect(screen.queryByText("Player X wins!")).toBeNull();
+    expect(first).toHaveProperty("disabled", true);
+    expect(last).toHaveProperty("disabled", false);
+    expect(cellLabel(0)).toContain("Row 1 column 1, empty");
+  });
+
+  it("ignores transport keys while a text field has focus", () => {
+    setup();
+    const field = document.createElement("input");
+    document.body.appendChild(field);
+    field.focus();
+
+    expect(fireEvent.keyDown(field, { key: "ArrowRight" })).toBe(true);
+    fireEvent.keyDown(field, { key: "End" });
+    fireEvent.keyDown(field, { key: "Home" });
+
+    expect(screen.getByText("Step 0 of 7")).toBeTruthy();
+    field.remove();
+  });
+
+  it("ignores transport keys while a modifier key is held", () => {
+    setup();
+
+    fireEvent.keyDown(window, { key: "ArrowRight", ctrlKey: true });
+    fireEvent.keyDown(window, { key: "ArrowRight", metaKey: true });
+    fireEvent.keyDown(window, { key: "ArrowRight", altKey: true });
+    fireEvent.keyDown(window, { key: "End", ctrlKey: true });
+
+    expect(screen.getByText("Step 0 of 7")).toBeTruthy();
+  });
 });

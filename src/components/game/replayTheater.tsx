@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, LogOut } from "lucide-react";
 import {
   GameStatus,
@@ -49,6 +49,34 @@ export function ReplayTheater({ variant, states, onExit }: ReplayTheaterProps) {
   const atStart = ply === 0;
   const atEnd = ply === total;
   const result = atEnd ? replayResult(state) : null;
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
+      const target = event.target;
+      if (
+        target instanceof HTMLElement &&
+        target.closest('input, select, textarea, [contenteditable="true"]')
+      ) {
+        return;
+      }
+      if (event.key === "ArrowLeft") {
+        event.preventDefault();
+        setPly((value) => Math.max(0, value - 1));
+      } else if (event.key === "ArrowRight") {
+        event.preventDefault();
+        setPly((value) => Math.min(total, value + 1));
+      } else if (event.key === "Home") {
+        event.preventDefault();
+        setPly(0);
+      } else if (event.key === "End") {
+        event.preventDefault();
+        setPly(total);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [total]);
 
   return (
     <div className="flex w-full max-w-md flex-col gap-3">
