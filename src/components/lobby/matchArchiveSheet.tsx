@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, Play } from "lucide-react";
 import {
   GameVariants,
   PlayerSymbol,
@@ -17,6 +17,7 @@ import {
   type ArchivedMatch,
 } from "@/lib/matchHistory";
 import { Sheet } from "@/components/ui/sheet";
+import { Button } from "@/components/ui/button";
 import { modeRowClass } from "./modeRowClass";
 
 const VARIANT_LABEL_KEYS: Record<GameVariant, StringKey> = {
@@ -30,11 +31,13 @@ export function MatchArchiveSheet({
   onClose,
   entries,
   onReplayMatch,
+  onPlayNow,
 }: {
   open: boolean;
   onClose: () => void;
   entries: readonly ArchivedMatch[];
   onReplayMatch?: (match: ArchivedMatch) => void;
+  onPlayNow?: () => void;
 }) {
   const { locale } = useStrings();
   const playedAtFormat = useMemo(
@@ -60,9 +63,22 @@ export function MatchArchiveSheet({
   return (
     <Sheet open={open} onClose={onClose} title={t("archive.title")} size="auto">
       {replayable.length === 0 ? (
-        <p className="py-6 text-center text-sm text-muted-foreground">
-          {t("archive.empty")}
-        </p>
+        <div className="flex flex-col gap-4 py-6">
+          <p className="text-center text-sm text-muted-foreground">
+            {t("archive.empty")}
+          </p>
+          {onPlayNow !== undefined && (
+            <Button
+              type="button"
+              size="lg"
+              className="w-full"
+              onClick={onPlayNow}
+            >
+              <Play className="size-4" aria-hidden="true" />
+              {t("lobby.playNow")}
+            </Button>
+          )}
+        </div>
       ) : (
         <ul className="divide-y divide-border/60">
           {replayable.map((entry) => (

@@ -1114,6 +1114,10 @@ export function LobbyForm({ roomInvite, initialOnlineSetup, onStart, onReplayTut
         onClose={() => setArchiveOpen(false)}
         entries={archiveEntries}
         onReplayMatch={onReplayArchivedMatch}
+        onPlayNow={() => {
+          setArchiveOpen(false);
+          startPlayNow();
+        }}
       />
 
       {(everSettings || settingsOpen) && (

@@ -112,6 +112,44 @@ describe("MatchArchiveSheet", () => {
     const dialog = screen.getByRole("dialog", { name: "Match archive" });
     expect(within(dialog).getByText("No finished games yet.")).toBeTruthy();
     expect(within(dialog).queryAllByRole("listitem")).toHaveLength(0);
+    expect(
+      within(dialog).queryByRole("button", { name: "Play now" }),
+    ).toBeNull();
+  });
+
+  it("offers Play now in the empty state when onPlayNow is provided", () => {
+    const onPlayNow = vi.fn();
+    render(
+      <MatchArchiveSheet
+        open
+        onClose={vi.fn()}
+        entries={[]}
+        onPlayNow={onPlayNow}
+      />,
+    );
+
+    const dialog = screen.getByRole("dialog", { name: "Match archive" });
+    expect(within(dialog).getByText("No finished games yet.")).toBeTruthy();
+    const button = within(dialog).getByRole("button", { name: "Play now" });
+    fireEvent.click(button);
+    expect(onPlayNow).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not offer Play now when the archive has entries", () => {
+    render(
+      <MatchArchiveSheet
+        open
+        onClose={vi.fn()}
+        entries={[entry()]}
+        onPlayNow={vi.fn()}
+        onReplayMatch={vi.fn()}
+      />,
+    );
+
+    const dialog = screen.getByRole("dialog", { name: "Match archive" });
+    expect(
+      within(dialog).queryByRole("button", { name: "Play now" }),
+    ).toBeNull();
   });
 
   it("hands a replayable row to onReplayMatch as an accessible button", () => {
