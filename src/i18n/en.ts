@@ -180,6 +180,8 @@ export const en = {
   "replay.copied": "Copied",
   "replay.copyFailed": "Could not copy. Select the text below.",
   "replay.copyFallbackLabel": "Copy this text",
+  "replay.watch": "Watch replay",
+  "replay.backToGame": "Back to game",
 
   "duel.won": "You won in {count} moves.",
   "duel.won_one": "You won in {count} move.",
