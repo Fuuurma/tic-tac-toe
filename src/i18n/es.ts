@@ -203,6 +203,8 @@ export const es: Record<StringKey, string> = {
   "archive.draw": "Empate",
   "archive.forfeit": "{name} gana por abandono",
   "archive.replayLabel": "Ver la repetición: {players}",
+  "archive.showMore": "Mostrar más",
+  "archive.showLess": "Mostrar menos",
 
   "settings.playersTitle": "Jugadores",
   "settings.data": "Datos y privacidad",

@@ -273,11 +273,10 @@ function BucketTally({ bucket }: { bucket: StatsBucket }) {
     return <span className="text-muted-foreground/70">{t("game.noGames")}</span>;
   }
   return (
-    <span className="tabular-nums">
+    <span className="inline-flex items-center gap-2 tabular-nums">
       <span className="font-semibold text-emerald-600 dark:text-emerald-400">
-        {t("game.tallyWins", { count: bucket.wins })}
+        {t("game.tallyWins", { count: bucket.wins })}{" "}
       </span>
-      <span className="mx-1 text-muted-foreground/50">·</span>
       <span className="font-semibold text-red-500">
         {t("game.tallyLosses", { count: bucket.losses })}
       </span>

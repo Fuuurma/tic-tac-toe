@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useId, useMemo, useState } from "react";
 import { ChevronRight, Play } from "lucide-react";
 import {
   GameVariants,
@@ -12,6 +12,7 @@ import {
   t,
   useStrings,
 } from "@/i18n/language";
+import { formatGamesTotal } from "@/i18n/recordFormat";
 import {
   replayForArchivedMatch,
   type ArchivedMatch,
@@ -25,6 +26,8 @@ const VARIANT_LABEL_KEYS: Record<GameVariant, StringKey> = {
   [GameVariants.MOVE]: "variant.move",
   [GameVariants.SLIDE]: "variant.slide",
 };
+
+const ARCHIVE_PREVIEW_COUNT = 10;
 
 export function MatchArchiveSheet({
   open,
@@ -59,6 +62,17 @@ export function MatchArchiveSheet({
     () => sorted.filter((entry) => replayForArchivedMatch(entry) !== null),
     [sorted],
   );
+  const [expanded, setExpanded] = useState(false);
+  const listId = useId();
+  const [previousOpen, setPreviousOpen] = useState(open);
+  if (open !== previousOpen) {
+    setPreviousOpen(open);
+    setExpanded(false);
+  }
+  const visible = expanded
+    ? replayable
+    : replayable.slice(0, ARCHIVE_PREVIEW_COUNT);
+  const overflow = replayable.length > ARCHIVE_PREVIEW_COUNT;
 
   return (
     <Sheet open={open} onClose={onClose} title={t("archive.title")} size="auto">
@@ -80,20 +94,39 @@ export function MatchArchiveSheet({
           )}
         </div>
       ) : (
-        <ul className="divide-y divide-border/60">
-          {replayable.map((entry) => (
-            <ArchiveRow
-              key={entry.id}
-              entry={entry}
-              playedAtFormat={playedAtFormat}
-              onReplay={
-                onReplayMatch === undefined
-                  ? undefined
-                  : () => onReplayMatch(entry)
-              }
-            />
-          ))}
-        </ul>
+        <div className="flex flex-col gap-3">
+          <ul id={listId} className="divide-y divide-border/60">
+            {visible.map((entry) => (
+              <ArchiveRow
+                key={entry.id}
+                entry={entry}
+                playedAtFormat={playedAtFormat}
+                onReplay={
+                  onReplayMatch === undefined
+                    ? undefined
+                    : () => onReplayMatch(entry)
+                }
+              />
+            ))}
+          </ul>
+          <div className="flex items-center justify-between gap-3">
+            <span className="text-xs text-muted-foreground">
+              {formatGamesTotal(replayable.length, locale)}
+            </span>
+            {overflow && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                aria-expanded={expanded}
+                aria-controls={listId}
+                onClick={() => setExpanded((value) => !value)}
+              >
+                {expanded ? t("archive.showLess") : t("archive.showMore")}
+              </Button>
+            )}
+          </div>
+        </div>
       )}
     </Sheet>
   );
@@ -111,16 +144,14 @@ function ArchiveRow({
   const playerFallback = t("game.playerFallback");
   const xName = entry.players.X || playerFallback;
   const oName = entry.players.O || playerFallback;
-  const meta = [
+  const metaParts = [
     t(VARIANT_LABEL_KEYS[entry.variant]),
     getModeLabel(entry.mode),
     entry.aiDifficulty !== undefined
       ? getDifficultyLabel(entry.aiDifficulty)
       : null,
     playedAtFormat.format(new Date(entry.playedAt)),
-  ]
-    .filter((part): part is string => part !== null)
-    .join(" · ");
+  ].filter((part): part is string => part !== null);
   const result = resultLabel(entry, playerFallback);
   const matchup = `${xName} (${PlayerSymbol.X}) ${t("lobby.vs")} ${oName} (${PlayerSymbol.O})`;
   const body = (
@@ -133,7 +164,13 @@ function ArchiveRow({
           {result}
         </span>
       </span>
-      <span className="text-xs text-muted-foreground">{meta}</span>
+      <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+        {metaParts.map((part, index) => (
+          <span key={index}>
+            {part}{" "}
+          </span>
+        ))}
+      </span>
     </span>
   );
 

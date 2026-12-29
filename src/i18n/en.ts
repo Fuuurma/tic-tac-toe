@@ -202,6 +202,8 @@ export const en = {
   "archive.draw": "Draw",
   "archive.forfeit": "{name} wins by forfeit",
   "archive.replayLabel": "Watch replay: {players}",
+  "archive.showMore": "Show more",
+  "archive.showLess": "Show less",
 
   "settings.playersTitle": "Players",
   "settings.data": "Data and privacy",

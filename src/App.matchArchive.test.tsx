@@ -184,6 +184,61 @@ describe("archived rounds in the Replay Theater", () => {
     ).toBeTruthy();
   });
 
+  it("lays archive row metadata out with spacing instead of middot separators", async () => {
+    seedArchive();
+    render(<App />);
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Match archive" }),
+    );
+    const dialog = await screen.findByRole("dialog", { name: "Match archive" });
+    const row = within(dialog).getAllByRole("listitem")[0]!;
+    expect(row.textContent).not.toContain("·");
+    expect(row.textContent).toContain("Vanish");
+    expect(row.textContent).toContain("vs Friend");
+    expect(row.textContent).toContain("Ada wins");
+  });
+
+  it("caps a long archive at ten rows behind a Show more toggle", async () => {
+    window.localStorage.setItem(
+      MATCH_HISTORY_STORAGE_KEY,
+      JSON.stringify(
+        Array.from({ length: 12 }, (_, index) => ({
+          id: `bulk-${index}`,
+          playedAt: new Date(
+            Date.parse(ARCHIVED_PLAYED_AT) + index * 60 * 60 * 1000,
+          ).toISOString(),
+          variant: GameVariants.VANISH,
+          mode: GameModes.VS_FRIEND,
+          players: { X: "Ada", O: "Bob" },
+          winner: PlayerSymbol.X,
+          moves: ARCHIVED_MOVES,
+        })),
+      ),
+    );
+
+    render(<App />);
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Match archive" }),
+    );
+    const dialog = await screen.findByRole("dialog", { name: "Match archive" });
+
+    expect(within(dialog).getAllByRole("listitem")).toHaveLength(10);
+    expect(within(dialog).getByText("12 games")).toBeTruthy();
+
+    const showMore = within(dialog).getByRole("button", { name: "Show more" });
+    expect(showMore.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(showMore);
+
+    expect(within(dialog).getAllByRole("listitem")).toHaveLength(12);
+    const showLess = within(dialog).getByRole("button", { name: "Show less" });
+    expect(showLess.getAttribute("aria-expanded")).toBe("true");
+
+    fireEvent.click(showLess);
+    expect(within(dialog).getAllByRole("listitem")).toHaveLength(10);
+  });
+
   it("ignores an archived entry whose moves cannot be replayed", async () => {
     window.localStorage.setItem(
       MATCH_HISTORY_STORAGE_KEY,
