@@ -197,7 +197,7 @@ export function ReplayShareActions({ variant, moves, gameState, transcriptDate }
             <BackgroundPattern />
             <div
               aria-hidden="true"
-              className="pointer-events-none fixed inset-0 z-[1] bg-[image:var(--bg-mask-dark)] dark:max-sm:bg-[image:var(--bg-mask-dark-phone)]"
+              className="pointer-events-none fixed inset-0 z-[1] dark:bg-[image:var(--bg-mask-dark)] dark:max-sm:bg-[image:var(--bg-mask-dark-phone)]"
             />
             <div className="relative z-10 flex min-h-full w-full flex-col">
               <div className="m-auto w-full max-w-md px-2 pt-[max(0.75rem,var(--inset-top))] pb-[max(1.25rem,var(--inset-bottom))]">
