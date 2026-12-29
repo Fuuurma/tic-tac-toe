@@ -3,7 +3,7 @@ import { RoomClient } from "@/lib/roomClient";
 import { Color, GameModes, PlayerSymbol } from "@/game/constants";
 import { createInitialGameState, freshGameState, type GameState } from "@/game/logic";
 import type { PlayerSettings } from "@/game/constants";
-import { buildRoomClient, type RoomLifecycleDeps } from "./roomLifecycle";
+import { buildRoomClient, leaveRoom, type RoomLifecycleDeps } from "./roomLifecycle";
 import type { PeerRoomState } from "./state";
 import { reportError } from "@/lib/errorReporting";
 import { setLocale, t } from "@/i18n/language";
@@ -195,5 +195,28 @@ describe("transport status copy", () => {
 
     const next = nextState(deps, reconnecting);
     expect(next.message).toBe(t("mm.reconnecting"));
+  });
+
+  it("intentional leave does not report the transport disconnect as an error", () => {
+    const deps = lifecycleDeps();
+    let statusHandler: ((s: string, detail?: string) => void) | undefined;
+    vi.spyOn(RoomClient.prototype, "setStatusHandler").mockImplementation(
+      ((h: (s: string, detail?: string) => void) => {
+        statusHandler = h;
+      }) as never,
+    );
+    vi.spyOn(RoomClient.prototype, "setMessageHandler").mockImplementation(
+      (() => undefined) as never,
+    );
+    vi.spyOn(RoomClient.prototype, "send").mockReturnValue(true);
+    vi.spyOn(RoomClient.prototype, "close").mockImplementation((() => {
+      statusHandler?.("disconnected", "You left");
+    }) as never);
+    buildRoomClient(deps, "ws://relay.test/room", "guest");
+
+    leaveRoom(deps.roomRef);
+
+    expect(mockedReportError).not.toHaveBeenCalled();
+    expect(deps.setState).not.toHaveBeenCalled();
   });
 });

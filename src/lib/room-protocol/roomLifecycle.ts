@@ -95,11 +95,17 @@ export interface RoomLifecycleDeps {
  *  the room was left deliberately. Best-effort: send's boolean is ignored
  *  (a dead socket simply can't deliver). No-op on a null ref. */
 export function leaveRoom(roomRef: { current: RoomClient | null }) {
-  if (roomRef.current) {
-    roomRef.current.send({ type: "leave" });
-    roomRef.current.close();
-    roomRef.current = null;
+  const room = roomRef.current;
+  if (!room) return;
+  roomRef.current = null;
+  if ("setMessageHandler" in room && typeof room.setMessageHandler === "function") {
+    room.setMessageHandler(() => {});
   }
+  if ("setStatusHandler" in room && typeof room.setStatusHandler === "function") {
+    room.setStatusHandler(() => {});
+  }
+  room.send({ type: "leave" });
+  room.close();
 }
 
 export function closeRoomForReconnect(roomRef: { current: RoomClient | null }): void {
