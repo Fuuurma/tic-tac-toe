@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { Color, GameModes, GameStatus, PlayerSymbol } from "@/game/constants";
+import { Color, GameModes, GameStatus, PlayerSymbol, SymbolShape } from "@/game/constants";
 import { createInitialGameState } from "@/game/logic";
 import {
   applyAuthorizedMove,
   applyForfeitIfActive,
   applyHostGuestJoin,
+  chooseGuestShape,
   peerLeftUserMessage,
 } from "./peer.apply";
 
@@ -178,5 +179,39 @@ describe("applyForfeitIfActive", () => {
   it("crowns nobody when the survivor symbol is unknown", () => {
     const active = onlineState();
     expect(applyForfeitIfActive(active, null)).toBe(active);
+  });
+});
+
+describe("chooseGuestShape", () => {
+  it("host=O + shape X -> guest (X) shape O", () => {
+    expect(chooseGuestShape(SymbolShape.X, PlayerSymbol.O)).toBe(SymbolShape.O);
+  });
+
+  it("host=X + shape X -> guest (O) shape O unchanged", () => {
+    expect(chooseGuestShape(SymbolShape.X, PlayerSymbol.X)).toBe(SymbolShape.O);
+  });
+
+  it("host=X + shape O -> guest (O) shape X", () => {
+    expect(chooseGuestShape(SymbolShape.O, PlayerSymbol.X)).toBe(SymbolShape.X);
+  });
+
+  it("host=O + shape O -> guest (X) shape X unchanged", () => {
+    expect(chooseGuestShape(SymbolShape.O, PlayerSymbol.O)).toBe(SymbolShape.X);
+  });
+
+  it("host X with custom shape keeps guest symbol-default shape", () => {
+    expect(chooseGuestShape(SymbolShape.STAR, PlayerSymbol.X)).toBe(SymbolShape.O);
+  });
+
+  it("host O with custom shape keeps guest symbol-default shape", () => {
+    expect(chooseGuestShape(SymbolShape.STAR, PlayerSymbol.O)).toBe(SymbolShape.X);
+  });
+
+  it("preferred guest shape equal to hostShape falls back to a distinct shape", () => {
+    expect(chooseGuestShape(SymbolShape.X, PlayerSymbol.X, SymbolShape.X)).toBe(SymbolShape.O);
+  });
+
+  it("preferred guest shape different from hostShape is preserved", () => {
+    expect(chooseGuestShape(SymbolShape.X, PlayerSymbol.O, SymbolShape.STAR)).toBe(SymbolShape.STAR);
   });
 });

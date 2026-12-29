@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
 import { RoomClient } from "@/lib/roomClient";
-import { Color, GameModes, GameStatus, PlayerSymbol } from "@/game/constants";
+import { Color, GameModes, GameStatus, PlayerSymbol, SymbolShape } from "@/game/constants";
 import { createInitialGameState, type GameState } from "@/game/logic";
 import { closeRoomForReconnect, leaveRoom, joinAsGuest, startAsHost, buildRoomClient, type RoomLifecycleDeps } from "./roomLifecycle";
 import { handleRelayEvent } from "./relayEvents";
@@ -328,6 +328,28 @@ describe("joinAsGuest rematch-flag reset", () => {
     expect(performance.now() - deps.lastSyncReplyAtRef.current).toBeGreaterThanOrEqual(
       SYNC_REPLY_COOLDOWN_MS,
     );
+  });
+
+  it("startAsHost keeps host shape and assigns a distinct guest shape for both symbols", () => {
+    const connectSpy = vi.spyOn(RoomClient.prototype, "connect").mockResolvedValue(undefined as never);
+    try {
+      for (const [randomValue, hostSymbol] of [
+        [0.9, PlayerSymbol.O],
+        [0.1, PlayerSymbol.X],
+      ] as const) {
+        const { deps } = lifecycleDeps({ current: false });
+        deps.hostShape = SymbolShape.X;
+        const randomSpy = vi.spyOn(Math, "random").mockReturnValue(randomValue);
+        startAsHost(deps, "ROOM42", "ws://127.0.0.1:1");
+        randomSpy.mockRestore();
+        const state = deps.stateRef.current;
+        const guestSymbol = hostSymbol === PlayerSymbol.X ? PlayerSymbol.O : PlayerSymbol.X;
+        expect(state.players[hostSymbol].shape).toBe(SymbolShape.X);
+        expect(state.players[guestSymbol].shape).not.toBe(state.players[hostSymbol].shape);
+      }
+    } finally {
+      connectSpy.mockRestore();
+    }
   });
 
   it("bounds absent guests only for quick-match hosts", () => {

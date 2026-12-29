@@ -17,7 +17,7 @@ import { turnDurationOf, createInitialGameState, freshGameState } from "@/game/l
 import type { GameState } from "@/game/logic";
 import { rebuildDeadline } from "@/game/turnClock";
 import { isPeerMessage, migrateLegacyShapes } from "@/lib/peer.wire";
-import { chooseGuestColor } from "@/lib/peer.apply";
+import { chooseGuestColor, chooseGuestShape } from "@/lib/peer.apply";
 import type { HostSnapshot } from "@/lib/hostSnapshot";
 import { generateRoomId, ROOM_ID_PATTERN } from "@/lib/roomId";
 import type { PeerMessage } from "@/lib/peer.wire";
@@ -319,6 +319,7 @@ export function startAsHost(
   } else {
     hostSymbol = randomPlayerSymbol();
     guestSymbol = oppositeSymbol(hostSymbol);
+    const resolvedHostShape = hostShape ?? PLAYER_CONFIG[hostSymbol].defaultShape;
     const waitingGame = createInitialGameState({
       gameMode: GameModes.ONLINE,
       variant: deps.quickMatchHostRef.current
@@ -337,7 +338,8 @@ export function startAsHost(
           : "Waiting for opponent",
       playerColor: hostColor,
       opponentColor: chooseGuestColor(Color.BLUE, hostColor),
-      playerShape: hostShape ?? PLAYER_CONFIG[hostSymbol].defaultShape,
+      playerShape: resolvedHostShape,
+      opponentShape: chooseGuestShape(resolvedHostShape, hostSymbol),
       humanSymbol: hostSymbol,
     });
     waitingGame.gameStatus = GameStatus.WAITING;

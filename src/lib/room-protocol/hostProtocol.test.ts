@@ -4,6 +4,7 @@ import {
   GameVariants,
   PLAYER_CONFIG,
   PlayerSymbol,
+  SymbolShape,
   TURN_DURATION_MS,
 } from "@/game/constants";
 import { freshGameState } from "@/game/logic";
@@ -474,6 +475,36 @@ describe("handleHostMessage rematch deadline", () => {
     expect(deps.roomRef.current?.send).toHaveBeenCalledWith(expect.objectContaining({ type: "gameStart", roundMoves: [] }));
     expect(deps.rematchPendingRef.current).toBe(false);
     expect(deps.clearRematchTimeout).toHaveBeenCalledOnce();
+  });
+
+  it("rematch reset keeps host shape and gives guest a distinct shape when shapes collide", () => {
+    const game = terminalGame();
+    game.players[PlayerSymbol.X].shape = SymbolShape.X;
+    game.players[PlayerSymbol.O].shape = SymbolShape.X;
+    const { deps } = makeDeps(game);
+    deps.hostPendingSettingsRef.current = {
+      displayName: "Host",
+      color: game.players[PlayerSymbol.X].color,
+      playerShape: SymbolShape.X,
+    };
+    const randomSpy = vi.spyOn(Math, "random").mockReturnValue(0.9);
+    try {
+      handleHostMessage(deps, { type: "rematchAccept" });
+    } finally {
+      randomSpy.mockRestore();
+    }
+
+    const reset = deps.stateRef.current;
+    const hostSymbol = deps.hostSymbolRef.current!;
+    const guestSymbol = hostSymbol === PlayerSymbol.X ? PlayerSymbol.O : PlayerSymbol.X;
+    expect(reset.players[hostSymbol].shape).toBe(SymbolShape.X);
+    expect(reset.players[guestSymbol].shape).not.toBe(reset.players[hostSymbol].shape);
+
+    const send = deps.roomRef.current!.send as ReturnType<typeof vi.fn>;
+    const frame = send.mock.calls[0][0] as { type: string; gameState: GameState };
+    expect(frame.type).toBe("gameStart");
+    expect(frame.gameState.players[hostSymbol].shape).toBe(SymbolShape.X);
+    expect(frame.gameState.players[guestSymbol].shape).not.toBe(frame.gameState.players[hostSymbol].shape);
   });
 
   it("F362: rematchAccept re-arms the reconnect-reset budget for the new round", () => {

@@ -8,7 +8,7 @@ import {
 import { createInitialGameState, isGameActive, turnDurationOf, variantOf } from "@/game/logic";
 import type { GameState } from "@/game/logic";
 import { roundMovesForState, toWireGameState } from "@/lib/peer.wire";
-import { applyAuthorizedMove, applyForfeitIfActive, applyHostGuestJoin, isLegacyProtocolRoom } from "@/lib/peer.apply";
+import { applyAuthorizedMove, applyForfeitIfActive, applyHostGuestJoin, chooseGuestShape, isLegacyProtocolRoom } from "@/lib/peer.apply";
 import { sanitizeDisplayName } from "@/lib/identity";
 import type { PeerMessage } from "@/lib/peer.wire";
 import type { RoomClient } from "@/lib/roomClient";
@@ -213,7 +213,7 @@ function resetForRematch(deps: HostProtocolDeps, closePrompt: boolean) {
     playerColor: hostColor,
     opponentColor: guestPlayer.color,
     playerShape: hostShape,
-    opponentShape: guestPlayer.shape,
+    opponentShape: chooseGuestShape(hostShape, newHostSymbol, guestPlayer.shape),
     humanSymbol: newHostSymbol,
   });
   stateRef.current = reset;

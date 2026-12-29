@@ -1,10 +1,13 @@
 import {
   AVAILABLE_COLORS,
+  AVAILABLE_SHAPES,
   Color,
   GameStatus,
   GameVariants,
+  PLAYER_CONFIG,
   PlayerSymbol,
   PlayerTypes,
+  SymbolShape,
   TURN_DURATION_MS,
   oppositeSymbol,
   type PeerSide,
@@ -26,6 +29,18 @@ import { PEER_MAX_BOARD_INDEX, toWireGameState } from "@/lib/peer.wire";
 export const chooseGuestColor = (preferred: Color | undefined, hostColor: Color): Color => {
   if (preferred && preferred !== hostColor) return preferred;
   return AVAILABLE_COLORS.find((color) => color !== hostColor) ?? Color.GRAY;
+};
+
+export const chooseGuestShape = (
+  hostShape: SymbolShape,
+  hostSymbol: PlayerSymbol,
+  preferredShape?: SymbolShape,
+): SymbolShape => {
+  const candidate = preferredShape ?? PLAYER_CONFIG[oppositeSymbol(hostSymbol)].defaultShape;
+  if (candidate !== hostShape) return candidate;
+  const hostDefault = PLAYER_CONFIG[hostSymbol].defaultShape;
+  if (hostDefault !== hostShape) return hostDefault;
+  return AVAILABLE_SHAPES.find((shape) => shape !== hostShape) ?? hostDefault;
 };
 
 export const peerLeftMessageKey = (
