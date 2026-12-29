@@ -163,7 +163,7 @@ describe("archived rounds in the Replay Theater", () => {
     expect(screen.queryByText(/Step \d+ of \d+/)).toBeNull();
   });
 
-  it("keeps a direct ?replay= arrival free of the archive copy controls", async () => {
+  it("offers share copy actions without a second Watch replay on a direct ?replay= arrival", async () => {
     const code = encodeReplayCode({
       variant: GameVariants.VANISH,
       moves: ARCHIVED_MOVES,
@@ -173,8 +173,15 @@ describe("archived rounds in the Replay Theater", () => {
     render(<App />);
 
     expect(await screen.findByText("Step 0 of 5")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Copy replay link" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Copy transcript" })).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: "Watch replay" }),
+    ).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Copy replay link" }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: "Copy transcript" }),
+    ).toBeTruthy();
   });
 
   it("ignores an archived entry whose moves cannot be replayed", async () => {

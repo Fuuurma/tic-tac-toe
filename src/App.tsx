@@ -413,16 +413,24 @@ export default function App() {
                   />
                 </div>
               ) : replayLink.kind === "ready" ? (
-                <ReplayTheater
-                  variant={replayLink.variant}
-                  states={replayLink.states}
-                  onExit={() => {
-                    setView("lobby");
-                    if (typeof window !== "undefined") {
-                      window.history.replaceState({}, "", window.location.pathname);
-                    }
-                  }}
-                />
+                <div className="flex w-full max-w-md flex-col">
+                  <ReplayTheater
+                    variant={replayLink.variant}
+                    states={replayLink.states}
+                    onExit={() => {
+                      setView("lobby");
+                      if (typeof window !== "undefined") {
+                        window.history.replaceState({}, "", window.location.pathname);
+                      }
+                    }}
+                  />
+                  <ReplayShareActions
+                    variant={replayLink.variant}
+                    moves={replayLink.moves}
+                    gameState={replayLink.states[replayLink.states.length - 1]}
+                    hideWatchReplay
+                  />
+                </div>
               ) : null}
             </Suspense>
           </ErrorBoundary>
