@@ -1,4 +1,4 @@
-import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
@@ -48,10 +48,21 @@ for (const key of installedKeys) {
 const previousAct = Object.getOwnPropertyDescriptor(g, "IS_REACT_ACT_ENVIRONMENT");
 g.IS_REACT_ACT_ENVIRONMENT = true;
 
-const { cleanup, fireEvent, render, screen, within } = await import("@testing-library/react");
-const { AI_Difficulty, Color } = await import("@/game/constants");
+vi.mock("thinking-orbs", () => ({ ThinkingOrb: () => null }));
+
+class ResizeObserverStub {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+}
+vi.stubGlobal("ResizeObserver", ResizeObserverStub);
+
+const { act, cleanup, fireEvent, render, screen, within } = await import("@testing-library/react");
+const { AI_Difficulty, AI_MOVE_DELAY_MS, Color, SymbolShape } = await import("@/game/constants");
 const { getDifficultyLabel } = await import("@/i18n/language");
-const { WarmupInvite } = await import("./queuePlay");
+const { useGameStats } = await import("@/hooks/useGameStats");
+const { loadMatchHistory } = await import("@/lib/matchHistory");
+const { QueueWarmup, WarmupInvite } = await import("./queuePlay");
 
 afterEach(() => {
   cleanup();
@@ -113,5 +124,55 @@ describe("WarmupInvite", () => {
     fireEvent.click(screen.getByRole("radio", { name: getDifficultyLabel(AI_Difficulty.ADAPTIVE) }));
     expect(onDifficultyChange).toHaveBeenCalledTimes(1);
     expect(onDifficultyChange).toHaveBeenCalledWith(AI_Difficulty.ADAPTIVE);
+  });
+});
+
+function QueueWarmupHarness({ onStop }: { onStop: () => void }) {
+  const gameStats = useGameStats();
+  return (
+    <QueueWarmup
+      player={{ displayName: "Ada", color: Color.BLUE, playerShape: SymbolShape.X }}
+      difficulty={AI_Difficulty.EASY}
+      gameStats={gameStats}
+      handoff={false}
+      onStop={onStop}
+    />
+  );
+}
+
+describe("QueueWarmup", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({
+      toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "Date"],
+    });
+    vi.spyOn(Math, "random").mockReturnValue(0);
+    window.localStorage.clear();
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.useRealTimers();
+  });
+
+  it("writes nothing to the Match Archive when the warm-up game ends", () => {
+    const before = loadMatchHistory();
+
+    render(<QueueWarmupHarness onStop={vi.fn()} />);
+
+    const humanMove = (row: number, col: number) => {
+      fireEvent.click(
+        screen.getByRole("button", { name: `Row ${row} column ${col}, empty` }),
+      );
+      act(() => {
+        vi.advanceTimersByTime(AI_MOVE_DELAY_MS);
+      });
+    };
+
+    humanMove(3, 3);
+    humanMove(3, 1);
+    humanMove(2, 3);
+
+    expect(screen.getByRole("button", { name: "Play again" })).toBeTruthy();
+    expect(loadMatchHistory()).toEqual(before);
   });
 });
