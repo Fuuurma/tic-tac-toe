@@ -90,6 +90,26 @@ describe("RecordBreakdown", () => {
     expect(panelEl.textContent).toContain("No games");
   });
 
+  it("sets tally wins and losses apart with spacing, not a middot", () => {
+    render(
+      <RecordBreakdown
+        stats={stats({
+          [breakdownKey(GameModes.VS_COMPUTER, AI_Difficulty.HARD)]: {
+            wins: 4,
+            losses: 2,
+          },
+        })}
+        gameMode={GameModes.VS_COMPUTER}
+      />,
+    );
+
+    fireEvent.click(trigger());
+    const panelEl = panel()!;
+    expect(panelEl.textContent).not.toContain("·");
+    expect(panelEl.textContent).toContain("4W");
+    expect(panelEl.textContent).toContain("2L");
+  });
+
   it("closes on click again and on Escape while pinned", () => {
     render(
       <RecordBreakdown

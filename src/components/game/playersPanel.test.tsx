@@ -718,3 +718,33 @@ describe("PlayersPanel local countdown", () => {
     expect(screen.getByRole("timer", { name: timerName(8) })).toBeTruthy();
   });
 });
+
+describe("PlayersPanel record chip", () => {
+  it("separates the record stats with layout spacing, not middot characters", () => {
+    const state = terminalState();
+    state.gameStatus = GameStatus.ACTIVE;
+    state.winner = null;
+    render(
+      <PlayersPanel
+        gameState={state}
+        gameMode={GameModes.VS_FRIEND}
+        stats={{
+          totalGames: 10,
+          wins: 6,
+          losses: 4,
+          currentWinStreak: 3,
+          bestWinStreak: 5,
+          breakdown: {},
+        }}
+        message=""
+        onExit={vi.fn()}
+      />,
+    );
+
+    const chip = screen.getByText("6 wins").closest('[role="status"]');
+    expect(chip?.textContent).not.toContain("·");
+    expect(chip?.textContent).toContain("4 losses");
+    expect(chip?.textContent).toContain("Best 5");
+    expect(chip?.getAttribute("aria-label")).toBe("Record: 6 wins, 4 losses");
+  });
+});

@@ -766,18 +766,16 @@ function RecordChip({
       <span
         role="status"
         aria-label={t("game.record", { wins: winsText, losses: lossesText })}
-        className="font-medium normal-case tracking-normal text-muted-foreground"
+        className="inline-flex flex-wrap items-center gap-x-2 gap-y-1 font-medium normal-case tracking-normal text-muted-foreground"
       >
-        <span className="text-emerald-600 dark:text-emerald-400">{winsText}</span>
-        <span className="mx-0.5 text-muted-foreground/50">·</span>
-        <span className="text-red-500">{lossesText}</span>
+        <span className="text-emerald-600 dark:text-emerald-400">{winsText}{" "}</span>
+        <span className="text-red-500">{lossesText}{" "}</span>
         {stats.currentWinStreak > 1 && (
-          <span className="ml-1 inline-flex items-center gap-0.5 text-amber-500">
-            · <Flame className="size-3" aria-hidden="true" />
-            {stats.currentWinStreak}
+          <span className="inline-flex items-center gap-0.5 text-amber-500">
+            <Flame className="size-3" aria-hidden="true" />
+            {stats.currentWinStreak}{" "}
           </span>
         )}
-        <span className="mx-0.5 text-muted-foreground/50">·</span>
         <span className="text-muted-foreground/70">
           {t("game.bestStreak", { count: stats.bestWinStreak })}
         </span>
