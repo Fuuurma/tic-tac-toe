@@ -17,10 +17,12 @@ import { decodeReplayCode, encodeReplayCode } from "./replayCode";
 import { projectReplayStates } from "./replayLink";
 import {
   AI_Difficulty,
+  Color,
   GameModes,
   GameStatus,
   GameVariants,
   PlayerSymbol,
+  SymbolShape,
   localIsoDate,
   type GameVariant,
 } from "@/game/constants";
@@ -222,6 +224,31 @@ describe("match history archive", () => {
       { ...valid, winner: "Z" },
       { ...valid, winner: 0 },
       { ...valid, forfeited: "yes" },
+      { ...valid, appearance: "purple" },
+      { ...valid, appearance: null },
+      { ...valid, appearance: [] },
+      { ...valid, appearance: { X: { color: "blue", shape: "X" } } },
+      {
+        ...valid,
+        appearance: {
+          X: { color: "blue" },
+          O: { color: "red", shape: "O" },
+        },
+      },
+      {
+        ...valid,
+        appearance: {
+          X: { color: "mauve", shape: "X" },
+          O: { color: "red", shape: "O" },
+        },
+      },
+      {
+        ...valid,
+        appearance: {
+          X: { color: "blue", shape: "hexagon" },
+          O: { color: "red", shape: "O" },
+        },
+      },
       { ...valid, moves: "0,1" },
       { ...valid, moves: [{ from: null, to: 9 }] },
       { ...valid, moves: [{ from: null, to: -1 }] },
@@ -256,6 +283,10 @@ describe("match history archive", () => {
       players: { X: "Ada", O: "Bob" },
       winner: PlayerSymbol.O,
       forfeited: true,
+      appearance: {
+        [PlayerSymbol.X]: { color: Color.PURPLE, shape: SymbolShape.STAR },
+        [PlayerSymbol.O]: { color: Color.GRAY, shape: SymbolShape.CRESCENT },
+      },
       moves: Array.from({ length: 200 }, (_, i) => ({
         from: null,
         to: i % 9,
@@ -263,6 +294,16 @@ describe("match history archive", () => {
     };
     data.set(MATCH_HISTORY_STORAGE_KEY, JSON.stringify([entry]));
     expect(loadMatchHistory(storage)).toEqual([entry]);
+  });
+
+  it("preserves player appearance through a save and load round-trip", () => {
+    const { storage } = fakeStorage();
+    const appearance = {
+      [PlayerSymbol.X]: { color: Color.PURPLE, shape: SymbolShape.STAR },
+      [PlayerSymbol.O]: { color: Color.GRAY, shape: SymbolShape.HEART },
+    };
+    saveMatch(sampleMatch({ appearance }), storage);
+    expect(loadMatchHistory(storage)[0]?.appearance).toEqual(appearance);
   });
 });
 
@@ -380,11 +421,28 @@ describe("archiveEntryForFinishedRound", () => {
       variant: GameVariants.VANISH,
       mode: GameModes.VS_FRIEND,
       players: { X: "Ada", O: "Bob" },
+      appearance: {
+        [PlayerSymbol.X]: { color: Color.BLUE, shape: SymbolShape.X },
+        [PlayerSymbol.O]: { color: Color.RED, shape: SymbolShape.O },
+      },
       winner: PlayerSymbol.X,
       moves: VANISH_WIN,
     });
     expect(entry?.moves).not.toBe(VANISH_WIN);
     expect(entry !== null && "aiDifficulty" in entry).toBe(false);
+  });
+
+  it("records the color and shape each player was using", () => {
+    const state = finishedRound();
+    state.players[PlayerSymbol.X].color = Color.PURPLE;
+    state.players[PlayerSymbol.X].shape = SymbolShape.STAR;
+    state.players[PlayerSymbol.O].color = Color.GRAY;
+    state.players[PlayerSymbol.O].shape = SymbolShape.HEART;
+    const entry = archiveEntryForFinishedRound(state, GameModes.VS_FRIEND, VANISH_WIN);
+    expect(entry?.appearance).toEqual({
+      [PlayerSymbol.X]: { color: Color.PURPLE, shape: SymbolShape.STAR },
+      [PlayerSymbol.O]: { color: Color.GRAY, shape: SymbolShape.HEART },
+    });
   });
 
   it("carries the difficulty the computer round was created at", () => {
@@ -499,5 +557,43 @@ describe("replayForArchivedMatch", () => {
     expect(replay?.gameState.winner).toBe(PlayerSymbol.O);
     expect(replay?.gameState.forfeited).toBe(true);
     expect(replay?.gameState.players[PlayerSymbol.O].username).toBe("Bob");
+  });
+
+  it("replays every projected state in the archived appearance on cloned player objects", () => {
+    const states =
+      replayForArchivedMatch(
+        archived({
+          appearance: {
+            [PlayerSymbol.X]: { color: Color.PURPLE, shape: SymbolShape.STAR },
+            [PlayerSymbol.O]: { color: Color.GRAY, shape: SymbolShape.HEART },
+          },
+        }),
+      )?.states ?? [];
+    expect(states).toHaveLength(VANISH_WIN.length + 1);
+    for (const state of states) {
+      expect(state.players[PlayerSymbol.X].color).toBe(Color.PURPLE);
+      expect(state.players[PlayerSymbol.X].shape).toBe(SymbolShape.STAR);
+      expect(state.players[PlayerSymbol.O].color).toBe(Color.GRAY);
+      expect(state.players[PlayerSymbol.O].shape).toBe(SymbolShape.HEART);
+    }
+    for (let index = 0; index + 1 < states.length; index += 1) {
+      expect(states[index].players[PlayerSymbol.X]).not.toBe(
+        states[index + 1].players[PlayerSymbol.X],
+      );
+      expect(states[index].players[PlayerSymbol.O]).not.toBe(
+        states[index + 1].players[PlayerSymbol.O],
+      );
+    }
+  });
+
+  it("keeps the projected player objects shared when the entry has no appearance", () => {
+    const states = replayForArchivedMatch(archived())?.states ?? [];
+    expect(states.length).toBeGreaterThan(1);
+    expect(states[0].players[PlayerSymbol.O]).toBe(states[1].players[PlayerSymbol.O]);
+    expect(states[0].players[PlayerSymbol.X]).not.toBe(
+      states[1].players[PlayerSymbol.X],
+    );
+    expect(states[0].players[PlayerSymbol.X].color).toBe(Color.BLUE);
+    expect(states[0].players[PlayerSymbol.O].shape).toBe(SymbolShape.O);
   });
 });

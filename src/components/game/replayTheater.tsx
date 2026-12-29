@@ -3,7 +3,6 @@ import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, LogOut } from "
 import {
   GameStatus,
   GameVariants,
-  PLAYER_CONFIG,
   PlayerSymbol,
   type Color,
   type GameVariant,
@@ -97,12 +96,12 @@ export function ReplayTheater({ variant, states, onExit }: ReplayTheaterProps) {
       <Board
         board={state.board}
         colors={{
-          [PlayerSymbol.X]: PLAYER_CONFIG[PlayerSymbol.X].defaultColor,
-          [PlayerSymbol.O]: PLAYER_CONFIG[PlayerSymbol.O].defaultColor,
+          [PlayerSymbol.X]: state.players[PlayerSymbol.X].color,
+          [PlayerSymbol.O]: state.players[PlayerSymbol.O].color,
         }}
         shapes={{
-          [PlayerSymbol.X]: PLAYER_CONFIG[PlayerSymbol.X].defaultShape,
-          [PlayerSymbol.O]: PLAYER_CONFIG[PlayerSymbol.O].defaultShape,
+          [PlayerSymbol.X]: state.players[PlayerSymbol.X].shape,
+          [PlayerSymbol.O]: state.players[PlayerSymbol.O].shape,
         }}
         winningCombination={state.winningCombination}
         nextToRemove={state.nextToRemove}

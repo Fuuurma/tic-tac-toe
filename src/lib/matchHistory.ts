@@ -1,9 +1,11 @@
 import {
   AI_Difficulty,
+  Color,
   GameModes,
   GameStatus,
   GameVariants,
   PlayerSymbol,
+  SymbolShape,
   localIsoDate,
   type AI_Difficulty as AiDifficulty,
   type GameMode,
@@ -15,6 +17,11 @@ import { MAX_REPLAY_MOVES } from "./replayCode";
 import { projectReplayStates } from "./replayLink";
 import { finishedRoundReplay } from "./replayTranscript";
 
+export interface ArchivedMatchAppearance {
+  color: Color;
+  shape: SymbolShape;
+}
+
 export interface ArchivedMatch {
   id: string;
   playedAt: string;
@@ -22,6 +29,7 @@ export interface ArchivedMatch {
   mode: GameMode;
   aiDifficulty?: AiDifficulty;
   players: { X: string; O: string };
+  appearance?: Record<PlayerSymbol, ArchivedMatchAppearance>;
   winner: PlayerSymbol | null;
   forfeited?: boolean;
   moves: Move[];
@@ -51,6 +59,11 @@ const isDifficulty = (value: unknown): value is AiDifficulty =>
 const isPlayerSymbol = (value: unknown): value is PlayerSymbol =>
   value === PlayerSymbol.X || value === PlayerSymbol.O;
 
+const isColor = (value: unknown): value is Color => isOneOf(Color, value);
+
+const isShape = (value: unknown): value is SymbolShape =>
+  isOneOf(SymbolShape, value);
+
 const isCell = (value: unknown): value is number =>
   typeof value === "number" &&
   Number.isInteger(value) &&
@@ -76,6 +89,23 @@ const parseMoves = (value: unknown): Move[] | null => {
   return moves;
 };
 
+const parseAppearanceLook = (value: unknown): ArchivedMatchAppearance | null => {
+  if (!isRecord(value)) return null;
+  if (!isColor(value.color) || !isShape(value.shape)) return null;
+  return { color: value.color, shape: value.shape };
+};
+
+const parseAppearance = (
+  value: unknown,
+): ArchivedMatch["appearance"] | null => {
+  if (value === undefined) return undefined;
+  if (!isRecord(value)) return null;
+  const x = parseAppearanceLook(value[PlayerSymbol.X]);
+  const o = parseAppearanceLook(value[PlayerSymbol.O]);
+  if (x === null || o === null) return null;
+  return { [PlayerSymbol.X]: x, [PlayerSymbol.O]: o };
+};
+
 const parseMatch = (value: unknown): ArchivedMatch | null => {
   if (!isRecord(value)) return null;
   if (typeof value.id !== "string" || value.id.length === 0) return null;
@@ -96,6 +126,8 @@ const parseMatch = (value: unknown): ArchivedMatch | null => {
   if (value.forfeited !== undefined && typeof value.forfeited !== "boolean") {
     return null;
   }
+  const appearance = parseAppearance(value.appearance);
+  if (appearance === null) return null;
   const moves = parseMoves(value.moves);
   if (moves === null) return null;
   return {
@@ -110,6 +142,7 @@ const parseMatch = (value: unknown): ArchivedMatch | null => {
       [PlayerSymbol.X]: value.players[PlayerSymbol.X] as string,
       [PlayerSymbol.O]: value.players[PlayerSymbol.O] as string,
     },
+    ...(appearance !== undefined ? { appearance } : {}),
     winner: value.winner as PlayerSymbol | null,
     ...(value.forfeited !== undefined ? { forfeited: value.forfeited } : {}),
     moves,
@@ -238,6 +271,21 @@ export function replayForArchivedMatch(
   const states = projectReplayStates(match.variant, match.moves);
   const final = states?.[states.length - 1];
   if (states === null || final === undefined) return null;
+  const appearance = match.appearance;
+  if (appearance !== undefined) {
+    for (const state of states) {
+      state.players = {
+        [PlayerSymbol.X]: {
+          ...state.players[PlayerSymbol.X],
+          ...appearance[PlayerSymbol.X],
+        },
+        [PlayerSymbol.O]: {
+          ...state.players[PlayerSymbol.O],
+          ...appearance[PlayerSymbol.O],
+        },
+      };
+    }
+  }
   final.players[PlayerSymbol.X].username = match.players[PlayerSymbol.X];
   final.players[PlayerSymbol.O].username = match.players[PlayerSymbol.O];
   final.winner = match.winner;
@@ -271,6 +319,16 @@ export function archiveEntryForFinishedRound(
     players: {
       [PlayerSymbol.X]: gameState.players[PlayerSymbol.X].username,
       [PlayerSymbol.O]: gameState.players[PlayerSymbol.O].username,
+    },
+    appearance: {
+      [PlayerSymbol.X]: {
+        color: gameState.players[PlayerSymbol.X].color,
+        shape: gameState.players[PlayerSymbol.X].shape,
+      },
+      [PlayerSymbol.O]: {
+        color: gameState.players[PlayerSymbol.O].color,
+        shape: gameState.players[PlayerSymbol.O].shape,
+      },
     },
     winner: gameState.winner,
     ...(gameState.forfeited !== undefined
