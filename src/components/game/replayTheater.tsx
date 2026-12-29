@@ -23,6 +23,7 @@ interface ReplayTheaterProps {
   variant: GameVariant;
   states: readonly GameState[];
   onExit: () => void;
+  exitLabel?: StringKey;
 }
 
 const replayResult = (state: GameState): { text: string; color: Color | null } | null => {
@@ -40,7 +41,7 @@ const replayResult = (state: GameState): { text: string; color: Color | null } |
   return null;
 };
 
-export function ReplayTheater({ variant, states, onExit }: ReplayTheaterProps) {
+export function ReplayTheater({ variant, states, onExit, exitLabel }: ReplayTheaterProps) {
   useStrings();
   const [ply, setPly] = useState(0);
   const total = states.length - 1;
@@ -183,7 +184,7 @@ export function ReplayTheater({ variant, states, onExit }: ReplayTheaterProps) {
           onClick={onExit}
         >
           <LogOut className="size-4" aria-hidden="true" />
-          {t("replay.exit")}
+          {t(exitLabel ?? "replay.exit")}
         </Button>
       </div>
     </div>
