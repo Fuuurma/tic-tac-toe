@@ -113,6 +113,15 @@ describe("archived rounds in the Replay Theater", () => {
 
     expect(await screen.findByText("Step 0 of 5")).toBeTruthy();
     expect(cellLabel(0)).toContain("empty");
+    expect(
+      screen.queryByRole("button", { name: "Watch replay" }),
+    ).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Copy replay link" }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: "Copy transcript" }),
+    ).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: "Next step" }));
     expect(screen.getByText("Step 1 of 5")).toBeTruthy();

@@ -1,7 +1,7 @@
 "@vitest-environment jsdom";
 
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import {
   COLOR_RGB,
   Color,
@@ -63,12 +63,16 @@ const finishedState = (): GameState => {
   return final;
 };
 
-const renderShareActions = (gameState: GameState = finishedState()) =>
+const renderShareActions = (
+  gameState: GameState = finishedState(),
+  hideWatchReplay = false,
+) =>
   render(
     <ReplayShareActions
       variant={GameVariants.VANISH}
       moves={VANISH_EVICTION}
       gameState={gameState}
+      hideWatchReplay={hideWatchReplay}
     />,
   );
 
@@ -110,6 +114,38 @@ describe("ReplayShareActions watch replay", () => {
     expect(
       screen.getByRole("button", { name: "Copy transcript" }),
     ).toBeTruthy();
+  });
+
+  it("hides Watch replay when hideWatchReplay is set and keeps copy actions working", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { writeText },
+    });
+    renderShareActions(finishedState(), true);
+
+    expect(
+      screen.queryByRole("button", { name: "Watch replay" }),
+    ).toBeNull();
+    expect(screen.queryByRole("dialog", { name: "Replay" })).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Copy replay link" }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: "Copy transcript" }),
+    ).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Copy replay link" }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));
+    expect(String(writeText.mock.calls[0]?.[0] ?? "")).toContain("?replay=");
+    await waitFor(() => expect(screen.getByText("Copied")).toBeTruthy());
+
+    fireEvent.click(screen.getByRole("button", { name: "Copy transcript" }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledTimes(2));
+    expect(String(writeText.mock.calls[1]?.[0] ?? "")).toContain(
+      "Variant: VANISH",
+    );
+    expect(screen.queryByRole("dialog", { name: "Replay" })).toBeNull();
   });
 
   it("opens the theater at ply 0 and lands on the finished board at the last ply", async () => {

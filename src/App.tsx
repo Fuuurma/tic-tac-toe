@@ -409,6 +409,7 @@ export default function App() {
                     moves={archiveReplay.moves}
                     gameState={archiveReplay.gameState}
                     transcriptDate={archiveReplay.transcriptDate}
+                    hideWatchReplay
                   />
                 </div>
               ) : replayLink.kind === "ready" ? (

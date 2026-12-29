@@ -21,11 +21,12 @@ interface ReplayShareActionsProps {
   moves: readonly Move[];
   gameState: GameState;
   transcriptDate?: string;
+  hideWatchReplay?: boolean;
 }
 
 type CopyKind = "link" | "transcript";
 
-export function ReplayShareActions({ variant, moves, gameState, transcriptDate }: ReplayShareActionsProps) {
+export function ReplayShareActions({ variant, moves, gameState, transcriptDate, hideWatchReplay }: ReplayShareActionsProps) {
   useStrings();
   const [status, setStatus] = useState<"idle" | "copied" | "failed">("idle");
   const [copiedKind, setCopiedKind] = useState<CopyKind | null>(null);
@@ -121,17 +122,19 @@ export function ReplayShareActions({ variant, moves, gameState, transcriptDate }
     <>
       <div className="mt-2 flex flex-col items-center gap-1.5">
         <div className="flex flex-wrap items-center justify-center gap-2">
-          <Button
-            ref={watchButtonRef}
-            type="button"
-            variant="glass"
-            size="sm"
-            className="min-h-11 px-3"
-            onClick={openTheater}
-          >
-            <Clapperboard className="size-3.5" aria-hidden="true" />
-            {t("replay.watch")}
-          </Button>
+          {!hideWatchReplay && (
+            <Button
+              ref={watchButtonRef}
+              type="button"
+              variant="glass"
+              size="sm"
+              className="min-h-11 px-3"
+              onClick={openTheater}
+            >
+              <Clapperboard className="size-3.5" aria-hidden="true" />
+              {t("replay.watch")}
+            </Button>
+          )}
           <Button
             type="button"
             variant="ghost"
@@ -184,7 +187,7 @@ export function ReplayShareActions({ variant, moves, gameState, transcriptDate }
           />
         )}
       </div>
-      {theaterOpen &&
+      {!hideWatchReplay && theaterOpen &&
         createPortal(
           <div
             ref={theaterOverlayRef}
