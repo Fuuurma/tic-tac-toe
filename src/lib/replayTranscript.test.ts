@@ -86,9 +86,13 @@ describe("finishedRoundReplay", () => {
     ).not.toBeNull();
   });
 
-  it("rejects an online round", () => {
+  it("requires a complete reproducible history for an online round", () => {
     const state = finishedState(GameVariants.VANISH, VANISH_WIN);
-    expect(finishedRoundReplay(state, GameModes.ONLINE, VANISH_WIN)).toBeNull();
+    state.gameMode = GameModes.ONLINE;
+    expect(finishedRoundReplay(state, GameModes.ONLINE, VANISH_WIN)?.moves).toEqual(VANISH_WIN);
+    expect(finishedRoundReplay(state, GameModes.ONLINE, undefined)).toBeNull();
+    expect(finishedRoundReplay(state, GameModes.ONLINE, VANISH_WIN.slice(1))).toBeNull();
+    expect(finishedRoundReplay(state, GameModes.ONLINE, [...VANISH_WIN.slice(0, 4), placement(8)])).toBeNull();
   });
 
   it("rejects a round that has not finished", () => {

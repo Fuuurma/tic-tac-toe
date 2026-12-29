@@ -5,7 +5,7 @@ import {
   GameStatus,
   PlayerSymbol,
 } from "@/game/constants";
-import { createInitialGameState } from "@/game/logic";
+import { createInitialGameState, makeMove } from "@/game/logic";
 import type { GameState } from "@/game/logic";
 import type { PeerRoomState } from "./state";
 import { isPeerMessage } from "@/lib/peer.wire";
@@ -63,6 +63,23 @@ function makeDeps(game: GameState, roomInit: Partial<PeerRoomState> = {}) {
 function armSync(deps: GuestProtocolDeps) {
   deps.syncPendingRef.current = true;
 }
+
+it("replaces history on resync, retains it on legacy updates and clears it on a legacy start", () => {
+  const { deps, getRoom } = makeDeps(baseGame(), { roundMoves: [{ from: null, to: 2 }] });
+  const gameState = makeMove(wireGame(), 4)!;
+  const roundMoves = [{ from: null, to: 4 }];
+  armSync(deps);
+  handleGuestMessage(deps, { type: "state_snapshot", gameState, roundMoves });
+  expect(getRoom().roundMoves).toEqual(roundMoves);
+  handleGuestMessage(deps, { type: "gameUpdate", gameState });
+  expect(getRoom().roundMoves).toEqual(roundMoves);
+  handleGuestMessage(deps, {
+    type: "gameUpdate",
+    gameState: { ...gameState, gameStatus: GameStatus.COMPLETED, winner: PlayerSymbol.X, forfeited: true },
+  });
+  handleGuestMessage(deps, { type: "gameStart", gameState: wireGame(), symbol: PlayerSymbol.X });
+  expect(getRoom().roundMoves).toEqual([]);
+});
 
 describe("handleGuestMessage rematchRequested", () => {
   it("ignores a rematch request while the game is active (F191)", () => {

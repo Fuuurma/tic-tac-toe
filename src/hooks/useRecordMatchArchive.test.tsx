@@ -103,9 +103,9 @@ describe("useRecordMatchArchive", () => {
     expect(loadMatchHistory()).toEqual([]);
   });
 
-  it("writes nothing for an online round", () => {
+  it("accepts a complete online history when explicitly supplied", () => {
     setup(finishedRound(), VANISH_WIN, GameModes.ONLINE);
-    expect(loadMatchHistory()).toEqual([]);
+    expect(loadMatchHistory()).toMatchObject([{ mode: GameModes.ONLINE, moves: VANISH_WIN }]);
   });
 
   it("writes nothing when the move list does not reproduce the board", () => {

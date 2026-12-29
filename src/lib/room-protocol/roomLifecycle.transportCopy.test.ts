@@ -50,6 +50,7 @@ function lifecycleDeps(): RoomLifecycleDeps {
 
 function roomState(overrides: Partial<PeerRoomState> = {}): PeerRoomState {
   return {
+    roundMoves: [],
     role: "guest",
     status: "connected",
     queue: "none",

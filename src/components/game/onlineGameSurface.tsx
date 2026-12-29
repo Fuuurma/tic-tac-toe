@@ -1,3 +1,4 @@
+import { roundMovesForState } from "@/lib/peer.wire";
 import { SocialReactions } from "./socialReactions";
 import {
   Suspense,
@@ -283,9 +284,11 @@ export function OnlineGameSurface({ config, onExit }: OnlineGameSurfaceProps) {
       roomId: peer.state.roomId,
       hostSymbol: peer.state.hostSymbol,
       gameState: peer.state.gameState,
+      ...roundMovesForState(peer.state.gameState, peer.state.roundMoves),
     });
   }, [
     peer.state.gameState,
+    peer.state.roundMoves,
     peer.state.roomId,
     peer.state.role,
     peer.state.hostSymbol,
@@ -758,6 +761,7 @@ function OnlineGameArea({
     <>
       <SocialReactions ready={peer.state.status === "connected"} reaction={peer.reaction} send={peer.sendReaction} />
       <PlayersPanel
+        moves={peer.state.roundMoves}
         gameState={peer.state.gameState}
         stats={stats}
         message={message}

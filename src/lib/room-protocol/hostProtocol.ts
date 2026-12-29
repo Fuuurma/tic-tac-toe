@@ -7,12 +7,12 @@ import {
 } from "@/game/constants";
 import { createInitialGameState, isGameActive, turnDurationOf, variantOf } from "@/game/logic";
 import type { GameState } from "@/game/logic";
-import { toWireGameState } from "@/lib/peer.wire";
+import { roundMovesForState, toWireGameState } from "@/lib/peer.wire";
 import { applyAuthorizedMove, applyForfeitIfActive, applyHostGuestJoin, isLegacyProtocolRoom } from "@/lib/peer.apply";
 import { sanitizeDisplayName } from "@/lib/identity";
 import type { PeerMessage } from "@/lib/peer.wire";
 import type { RoomClient } from "@/lib/roomClient";
-import type { PeerRoomState } from "./state";
+import { appendHostMove, type PeerRoomState, type RoomGameRef } from "./state";
 import type { PlayerSettings } from "@/game/constants";
 import { clearedMessage, keyedMessage } from "./messageI18n";
 import { recordSeriesRound } from "./series";
@@ -61,7 +61,7 @@ export function reconnectResetState(
 }
 
 export interface HostProtocolDeps {
-  stateRef: { current: GameState };
+  stateRef: RoomGameRef;
   roomRef: { current: RoomClient | null };
   hostSymbolRef: { current: PlayerSymbol | null };
   rematchPendingRef: { current: boolean };
@@ -105,6 +105,7 @@ function resyncGuest(deps: HostProtocolDeps) {
   roomRef.current?.send({
     type: "gameUpdate",
     gameState: toWireGameState(stateRef.current),
+    ...roundMovesForState(stateRef.current, stateRef.roundMoves),
   });
 }
 
@@ -145,6 +146,7 @@ export function applyHostMove(deps: HostProtocolDeps, index: number, actor: Play
     }
     // makeMove already sets turnTimeRemaining to a full TURN_DURATION_MS
     // for the next player — no override needed (devin 09-07 finding 5).
+    appendHostMove(stateRef, { from: from ?? null, to: index });
     commitHostState(next);
   }
 }
@@ -215,6 +217,7 @@ function resetForRematch(deps: HostProtocolDeps, closePrompt: boolean) {
     humanSymbol: newHostSymbol,
   });
   stateRef.current = reset;
+  stateRef.roundMoves = [];
   // New game = new sync window: a guest catch-up pull arriving right
   // after the rematch gameStart must be answered, not throttled by
   // the previous game's last reply (review 2026-10-03 repair P2).
@@ -234,6 +237,7 @@ function resetForRematch(deps: HostProtocolDeps, closePrompt: boolean) {
     hostSymbol: newHostSymbol,
     guestSymbol: newGuestSymbol,
     gameState: reset,
+    roundMoves: [],
     ...clearedMessage(),
     rematchOutgoing: false,
     rematchIncoming: closePrompt ? false : prev.rematchIncoming,
@@ -242,7 +246,7 @@ function resetForRematch(deps: HostProtocolDeps, closePrompt: boolean) {
   // a gameUpdate alongside it duplicated the same state on the wire
   // and was applied twice by the guest's shared handler branch
   // (fleet brief 62c86d31).
-  roomRef.current?.send({ type: "gameStart", symbol: newGuestSymbol, gameState: toWireGameState(reset) });
+  roomRef.current?.send({ type: "gameStart", symbol: newGuestSymbol, gameState: toWireGameState(reset), roundMoves: [] });
 }
 
 /**
@@ -314,7 +318,11 @@ export function handleHostMessage(deps: HostProtocolDeps, message: PeerMessage) 
       ) {
         hostGameState = reconnectResetState(hostGameState, reconnectResetsRef);
       }
-      const wireGameState = toGuestWireState(deps, hostGameState);
+      if (result.kind === "accepted") stateRef.roundMoves = [];
+      const frame = {
+        gameState: toGuestWireState(deps, hostGameState),
+        ...roundMovesForState(hostGameState, stateRef.roundMoves),
+      };
       stateRef.current = hostGameState;
       // A real join unlocks sync pulls and starts a fresh throttle
       // window — a (re)joining guest's catch-up pull must not inherit a
@@ -329,12 +337,12 @@ export function handleHostMessage(deps: HostProtocolDeps, message: PeerMessage) 
         type: "joined",
         symbol: result.guestSymbol,
         color: result.guestColor,
-        gameState: wireGameState,
+        ...frame,
       });
       roomRef.current?.send(
         result.kind === "accepted"
-          ? { type: "gameStart", symbol: result.guestSymbol, gameState: wireGameState }
-          : { type: "gameUpdate", gameState: wireGameState },
+          ? { type: "gameStart", symbol: result.guestSymbol, ...frame }
+          : { type: "gameUpdate", ...frame },
       );
       sendPauseFrameIfPaused(deps);
       if (result.kind === "accepted") {
@@ -343,6 +351,7 @@ export function handleHostMessage(deps: HostProtocolDeps, message: PeerMessage) 
           status: "connected",
           guestSymbol: result.guestSymbol,
           gameState: hostGameState,
+          roundMoves: [],
           ...clearedMessage(),
         }));
       } else {
@@ -379,6 +388,7 @@ export function handleHostMessage(deps: HostProtocolDeps, message: PeerMessage) 
       roomRef.current?.send({
         type: "state_snapshot",
         gameState: toGuestWireState(deps, stateRef.current),
+        ...roundMovesForState(stateRef.current, stateRef.roundMoves),
         symbol:
           hostSymbolRef.current === null
             ? undefined

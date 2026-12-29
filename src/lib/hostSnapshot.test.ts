@@ -79,6 +79,18 @@ const seedRaw = (storage: Storage, value: unknown) => {
 };
 
 describe("hostSnapshot", () => {
+  it("restores complete history and rejects corrupted history", () => {
+    const { storage } = fakeStorage();
+    const snapshot = snapshotFixture();
+    const roundMoves = [{ from: null, to: 0 }, { from: null, to: 4 }];
+    saveHostSnapshot({ ...snapshot, roundMoves }, storage);
+    expect(loadHostSnapshot(storage)?.roundMoves).toEqual(roundMoves);
+    for (const invalid of [null, [], [roundMoves[0], { from: 4, to: 4 }]]) {
+      seedRaw(storage, { ...snapshot, roundMoves: invalid });
+      expect(loadHostSnapshot(storage)).toBeNull();
+    }
+  });
+
   it("round-trips roomId, hostSymbol and board", () => {
     const { storage } = fakeStorage();
     const snapshot = snapshotFixture();

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { Color, GameModes, PlayerSymbol } from "@/game/constants";
-import { createInitialGameState } from "@/game/logic";
+import { MAX_REPLAY_MOVES } from "./replayCode";
+import { createInitialGameState, makeMove } from "@/game/logic";
 import { isPeerMessage, migrateLegacyShapes } from "./peer.wire";
 
 const onlineState = () => {
@@ -17,6 +18,36 @@ const onlineState = () => {
 // The trust boundary: what a peer may send, and what is refused.
 
 describe("isPeerMessage", () => {
+  it("checks history on every authoritative frame while allowing legacy peers", () => {
+    const gameState = onlineState();
+    for (const type of ["joined", "gameStart", "gameUpdate", "state_snapshot"]) {
+      const frame = { type, gameState, symbol: PlayerSymbol.O, color: gameState.players.O.color };
+      expect(isPeerMessage(frame)).toBe(true);
+      expect(isPeerMessage({ ...frame, roundMoves: [] })).toBe(true);
+      expect(isPeerMessage({ ...frame, roundMoves: [{ from: null, to: 0 }] })).toBe(false);
+    }
+  });
+
+  it("bounds and validates each move including relocation sources", () => {
+    const gameState = makeMove(onlineState(), 0)!;
+    const frame = { type: "gameUpdate", gameState };
+    for (const move of [
+      null,
+      { to: 0 },
+      { from: -1, to: 0 },
+      { from: 0, to: 0 },
+      { from: null, to: 9 },
+      { from: 1.5, to: 0 },
+    ]) {
+      expect(isPeerMessage({ ...frame, roundMoves: [move] })).toBe(false);
+    }
+    const move = { from: null, to: 0 };
+    expect(isPeerMessage({ ...frame, roundMoves: [move] })).toBe(true);
+    const long = { ...frame, gameState: { ...gameState, moveCount: MAX_REPLAY_MOVES + 1 } };
+    expect(isPeerMessage(long)).toBe(true);
+    expect(isPeerMessage({ ...long, roundMoves: Array(MAX_REPLAY_MOVES + 1).fill(move) })).toBe(false);
+  });
+
   it("accepts supported protocol messages", () => {
     expect(isPeerMessage({ type: "move", index: 4 })).toBe(true);
     expect(isPeerMessage({ type: "leave" })).toBe(true);

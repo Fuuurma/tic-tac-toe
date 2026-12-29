@@ -4,7 +4,7 @@ import type { GameState } from "@/game/logic";
 import { t } from "@/i18n/language";
 import { keyedMessage } from "./messageI18n";
 import type { PeerRole } from "./state";
-import type { PeerRoomState } from "./state";
+import { appendHostMove, type PeerRoomState, type RoomGameRef } from "./state";
 
 /**
  * Turn-clock controller for online play, extracted from usePeerRoom
@@ -17,7 +17,7 @@ import type { PeerRoomState } from "./state";
  */
 export interface TurnTimerDeps {
   /** Authoritative current game state (kept current by the hook). */
-  stateRef: { current: GameState };
+  stateRef: RoomGameRef;
   /** Local peer role; only the host may force a move on expiry. */
   roleRef: { current: PeerRole };
   /** Interval handle, owned by the hook as a useRef. */
@@ -69,6 +69,7 @@ export function startTurnTimer(deps: TurnTimerDeps) {
         stopTurnTimer(deps);
         return;
       }
+      const roundMoves = appendHostMove(stateRef, random);
       const gameState = updated;
       stateRef.current = gameState;
       const timeoutName =
@@ -77,6 +78,7 @@ export function startTurnTimer(deps: TurnTimerDeps) {
       setState((prev) => ({
         ...prev,
         gameState,
+        roundMoves,
         ...keyedMessage("peer.timeout", { name: timeoutName }),
       }));
       broadcastGameState(gameState, timeoutName);

@@ -14,7 +14,8 @@ import {
   isTurnDurationOption,
   AI_Difficulty,
 } from "@/game/constants";
-import { turnDurationOf, type GameState } from "@/game/logic";
+import { turnDurationOf, type GameState, type Move } from "@/game/logic";
+import { MAX_REPLAY_MOVES } from "@/lib/replayCode";
 import { isReaction, type Reaction } from "@/lib/social";
 
 /**
@@ -30,9 +31,9 @@ import { isReaction, type Reaction } from "@/lib/social";
 export type PeerMessage =
   | { type: "social_reaction"; id: Reaction }
   | { type: "join"; displayName: string; guestId: string; preferredColor?: Color; protocolVersion?: number }
-  | { type: "joined"; symbol: PlayerSymbol; color: Color; gameState: GameState }
-  | { type: "gameStart"; symbol: PlayerSymbol; gameState: GameState }
-  | { type: "gameUpdate"; gameState: GameState; timeoutName?: string }
+  | { type: "joined"; symbol: PlayerSymbol; color: Color; gameState: GameState; roundMoves?: readonly Move[] }
+  | { type: "gameStart"; symbol: PlayerSymbol; gameState: GameState; roundMoves?: readonly Move[] }
+  | { type: "gameUpdate"; gameState: GameState; roundMoves?: readonly Move[]; timeoutName?: string }
   | { type: "move"; index: number; from?: number }
   | { type: "rematchRequested"; requesterSymbol: PlayerSymbol }
   | { type: "rematchAccept" }
@@ -41,7 +42,7 @@ export type PeerMessage =
   | { type: "leave" }
   | { type: "joinRefused" }
   | { type: "sync_request" }
-  | { type: "state_snapshot"; gameState: GameState; symbol?: PlayerSymbol }
+  | { type: "state_snapshot"; gameState: GameState; roundMoves?: readonly Move[]; symbol?: PlayerSymbol }
   /**
    * Host → guest: the host froze the clock (Settings/Help/confirm open).
    * Without this the guest's countdown drained to 0 against a clock that had
@@ -160,6 +161,34 @@ const isIntegerInRange = (
 
 const isBoundedCellIndex = (value: unknown): value is number =>
   isIntegerInRange(value, 0, PEER_MAX_BOARD_INDEX);
+
+function completeHistory(length: number, moveCount: unknown) {
+  return length === moveCount && length <= MAX_REPLAY_MOVES;
+}
+
+export function validRoundMoves(
+  value: unknown,
+  moveCount: unknown,
+): value is readonly Move[] | undefined {
+  if (value === undefined) return true;
+  if (!Array.isArray(value) || !completeHistory(value.length, moveCount)) return false;
+  for (const move of value) {
+    if (
+      !move ||
+      typeof move !== "object" ||
+      !(move.from === null || isBoundedCellIndex(move.from)) ||
+      !isBoundedCellIndex(move.to) ||
+      move.from === move.to
+    ) return false;
+  }
+  return true;
+}
+
+export function roundMovesForState(game: GameState, roundMoves: readonly Move[] | undefined) {
+  return roundMoves && completeHistory(roundMoves.length, game.moveCount)
+    ? { roundMoves }
+    : {};
+}
 
 const isBoundedIndexArray = (
   value: unknown,
@@ -584,17 +613,20 @@ export const isPeerMessage = (value: unknown): value is PeerMessage => {
         isPlayerSymbol(message.symbol) &&
         isColor(message.color) &&
         isGameState(message.gameState) &&
+        validRoundMoves(message.roundMoves, message.gameState.moveCount) &&
         message.color === message.gameState.players[message.symbol].color
       );
     case "gameStart":
       return (
         isGameState(message.gameState) &&
+        validRoundMoves(message.roundMoves, message.gameState.moveCount) &&
         isPlayerSymbol(message.symbol) &&
         isFreshGameStart(message.gameState)
       );
     case "gameUpdate":
       return (
         isGameState(message.gameState) &&
+        validRoundMoves(message.roundMoves, message.gameState.moveCount) &&
         isOptional(message.timeoutName, isBoundedDisplayName)
       );
     case "move":
@@ -618,6 +650,7 @@ export const isPeerMessage = (value: unknown): value is PeerMessage => {
     case "state_snapshot":
       return (
         isGameState(message.gameState) &&
+        validRoundMoves(message.roundMoves, message.gameState.moveCount) &&
         isOptional(message.symbol, isPlayerSymbol)
       );
     case "pause":

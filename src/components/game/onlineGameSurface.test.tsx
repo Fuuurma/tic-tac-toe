@@ -10,11 +10,13 @@ import {
   within,
 } from "@testing-library/react";
 import { OnlineGameSurface } from "./onlineGameSurface";
+import { projectReplayStates } from "@/lib/replayLink";
 import { freshGameState, type GameState } from "@/game/logic";
 import {
   COLOR_RGB,
   Color,
   GameModes,
+  GameVariants,
   GameStatus,
   PlayerSymbol,
   SymbolShape,
@@ -194,6 +196,20 @@ describe("OnlineGameSurface player-color scope (F344)", () => {
 });
 
 describe("OnlineGameSurface terminal rematch affordances", () => {
+  it("offers both copy actions only after confirmed history reproduces the terminal board", () => {
+    const roundMoves = [0, 3, 1, 4, 2].map((to) => ({ from: null, to }));
+    const final = projectReplayStates(GameVariants.VANISH, roundMoves)!.at(-1)!;
+    const peer = makePeer("guest", { gameState: { ...final, gameMode: GameModes.ONLINE }, roundMoves: [] });
+    mocks.usePeerRoom.mockReturnValue(peer);
+    const view = render(<OnlineGameSurface config={config} onExit={vi.fn()} />);
+    expect(screen.queryByRole("button", { name: "Copy replay link" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Copy transcript" })).toBeNull();
+    peer.state = { ...peer.state, roundMoves };
+    view.rerender(<OnlineGameSurface config={config} onExit={vi.fn()} />);
+    screen.getByRole("button", { name: "Copy replay link" });
+    screen.getByRole("button", { name: "Copy transcript" });
+  });
+
   it("offers Play again to a guest too — either side may ask", () => {
     // This used to be host-only: a guest's accept was dropped unless the
     // host had asked first, so a guest could never start a rematch.

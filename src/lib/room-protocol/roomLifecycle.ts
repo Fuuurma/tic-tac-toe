@@ -28,7 +28,7 @@ import { generateGuestDisplayName, getOrCreateGuestIdentity, sanitizeDisplayName
 import { RoomClient } from "@/lib/roomClient";
 import { reportError } from "@/lib/errorReporting";
 import { disarmSyncReplyThrottle } from "./hostProtocol";
-import type { PeerRole, PeerRoomState } from "./state";
+import type { PeerRole, PeerRoomState, RoomGameRef } from "./state";
 import type { PlayerSettings } from "@/game/constants";
 import { clearedMessage, keyedMessage } from "./messageI18n";
 
@@ -40,7 +40,7 @@ import { clearedMessage, keyedMessage } from "./messageI18n";
  */
 export interface RoomLifecycleDeps {
   roomRef: { current: RoomClient | null };
-  stateRef: { current: GameState };
+  stateRef: RoomGameRef;
   roleRef: { current: PeerRole };
   /** True while the current host room came from a quick-match allocation. */
   quickMatchHostRef: { current: boolean };
@@ -344,6 +344,7 @@ export function startAsHost(
     gameState = waitingGame;
   }
   stateRef.current = gameState;
+  stateRef.roundMoves = snapshot?.roundMoves ?? [];
   deps.hostSymbolRef.current = hostSymbol;
   update({
     role: "host",
@@ -352,6 +353,7 @@ export function startAsHost(
     hostSymbol,
     guestSymbol,
     gameState,
+    roundMoves: stateRef.roundMoves,
     ...clearedMessage(),
     rematchOutgoing: false,
     leftBySelf: false,
@@ -398,8 +400,9 @@ export function joinAsGuest(deps: RoomLifecycleDeps, roomId: string, wsUrl?: str
   // state.
   const waitingState: GameState = { ...freshGameState(), gameMode: GameModes.ONLINE };
   deps.stateRef.current = waitingState;
+  deps.stateRef.roundMoves = [];
   deps.pendingGuestStateRef.current = null;
-  update({ role: "guest", status: "connecting", roomId: trimmed, guestSymbol: null, gameState: waitingState, ...keyedMessage("online.joining"), rematchOutgoing: false, leftBySelf: false, canRetryReconnect: false });
+  update({ role: "guest", status: "connecting", roomId: trimmed, guestSymbol: null, gameState: waitingState, roundMoves: [], ...keyedMessage("online.joining"), rematchOutgoing: false, leftBySelf: false, canRetryReconnect: false });
   roleRef.current = "guest";
 
   const resolvedUrl = wsUrl ?? buildRoomWsUrl(trimmed);

@@ -354,10 +354,12 @@ describe("OnlineGameSurface reload resume", () => {
   });
 
   it("writes a host snapshot for a quick-match host and clears it on terminal disconnect", () => {
+    const roundMoves = [0, 3, 1].map((to) => ({ from: null, to }));
     const peer = makePeer("host", {
       status: "connected",
       roomId: "QMATCH1",
       gameState: liveGame(),
+      roundMoves,
     });
     mocks.usePeerRoom.mockReturnValue(peer);
     const surfaceConfig = {
@@ -373,6 +375,7 @@ describe("OnlineGameSurface reload resume", () => {
     expect(loadHostSnapshot()).toMatchObject({
       roomId: "QMATCH1",
       hostSymbol: PlayerSymbol.X,
+      roundMoves,
     });
 
     peer.state = {

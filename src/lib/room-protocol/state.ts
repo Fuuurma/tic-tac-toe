@@ -1,4 +1,4 @@
-import type { GameState } from "@/game/logic";
+import type { GameState, Move } from "@/game/logic";
 import type { PeerSide, PlayerSymbol } from "@/game/constants";
 import type { StringKey } from "@/i18n/en";
 import type { StringVars } from "@/i18n/dictionary";
@@ -12,6 +12,16 @@ import type { SeriesTally } from "./series";
  * protocol depended on the hook, when the dependency is the other way round.
  * The hook keeps re-exporting them so its callers are untouched.
  */
+
+export interface RoomGameRef {
+  current: GameState;
+  roundMoves?: readonly Move[];
+}
+
+export function appendHostMove(ref: RoomGameRef, move: Move) {
+  ref.roundMoves = [...(ref.roundMoves ?? []), move];
+  return ref.roundMoves;
+}
 
 export type PeerRole = PeerSide | null;
 
@@ -82,5 +92,6 @@ export interface PeerRoomState extends PeerRoomMessage {
   leftBySelf: boolean;
   series?: SeriesTally;
   gameState: GameState;
+  roundMoves: readonly Move[];
 }
 

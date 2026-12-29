@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Color, GameModes, PlayerSymbol, SymbolShape, type GameVariant } from "@/game/constants";
 import { freshGameState } from "@/game/logic";
 import type { GameState } from "@/game/logic";
-import { toWireGameState } from "@/lib/peer.wire";
+import { roundMovesForState, toWireGameState } from "@/lib/peer.wire";
 import type { HostSnapshot } from "@/lib/hostSnapshot";
 import type { PeerMessage } from "@/lib/peer.wire";
 import { RoomClient } from "@/lib/roomClient";
@@ -68,7 +68,7 @@ import type {
  */
 
 export type { PeerRole, PeerRoomState, PeerStatus, QueueStage } from "@/lib/room-protocol/state";
-import type { PeerRole, PeerRoomState } from "@/lib/room-protocol/state";
+import type { PeerRole, PeerRoomState, RoomGameRef } from "@/lib/room-protocol/state";
 
 export {
   SOCIAL_COOLDOWN_MS,
@@ -137,6 +137,7 @@ const initialState: PeerRoomState = {
   canRetryReconnect: false,
   series: EMPTY_SERIES,
   gameState: freshGameState(),
+  roundMoves: [],
 };
 
 interface PeerRoomOptions {
@@ -163,7 +164,7 @@ export function usePeerRoom(options: PeerRoomOptions) {
       id,
     );
   }, [state.status]);
-  const stateRef = useRef<GameState>(initialState.gameState);
+  const stateRef: RoomGameRef = useRef<GameState>(initialState.gameState);
   const hostSymbolRef = useRef<PlayerSymbol | null>(null);
   const guestSymbolRef = useRef<PlayerSymbol | null>(null);
   const roleRef = useRef<PeerRole>(null);
@@ -244,6 +245,7 @@ export function usePeerRoom(options: PeerRoomOptions) {
       roomRef.current?.send({
         type: "gameUpdate",
         gameState: toWireGameState(gameState),
+        ...roundMovesForState(gameState, stateRef.roundMoves),
         timeoutName,
       });
     },
@@ -253,7 +255,8 @@ export function usePeerRoom(options: PeerRoomOptions) {
   const commitHostState = useCallback(
     (gameState: GameState) => {
       stateRef.current = gameState;
-      setState((prev) => ({ ...prev, gameState }));
+      const roundMoves = stateRef.roundMoves ?? [];
+      setState((prev) => ({ ...prev, gameState, roundMoves }));
       broadcastGameState(gameState);
     },
     [broadcastGameState],

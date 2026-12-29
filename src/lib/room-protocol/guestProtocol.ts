@@ -161,6 +161,7 @@ export function handleGuestMessage(deps: GuestProtocolDeps, message: PeerMessage
             : {}),
           status: "connected",
           gameState,
+          roundMoves: message.roundMoves ?? (message.type === "gameStart" ? [] : prev.roundMoves),
           guestSymbol: localSymbol,
           ...(timeoutName !== undefined
             ? keyedMessage("peer.timeout", { name: timeoutName })

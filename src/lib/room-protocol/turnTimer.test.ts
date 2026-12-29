@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import { GameStatus, PlayerSymbol } from "@/game/constants";
+import { GameStatus, GameVariants, PlayerSymbol } from "@/game/constants";
 import { freshGameState, makeMove } from "@/game/logic";
 import type { GameState } from "@/game/logic";
 import {
@@ -36,6 +36,7 @@ function activeGame(overrides: Partial<GameState> = {}): GameState {
 
 function roomState(game: GameState, role: "host" | "guest"): PeerRoomState {
   return {
+    roundMoves: [],
     role,
     status: "connected",
     queue: "none",
@@ -133,8 +134,23 @@ describe("peer-room turnTimer", () => {
     expect(deps.setStateCalls.at(-1)).toMatchObject({
       message: expect.stringContaining("ran out of time"),
     });
+    expect(deps.setStateCalls[0].roundMoves).toEqual([{ from: null, to: 0 }]);
     expect(broadcasts).toHaveLength(1);
     expect(broadcasts[0].board[0]).toBe(PlayerSymbol.X);
+  });
+
+  it("preserves the source of a forced relocation after placement", () => {
+    const placements = [0, 4, 7, 1, 5, 6];
+    const game = placements.reduce(
+      (state, to) => makeMove(state, to)!,
+      activeGame({ variant: GameVariants.MOVE }),
+    );
+    const deps = makeDeps({ ...game, turnDeadlineAt: Date.now() - 1 }, "host");
+    const roundMoves = placements.map((to) => ({ from: null, to }));
+    deps.stateRef.roundMoves = roundMoves;
+    startTurnTimer(deps);
+    vi.advanceTimersByTime(1000);
+    expect(deps.setStateCalls[0].roundMoves).toEqual([...roundMoves, { from: 0, to: 2 }]);
   });
 
   it("passes the timed-out player's name to the broadcast", () => {

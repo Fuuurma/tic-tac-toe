@@ -20,6 +20,7 @@ vi.mock("@/lib/errorReporting", () => ({ reportError: vi.fn() }));
 
 function roomState(overrides: Partial<PeerRoomState> = {}): PeerRoomState {
   return {
+    roundMoves: [],
     role: "guest",
     status: "connected",
     queue: "none",

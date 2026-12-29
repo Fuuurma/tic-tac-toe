@@ -473,7 +473,7 @@ describe("archiveEntryForFinishedRound", () => {
     ).toMatchObject({ winner: PlayerSymbol.X, forfeited: true });
   });
 
-  it("returns null for active, waiting, online and move-mismatched rounds", () => {
+  it("requires a finished round with matching moves in every mode", () => {
     const done = finishedRound();
     const active = { ...done, gameStatus: GameStatus.ACTIVE, winner: null };
     expect(
@@ -485,7 +485,7 @@ describe("archiveEntryForFinishedRound", () => {
     ).toBeNull();
     expect(
       archiveEntryForFinishedRound(done, GameModes.ONLINE, VANISH_WIN),
-    ).toBeNull();
+    ).toMatchObject({ mode: GameModes.ONLINE, moves: VANISH_WIN });
     expect(
       archiveEntryForFinishedRound(done, GameModes.VS_FRIEND, VANISH_WIN.slice(0, 3)),
     ).toBeNull();

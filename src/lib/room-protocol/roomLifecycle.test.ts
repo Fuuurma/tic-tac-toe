@@ -391,6 +391,7 @@ describe("joinAsGuest rematch-flag reset", () => {
 
   it("F275: resets the carried-over game state on room entry so a dead room's status cannot gate the new room", () => {
     const { deps } = lifecycleDeps({ current: false });
+    deps.stateRef.roundMoves = [{ from: null, to: 0 }];
     deps.stateRef.current = {
       ...deps.stateRef.current,
       gameStatus: GameStatus.COMPLETED,
@@ -402,7 +403,7 @@ describe("joinAsGuest rematch-flag reset", () => {
     expect(deps.stateRef.current.gameStatus).toBe(GameStatus.WAITING);
     expect(deps.stateRef.current.winner).toBeNull();
     expect(deps.update).toHaveBeenCalledWith(
-      expect.objectContaining({ gameState: deps.stateRef.current }),
+      expect.objectContaining({ gameState: deps.stateRef.current, roundMoves: [] }),
     );
   });
 

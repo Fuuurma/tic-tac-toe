@@ -1,5 +1,4 @@
 import {
-  GameModes,
   GameStatus,
   localIsoDate,
   type GameMode,
@@ -24,10 +23,7 @@ export function finishedRoundReplay(
   const terminal =
     (gameState.gameStatus !== GameStatus.ACTIVE || gameState.winner !== null) &&
     gameState.gameStatus !== GameStatus.WAITING;
-  if (!terminal || gameMode === GameModes.ONLINE) return null;
-  if (gameMode !== GameModes.VS_COMPUTER && gameMode !== GameModes.VS_FRIEND) {
-    return null;
-  }
+  if (!terminal || gameMode === undefined) return null;
   if (
     moves === undefined ||
     moves.length !== gameState.moveCount ||

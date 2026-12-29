@@ -1,5 +1,6 @@
 import { GAME_RULES, GameStatus, PlayerSymbol } from "@/game/constants";
-import type { GameState } from "@/game/logic";
+import { validRoundMoves } from "@/lib/peer.wire";
+import type { GameState, Move } from "@/game/logic";
 import { ROOM_ID_PATTERN } from "@/lib/roomId";
 import { getBrowserSessionStorage } from "@/lib/storage";
 
@@ -8,6 +9,7 @@ export interface HostSnapshot {
   roomId: string;
   hostSymbol: PlayerSymbol;
   gameState: GameState;
+  roundMoves?: readonly Move[];
 }
 
 export const HOST_SNAPSHOT_STORAGE_KEY = "tic-tac-toe:host-snapshot";
@@ -58,7 +60,7 @@ const isHostSnapshot = (value: unknown): value is HostSnapshot => {
     return false;
   }
   if (!isGameStatusValue(state.gameStatus)) return false;
-  return hasBothPlayers(state.players);
+  return hasBothPlayers(state.players) && validRoundMoves(snapshot.roundMoves, state.moveCount);
 };
 
 export function saveHostSnapshot(

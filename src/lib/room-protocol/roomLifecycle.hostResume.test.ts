@@ -88,6 +88,15 @@ describe("startAsHost resume", () => {
     vi.restoreAllMocks();
   });
 
+  it("restores history for rendering and the next host reply", () => {
+    pendingConnect();
+    const { deps, update } = lifecycleDeps();
+    const roundMoves = [{ from: null, to: 0 }];
+    startAsHost(deps, undefined, "ws://127.0.0.1:1", undefined, { ...resumeSnapshot(), roundMoves });
+    expect(firstUpdate(update)).toMatchObject({ roundMoves });
+    expect(deps.stateRef.roundMoves).toEqual(roundMoves);
+  });
+
   it("seeds the room from the snapshot board, not a fresh WAITING board", () => {
     pendingConnect();
     const { deps, update } = lifecycleDeps();

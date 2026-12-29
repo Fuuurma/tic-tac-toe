@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import {
   GameStatus,
+  GameVariants,
   PLAYER_CONFIG,
   PlayerSymbol,
   TURN_DURATION_MS,
@@ -8,6 +9,7 @@ import {
 import { freshGameState } from "@/game/logic";
 import type { GameState } from "@/game/logic";
 import type { RoomClient } from "@/lib/roomClient";
+import { MAX_REPLAY_MOVES } from "@/lib/replayCode";
 import { isPeerMessage } from "@/lib/peer.wire";
 import type { PeerRoomState } from "./state";
 import {
@@ -66,6 +68,40 @@ function makeDeps(game: GameState) {
   };
   return { deps, getRoom: () => roomState };
 }
+
+it("resyncs both players' accepted moves, including a relocation, without rejected intents", () => {
+  const { deps } = makeDeps({ ...freshGameState(), gameStatus: GameStatus.ACTIVE, variant: GameVariants.MOVE });
+  for (const [host, guest] of [[0, 4], [7, 1], [5, 6]]) {
+    applyHostMove(deps, host, PlayerSymbol.X);
+    handleHostMessage(deps, { type: "move", index: guest });
+  }
+  applyHostMove(deps, 8, PlayerSymbol.X, 0);
+  const roundMoves = [
+    ...[0, 4, 7, 1, 5, 6].map((to) => ({ from: null, to })),
+    { from: 0, to: 8 },
+  ];
+  handleHostMessage(deps, { type: "move", index: 8, from: 4 });
+  handleHostMessage(deps, { type: "join", displayName: "Guest", guestId: "id", protocolVersion: 2 });
+  handleHostMessage(deps, { type: "sync_request" });
+  for (const type of ["gameUpdate", "joined", "state_snapshot"]) {
+    expect(deps.roomRef.current?.send).toHaveBeenCalledWith(expect.objectContaining({ type, roundMoves }));
+  }
+});
+
+it("sends history through the replay limit and omits partial or longer lists", () => {
+  for (const [count, length] of [
+    [2, 1],
+    [MAX_REPLAY_MOVES, MAX_REPLAY_MOVES],
+    [MAX_REPLAY_MOVES + 1, MAX_REPLAY_MOVES + 1],
+  ]) {
+    const { deps } = makeDeps({ ...terminalGame(), moveCount: count });
+    deps.stateRef.roundMoves = Array(length).fill({ from: null, to: 0 });
+    handleHostMessage(deps, { type: "sync_request" });
+    const frame = vi.mocked(deps.roomRef.current!.send).mock.calls[0][0];
+    if (count === MAX_REPLAY_MOVES) expect(frame).toHaveProperty("roundMoves", deps.stateRef.roundMoves);
+    else expect(frame).not.toHaveProperty("roundMoves");
+  }
+});
 
 describe("handleHostMessage sync_request (DST-04 reconnect contract)", () => {
   it("replies state_snapshot with the wire state (deadline stripped)", () => {
@@ -428,11 +464,14 @@ describe("handleHostMessage rematch deadline", () => {
     expect(isPeerMessage(frame)).toBe(true);
   });
 
-  it("rematchAccept clears the pending flag + timeout", () => {
-    const { deps } = makeDeps(terminalGame());
+  it("rematchAccept clears the pending flag, timeout and round history", () => {
+    const { deps, getRoom } = makeDeps(terminalGame());
+    deps.stateRef.roundMoves = [{ from: null, to: 4 }];
 
     handleHostMessage(deps, { type: "rematchAccept" });
 
+    expect(getRoom().roundMoves).toEqual([]);
+    expect(deps.roomRef.current?.send).toHaveBeenCalledWith(expect.objectContaining({ type: "gameStart", roundMoves: [] }));
     expect(deps.rematchPendingRef.current).toBe(false);
     expect(deps.clearRematchTimeout).toHaveBeenCalledOnce();
   });
