@@ -36,6 +36,7 @@ import {
   type PeerRoomState,
   type PeerStatus,
 } from "@/hooks/usePeerRoom";
+import { useRecordOnlineMatchArchive } from "@/hooks/useRecordOnlineMatchArchive";
 import { usePlayerCount } from "@/hooks/usePlayerCount";
 import { useDeviceOnline } from "@/hooks/useDeviceOnline";
 import { useGameStats, type GameStats } from "@/hooks/useGameStats";
@@ -206,6 +207,12 @@ export function OnlineGameSurface({ config, onExit }: OnlineGameSurfaceProps) {
     gameStats,
     config.onlineRoomId,
     writeSession,
+  );
+  useRecordOnlineMatchArchive(
+    peer.state.gameState,
+    peer.state.roundMoves,
+    GameModes.ONLINE,
+    peer.state.roomId,
   );
 
   const gameStatusShowsGame = ["connected", "reconnecting", "disconnected"].includes(
