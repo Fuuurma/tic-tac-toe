@@ -294,3 +294,33 @@ describe("LobbyForm match archive", () => {
     expect(within(dialog).getByText("No finished games yet.")).toBeTruthy();
   });
 });
+
+describe("LobbyForm online population indicator", () => {
+  it("shows Quick Match demand beside a single static dot", async () => {
+    vi.resetModules();
+    const { LobbyForm: FreshLobbyForm } = await import("./lobbyForm");
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(JSON.stringify({ ok: true, game: "tictactoe", waiting: 2, matches: 0 }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }),
+    );
+    try {
+      render(
+        <FreshLobbyForm
+          onStart={vi.fn()}
+          initialOnlineSetup={{ gameMode: GameModes.ONLINE, onlineAction: "quick", onlineRoomId: "" }}
+        />,
+      );
+
+      const readout = await screen.findByText("2 players are looking for a quick match");
+      expect(readout.getAttribute("role")).toBe("status");
+      expect(readout.querySelectorAll("span")).toHaveLength(1);
+      const indicator = readout.querySelector('[aria-hidden="true"]');
+      expect(indicator).not.toBeNull();
+      expect(indicator!.childElementCount).toBe(0);
+    } finally {
+      fetchMock.mockRestore();
+    }
+  });
+});

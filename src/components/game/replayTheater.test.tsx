@@ -256,4 +256,12 @@ describe("ReplayTheater", () => {
 
     expect(screen.getByText("Step 0 of 7")).toBeTruthy();
   });
+
+  it("renders the replay title in sentence case without uppercase tracking", () => {
+    setup();
+
+    const title = screen.getByText("Replay");
+    expect(title.classList.contains("uppercase")).toBe(false);
+    expect(title.classList.contains("tracking-wide")).toBe(false);
+  });
 });

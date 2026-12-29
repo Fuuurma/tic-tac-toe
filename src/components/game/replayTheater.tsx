@@ -82,7 +82,7 @@ export function ReplayTheater({ variant, states, onExit, exitLabel }: ReplayThea
     <div className="flex w-full max-w-md flex-col gap-3">
       <div className="flex items-end justify-between gap-3 px-1">
         <div className="min-w-0">
-          <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+          <p className="text-xs font-medium text-muted-foreground">
             {t("replay.title")}
           </p>
           <p className="mt-1 text-sm text-muted-foreground">

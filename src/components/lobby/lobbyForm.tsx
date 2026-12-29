@@ -1660,10 +1660,10 @@ function OnlinePopulation({ count }: { count: PlayerCount | null }) {
       aria-live="polite"
       className="flex items-center gap-1.5 text-sm font-medium text-muted-foreground"
     >
-      <span aria-hidden="true" className="relative flex size-1.5 shrink-0">
-        <span className="animate-pulse-slow absolute inline-flex size-full rounded-full bg-[rgb(var(--player-color))] opacity-60" />
-        <span className="relative inline-flex size-1.5 rounded-full bg-[rgb(var(--player-color))]" />
-      </span>
+      <span
+        aria-hidden="true"
+        className="inline-flex size-1.5 shrink-0 rounded-full bg-[rgb(var(--player-color))]"
+      />
       {waiting === 0
         ? t("lobby.population.empty")
         : waiting === 1
