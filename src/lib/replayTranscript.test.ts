@@ -120,6 +120,29 @@ describe("finishedRoundReplay", () => {
     state.board[8] = PlayerSymbol.O;
     expect(finishedRoundReplay(state, GameModes.VS_FRIEND, VANISH_WIN)).toBeNull();
   });
+
+  it("rejects a round whose claimed winner contradicts the moves", () => {
+    const state = finishedState(GameVariants.VANISH, VANISH_WIN);
+    state.winner = PlayerSymbol.O;
+    expect(finishedRoundReplay(state, GameModes.VS_FRIEND, VANISH_WIN)).toBeNull();
+
+    const draw = finishedState(GameVariants.VANISH, VANISH_EVICTIONS, null);
+    draw.winner = PlayerSymbol.X;
+    expect(
+      finishedRoundReplay(draw, GameModes.VS_FRIEND, VANISH_EVICTIONS),
+    ).toBeNull();
+  });
+
+  it("accepts a forfeited round whose stored winner is not produced by the moves", () => {
+    const forfeitMoves = VANISH_WIN.slice(0, 4);
+    const state = finishedState(GameVariants.VANISH, forfeitMoves, PlayerSymbol.X);
+    state.gameStatus = GameStatus.COMPLETED;
+    state.winner = PlayerSymbol.X;
+    state.forfeited = true;
+    expect(
+      finishedRoundReplay(state, GameModes.VS_FRIEND, forfeitMoves),
+    ).not.toBeNull();
+  });
 });
 
 describe("roundTranscript", () => {

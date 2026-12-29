@@ -38,6 +38,13 @@ export function finishedRoundReplay(
   if (final.board.some((cell, index) => cell !== gameState.board[index])) {
     return null;
   }
+  if (
+    !gameState.forfeited &&
+    gameState.winner !== null &&
+    final.winner !== gameState.winner
+  ) {
+    return null;
+  }
   return { variant, moves, gameState };
 }
 
