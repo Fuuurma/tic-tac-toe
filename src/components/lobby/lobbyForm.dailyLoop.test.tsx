@@ -76,7 +76,7 @@ describe("LobbyForm daily loop", () => {
     render(<LobbyForm onStart={vi.fn()} />);
 
     expect(
-      screen.getByText("Solved today's puzzle — streak: 2"),
+      screen.getByText("Solved today's puzzle. Streak: 2"),
     ).toBeTruthy();
 
     fireEvent.click(
@@ -89,7 +89,7 @@ describe("LobbyForm daily loop", () => {
       text: string;
       url: string;
     };
-    expect(payload.title).toBe("Tic Tac Toe — daily puzzle");
+    expect(payload.title).toBe("Tic Tac Toe: daily puzzle");
     expect(payload.text).toContain(today);
     expect(payload.url).toContain("?puzzle=");
 

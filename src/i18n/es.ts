@@ -85,9 +85,9 @@ export const es: Record<StringKey, string> = {
 
   "practice.action": "Practicar {rule}",
   "practice.title": "Practicar {rule}",
-  "practice.picked": "Marca levantada — elige una casilla iluminada.",
+  "practice.picked": "Marca levantada. Elige una casilla iluminada.",
   "practice.move.hint": "Elige una de tus marcas y muévela a cualquier casilla vacía.",
-  "practice.slide.hint": "Elige una de tus marcas y deslízala un paso — las diagonales también cuentan.",
+  "practice.slide.hint": "Elige una de tus marcas y deslízala un paso. Las diagonales también cuentan.",
   "practice.slide.placeNote":
     "En una partida real también puedes colocar una marca nueva en lugar de deslizar.",
   "practice.slide.placeTry":
@@ -325,9 +325,9 @@ export const es: Record<StringKey, string> = {
   "daily.title": "Puzle diario",
   "daily.preparing": "Preparando el puzle de hoy…",
   "daily.unavailable": "El puzle de hoy no está disponible ahora mismo.",
-  "daily.solved": "Puzle de hoy resuelto — racha: {streak}",
-  "daily.shareTitle": "Tic Tac Toe — puzle diario",
-  "daily.shareText": "Resolví el puzle diario del {date} — racha: {streak}. ¿Puedes resolverlo?",
+  "daily.solved": "Puzle de hoy resuelto. Racha: {streak}",
+  "daily.shareTitle": "Tic Tac Toe: puzle diario",
+  "daily.shareText": "Resolví el puzle diario del {date}. Racha: {streak}. ¿Puedes resolverlo?",
   "daily.shareCta": "Compartir el puzle de hoy",
   "daily.shareInviteText": "¿Puedes resolver el puzle diario del {date}?",
   "daily.shareImageCta": "Compartir imagen del puzle",

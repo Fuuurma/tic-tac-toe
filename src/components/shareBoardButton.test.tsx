@@ -160,12 +160,12 @@ describe("ShareBoardButton", () => {
   it("sends the supplied share title in the share payload", async () => {
     const share = vi.fn().mockResolvedValue(undefined);
     setShare(share);
-    renderButton({ shareTitle: "Tic Tac Toe — daily puzzle" });
+    renderButton({ shareTitle: "Tic Tac Toe: daily puzzle" });
     fireEvent.click(screen.getByRole("button", { name: "Share board" }));
 
     await waitFor(() => expect(share).toHaveBeenCalledTimes(1));
     expect((share.mock.calls[0][0] as { title: string }).title).toBe(
-      "Tic Tac Toe — daily puzzle",
+      "Tic Tac Toe: daily puzzle",
     );
   });
 

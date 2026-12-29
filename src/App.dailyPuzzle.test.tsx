@@ -216,7 +216,7 @@ describe("daily puzzle solve record", () => {
     expect(hasSolvedDaily(todayIso())).toBe(true);
     expect(dailyStreak(todayIso())).toBe(2);
     expect(
-      screen.getByText("Solved today's puzzle — streak: 2"),
+      screen.getByText("Solved today's puzzle. Streak: 2"),
     ).toBeTruthy();
 
     for (const button of screen.getAllByRole("button", { name: "Share board" })) {
@@ -234,10 +234,10 @@ describe("daily puzzle solve record", () => {
             url: string;
           },
       )
-      .find((entry) => entry.title === "Tic Tac Toe — daily puzzle");
+      .find((entry) => entry.title === "Tic Tac Toe: daily puzzle");
     expect(payload).toBeDefined();
     if (!payload) return;
-    expect(payload.title).toBe("Tic Tac Toe — daily puzzle");
+    expect(payload.title).toBe("Tic Tac Toe: daily puzzle");
     expect(payload.files).toHaveLength(1);
     expect(payload.files?.[0].type).toBe("image/png");
     expect(payload.text).toContain(todayIso());

@@ -86,14 +86,14 @@ export const en = {
 
   "practice.action": "Practice {rule}",
   "practice.title": "Practice {rule}",
-  "practice.picked": "Mark picked up — choose a highlighted square.",
+  "practice.picked": "Mark picked up. Choose a highlighted square.",
   "practice.move.hint": "Pick one of your marks and move it to any empty square.",
-  "practice.slide.hint": "Pick one of your marks and slide it one step — diagonals count.",
+  "practice.slide.hint": "Pick one of your marks and slide it one step. Diagonals count.",
   "practice.slide.placeNote":
     "In a real game you can also place a new mark instead of sliding.",
   "practice.slide.placeTry":
-    "In a real game you could place a mark there — for practice, slide one of yours.",
-  "practice.done": "Done — that's a legal move.",
+    "In a real game you could place a mark there. For practice, slide one of yours.",
+  "practice.done": "Done. That's a legal move.",
   "practice.over": "the practice is done",
   "practice.back": "Back to options",
 
@@ -151,7 +151,7 @@ export const en = {
   "gauntlet.tierLocked": "locked",
 
   "puzzleOffer.title": "Shared puzzle",
-  "puzzleOffer.body": "A Vanish position someone shared with you — you're on the side to move.",
+  "puzzleOffer.body": "A Vanish position someone shared with you. You're on the side to move.",
   "puzzleOffer.play": "Play this puzzle",
   "puzzleOffer.invalidTitle": "This puzzle link isn't valid",
   "puzzleOffer.invalidBody": "It may be incomplete or out of date. The lobby below works as usual.",
@@ -324,9 +324,9 @@ export const en = {
   "daily.title": "Daily puzzle",
   "daily.preparing": "Preparing today's puzzle…",
   "daily.unavailable": "Today's puzzle isn't available right now.",
-  "daily.solved": "Solved today's puzzle — streak: {streak}",
-  "daily.shareTitle": "Tic Tac Toe — daily puzzle",
-  "daily.shareText": "Solved the {date} daily puzzle — streak: {streak}. Think you can do it?",
+  "daily.solved": "Solved today's puzzle. Streak: {streak}",
+  "daily.shareTitle": "Tic Tac Toe: daily puzzle",
+  "daily.shareText": "Solved the {date} daily puzzle. Streak: {streak}. Think you can do it?",
   "daily.shareCta": "Share today's puzzle",
   "daily.shareInviteText": "Can you solve the {date} daily puzzle?",
   "daily.shareImageCta": "Share puzzle image",

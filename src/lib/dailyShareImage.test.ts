@@ -3,6 +3,8 @@ import { Color, PlayerSymbol, SymbolShape } from "@/game/constants";
 import { freshGameState, type GameState } from "@/game/logic";
 import { PALETTE, hexToRgb } from "@/game/palette";
 import { dailyPuzzlePosition } from "@/lib/dailyPuzzleLink";
+import { en } from "@/i18n/en";
+import { es } from "@/i18n/es";
 import { setLocale } from "@/i18n/language";
 import {
   dailyShareImageModel,
@@ -229,7 +231,7 @@ describe("dailyShareImageModel", () => {
     });
     expect(model.dateLabel).toBe("2026-12-27");
     expect(model.turnLabel).toBe("O's turn");
-    expect(model.title).toBe("Tic Tac Toe — daily puzzle");
+    expect(model.title).toBe("Tic Tac Toe: daily puzzle");
   });
 
   it("keeps only marks in the cells — no move, hint or solution data", () => {
@@ -328,7 +330,7 @@ describe("renderDailyShareImagePng", () => {
     await renderDailyShareImagePng(model(), fakeCanvas(ctx));
 
     const texts = fillTexts(calls);
-    expect(texts).toContain("Tic Tac Toe — daily puzzle");
+    expect(texts).toContain("Tic Tac Toe: daily puzzle");
     expect(texts).toContain("2026-12-27 · X's turn");
   });
 
@@ -411,5 +413,15 @@ describe("renderDailyShareImagePng", () => {
   it("resolves null without a canvas when there is no document", async () => {
     const blob = await renderDailyShareImagePng(model());
     expect(blob).toBeNull();
+  });
+});
+
+describe("i18n copy punctuation", () => {
+  it("contains no em dash in English or Spanish strings", () => {
+    const offenders = [
+      ...Object.entries(en).map(([key, value]) => `en ${key}: ${value}`),
+      ...Object.entries(es).map(([key, value]) => `es ${key}: ${value}`),
+    ].filter((entry) => entry.includes("—"));
+    expect(offenders).toEqual([]);
   });
 });

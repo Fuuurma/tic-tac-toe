@@ -228,7 +228,7 @@ describe("LobbyForm daily image share", () => {
     expect(payload.files).toHaveLength(1);
     expect(payload.files[0].name).toBe(`daily-puzzle-${today}.png`);
     expect(payload.files[0].type).toBe("image/png");
-    expect(payload.title).toBe("Tic Tac Toe — daily puzzle");
+    expect(payload.title).toBe("Tic Tac Toe: daily puzzle");
     expect(payload.text).toContain(today);
     expect(payload.url).toContain("?puzzle=");
   });
