@@ -13,6 +13,7 @@ import {
 } from "@/game/constants";
 import type { GameState, Move } from "@/game/logic";
 import { getBrowserStorage } from "@/lib/storage";
+import { isBoundedDisplayName, isBoundedIdentifier } from "./peer.wire";
 import { MAX_REPLAY_MOVES } from "./replayCode";
 import { projectReplayStates } from "./replayLink";
 import { finishedRoundReplay } from "./replayTranscript";
@@ -70,10 +71,19 @@ const isCell = (value: unknown): value is number =>
   value >= 0 &&
   value <= 8;
 
-const isIsoTimestamp = (value: unknown): value is string =>
-  typeof value === "string" &&
-  value.length > 0 &&
-  !Number.isNaN(Date.parse(value));
+const ISO_TIMESTAMP_MAX_LENGTH = 24;
+
+const isIsoTimestamp = (value: unknown): value is string => {
+  if (
+    typeof value !== "string" ||
+    value.length === 0 ||
+    value.length > ISO_TIMESTAMP_MAX_LENGTH
+  ) {
+    return false;
+  }
+  const time = Date.parse(value);
+  return !Number.isNaN(time) && new Date(time).toISOString() === value;
+};
 
 const parseMoves = (value: unknown): Move[] | null => {
   if (!Array.isArray(value) || value.length > MAX_REPLAY_MOVES) return null;
@@ -108,7 +118,7 @@ const parseAppearance = (
 
 const parseMatch = (value: unknown): ArchivedMatch | null => {
   if (!isRecord(value)) return null;
-  if (typeof value.id !== "string" || value.id.length === 0) return null;
+  if (!isBoundedIdentifier(value.id)) return null;
   if (!isIsoTimestamp(value.playedAt)) return null;
   if (!isVariant(value.variant)) return null;
   if (!isMode(value.mode)) return null;
@@ -117,8 +127,8 @@ const parseMatch = (value: unknown): ArchivedMatch | null => {
   }
   if (!isRecord(value.players)) return null;
   if (
-    typeof value.players[PlayerSymbol.X] !== "string" ||
-    typeof value.players[PlayerSymbol.O] !== "string"
+    !isBoundedDisplayName(value.players[PlayerSymbol.X]) ||
+    !isBoundedDisplayName(value.players[PlayerSymbol.O])
   ) {
     return null;
   }
@@ -153,7 +163,25 @@ const generateId = (): string => {
   if (typeof globalThis.crypto?.randomUUID === "function") {
     return globalThis.crypto.randomUUID();
   }
-  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+  throw new Error("Secure random number generation is unavailable");
+};
+
+const buildEntry = (
+  match: Omit<ArchivedMatch, "id" | "playedAt"> &
+    Partial<Pick<ArchivedMatch, "id" | "playedAt">>,
+): ArchivedMatch | null => {
+  try {
+    return parseMatch({
+      ...match,
+      id: match.id && match.id.length > 0 ? match.id : generateId(),
+      playedAt:
+        match.playedAt && match.playedAt.length > 0
+          ? match.playedAt
+          : new Date().toISOString(),
+    });
+  } catch {
+    return null;
+  }
 };
 
 const persistMatches = (
@@ -199,18 +227,13 @@ export function saveMatch(
     Partial<Pick<ArchivedMatch, "id" | "playedAt">>,
   storage: Storage | null = getBrowserStorage(),
 ): ArchivedMatch[] {
-  const entry: ArchivedMatch = {
-    ...match,
-    id: match.id && match.id.length > 0 ? match.id : generateId(),
-    playedAt:
-      match.playedAt && match.playedAt.length > 0
-        ? match.playedAt
-        : new Date().toISOString(),
-  };
-  const existing = loadMatchHistory(storage).filter(
-    (candidate) => candidate.id !== entry.id,
-  );
-  const matches = [entry, ...existing].slice(0, MATCH_HISTORY_LIMIT);
+  const existing = loadMatchHistory(storage);
+  const entry = buildEntry(match);
+  if (entry === null) return existing;
+  const matches = [
+    entry,
+    ...existing.filter((candidate) => candidate.id !== entry.id),
+  ].slice(0, MATCH_HISTORY_LIMIT);
   persistMatches(matches, storage);
   return matches;
 }

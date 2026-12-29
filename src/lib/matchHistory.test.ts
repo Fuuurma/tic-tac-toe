@@ -1,6 +1,6 @@
 "@vitest-environment jsdom";
 
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   MATCH_HISTORY_LIMIT,
   MATCH_HISTORY_STORAGE_KEY,
@@ -13,6 +13,7 @@ import {
   saveMatch,
   type ArchivedMatch,
 } from "./matchHistory";
+import { PEER_MAX_ID_LENGTH, PEER_MAX_NAME_LENGTH } from "./peer.wire";
 import { decodeReplayCode, encodeReplayCode } from "./replayCode";
 import { projectReplayStates } from "./replayLink";
 import {
@@ -90,6 +91,11 @@ const sampleMatch = (
 describe("match history archive", () => {
   beforeEach(() => {
     clearMatchHistory();
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
   });
 
   it("exposes the bounded limit and storage key", () => {
@@ -294,6 +300,120 @@ describe("match history archive", () => {
     };
     data.set(MATCH_HISTORY_STORAGE_KEY, JSON.stringify([entry]));
     expect(loadMatchHistory(storage)).toEqual([entry]);
+  });
+
+  it("drops entries whose player names are empty, over-length, control-bearing or ill-formed", () => {
+    const { storage, data } = fakeStorage();
+    const valid: ArchivedMatch = {
+      id: "valid",
+      playedAt: "2026-01-02T03:04:05.000Z",
+      variant: GameVariants.SLIDE,
+      mode: GameModes.VS_FRIEND,
+      players: { X: "Ada", O: "Bob" },
+      winner: null,
+      moves: [{ from: null, to: 8 }],
+    };
+    const atLimit: ArchivedMatch = {
+      ...valid,
+      id: "at-limit",
+      players: { X: "A".repeat(PEER_MAX_NAME_LENGTH), O: "Bob" },
+    };
+    const rejected: unknown[] = [
+      {
+        ...valid,
+        id: "long-x",
+        players: { X: "A".repeat(PEER_MAX_NAME_LENGTH + 1), O: "Bob" },
+      },
+      {
+        ...valid,
+        id: "long-o",
+        players: { X: "Ada", O: "B".repeat(PEER_MAX_NAME_LENGTH + 1) },
+      },
+      { ...valid, id: "empty-x", players: { X: "", O: "Bob" } },
+      { ...valid, id: "empty-o", players: { X: "Ada", O: "" } },
+      { ...valid, id: "c0", players: { X: "Ada\u0000", O: "Bob" } },
+      { ...valid, id: "c1", players: { X: "Ada", O: "Bob\u0085" } },
+      { ...valid, id: "del", players: { X: "Ada\u007f", O: "Bob" } },
+      { ...valid, id: "lone-high", players: { X: "Ada\uD800", O: "Bob" } },
+      { ...valid, id: "lone-low", players: { X: "Ada", O: "\uDC00Bob" } },
+    ];
+    data.set(
+      MATCH_HISTORY_STORAGE_KEY,
+      JSON.stringify([valid, atLimit, ...rejected]),
+    );
+    expect(loadMatchHistory(storage)).toEqual([valid, atLimit]);
+  });
+
+  it("drops entries with an over-length id or a playedAt outside canonical ISO", () => {
+    const { storage, data } = fakeStorage();
+    const valid: ArchivedMatch = {
+      id: "valid",
+      playedAt: "2026-01-02T03:04:05.000Z",
+      variant: GameVariants.SLIDE,
+      mode: GameModes.VS_FRIEND,
+      players: { X: "Ada", O: "Bob" },
+      winner: null,
+      moves: [{ from: null, to: 8 }],
+    };
+    const atLimitId: ArchivedMatch = {
+      ...valid,
+      id: "i".repeat(PEER_MAX_ID_LENGTH),
+    };
+    const rejected: unknown[] = [
+      { ...valid, id: "x".repeat(PEER_MAX_ID_LENGTH + 1) },
+      { ...valid, id: "bad\uD800id" },
+      { ...valid, playedAt: "garbage" },
+      { ...valid, playedAt: "2026-01-02" },
+      { ...valid, playedAt: "2026-01-02T03:04:05Z" },
+      { ...valid, playedAt: "Tue, 02 Jan 2026 03:04:05 GMT" },
+      { ...valid, playedAt: "2026-01-02T03:04:05.000Z ".repeat(3) },
+    ];
+    data.set(
+      MATCH_HISTORY_STORAGE_KEY,
+      JSON.stringify([valid, atLimitId, ...rejected]),
+    );
+    expect(loadMatchHistory(storage)).toEqual([valid, atLimitId]);
+  });
+
+  it("refuses to save an invalid entry and returns existing entries unchanged", () => {
+    const { storage, data } = fakeStorage();
+    const existing = saveMatch(sampleMatch({ id: "keep" }), storage);
+    const before = data.get(MATCH_HISTORY_STORAGE_KEY);
+    expect(
+      saveMatch(
+        sampleMatch({ id: "keep", players: { X: "Ada\u0001", O: "Bob" } }),
+        storage,
+      ),
+    ).toEqual(existing);
+    expect(
+      saveMatch(sampleMatch({ id: "x".repeat(PEER_MAX_ID_LENGTH + 1) }), storage),
+    ).toEqual(existing);
+    expect(
+      saveMatch(sampleMatch({ id: "keep", playedAt: "garbage" }), storage),
+    ).toEqual(existing);
+    expect(data.get(MATCH_HISTORY_STORAGE_KEY)).toBe(before);
+
+    const { storage: emptyStorage, data: emptyData } = fakeStorage();
+    expect(
+      saveMatch(sampleMatch({ players: { X: "", O: "Bob" } }), emptyStorage),
+    ).toEqual([]);
+    expect(emptyData.has(MATCH_HISTORY_STORAGE_KEY)).toBe(false);
+  });
+
+  it("fails closed without crypto.randomUUID instead of persisting a weak id", () => {
+    const { storage, data } = fakeStorage();
+    const existing = saveMatch(sampleMatch({ id: "keep" }), storage);
+    const before = data.get(MATCH_HISTORY_STORAGE_KEY);
+    const mathRandom = vi.spyOn(Math, "random");
+    vi.stubGlobal("crypto", {});
+    expect(saveMatch(sampleMatch(), storage)).toEqual(existing);
+    expect(data.get(MATCH_HISTORY_STORAGE_KEY)).toBe(before);
+
+    const { storage: emptyStorage, data: emptyData } = fakeStorage();
+    vi.stubGlobal("crypto", undefined);
+    expect(saveMatch(sampleMatch(), emptyStorage)).toEqual([]);
+    expect(emptyData.has(MATCH_HISTORY_STORAGE_KEY)).toBe(false);
+    expect(mathRandom).not.toHaveBeenCalled();
   });
 
   it("preserves player appearance through a save and load round-trip", () => {

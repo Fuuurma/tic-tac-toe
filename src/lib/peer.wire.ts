@@ -53,7 +53,7 @@ export type PeerMessage =
   | { type: "pause"; paused: boolean };
 
 /** Hard upper bound on inbound wire-message scalar string fields. */
-const PEER_MAX_ID_LENGTH = 64;
+export const PEER_MAX_ID_LENGTH = 64;
 /** Display names come from forms/sanitizers but a wire peer can spoof length. */
 export const PEER_MAX_NAME_LENGTH = 20;
 /** Allowed move indices are 0..BOARD_SIZE-1 — keep a numeric guard rail here too. */
@@ -257,7 +257,7 @@ const isBoundedWellFormedString = (
   value.length <= maxLength &&
   isWellFormedUtf16(value);
 
-const isBoundedDisplayName = (value: unknown): value is string =>
+export const isBoundedDisplayName = (value: unknown): value is string =>
   isBoundedWellFormedString(value, PEER_MAX_NAME_LENGTH) &&
   hasNoControlCharacters(value);
 
@@ -265,7 +265,7 @@ const isBoundedDisplayName = (value: unknown): value is string =>
 // do, so they get the same lone-surrogate check. Without it a crafted id
 // splits a code point across the JSON boundary and corrupts whatever
 // renders or logs it downstream.
-const isBoundedIdentifier = (value: unknown): value is string =>
+export const isBoundedIdentifier = (value: unknown): value is string =>
   isBoundedWellFormedString(value, PEER_MAX_ID_LENGTH);
 
 const isOptional = <T>(
