@@ -70,3 +70,7 @@ Software Factory queue, project `tic-tac-toe`; its milestone defines finished.
   [ARCHITECTURE.md](ARCHITECTURE.md)
 - Changing anything visible: [DESIGN.md](DESIGN.md), which wins on visuals
 - Releasing: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)
+
+## Principles and goals
+
+Settle product trade-offs with the shared `design-principles` skill and this project's `owner-direction` pin, measure progress with `project-goals` (`pnpm goals` + active milestone), and test non-trivial changes with `empirical-research`.
