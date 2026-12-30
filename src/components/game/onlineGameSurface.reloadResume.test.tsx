@@ -1,7 +1,7 @@
 "@vitest-environment jsdom";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { OnlineGameSurface } from "./onlineGameSurface";
 import { freshGameState, type GameState } from "@/game/logic";
 import {
@@ -17,6 +17,7 @@ import {
   ONLINE_SESSION_RESUME_MS,
   ONLINE_SESSION_VERSION,
   readOnlineSession,
+  writeOnlineSession,
   type OnlineSession,
 } from "@/lib/onlineSession";
 import {
@@ -41,6 +42,14 @@ vi.mock("@/hooks/useGameStats", () => ({
   }),
 }));
 vi.mock("thinking-orbs", () => ({ ThinkingOrb: () => null }));
+vi.mock("@/lib/onlineSession", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/onlineSession")>();
+  return { ...actual, writeOnlineSession: vi.fn(actual.writeOnlineSession) };
+});
+vi.mock("@/lib/hostSnapshot", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/hostSnapshot")>();
+  return { ...actual, saveHostSnapshot: vi.fn(actual.saveHostSnapshot) };
+});
 vi.mock("@/hooks/usePlayerCount", () => ({
   usePlayerCount: () => ({ count: null, refresh: () => {} }),
 }));
@@ -142,10 +151,15 @@ const storedSession = (overrides: Partial<OnlineSession> = {}): OnlineSession =>
 });
 
 const store = (session: OnlineSession): void => {
-  window.localStorage.setItem(
-    ONLINE_SESSION_KEY,
-    JSON.stringify({ ...session, savedAt: Date.now() }),
-  );
+  writeOnlineSession(session);
+};
+
+const hideDocument = (): void => {
+  Object.defineProperty(document, "visibilityState", {
+    configurable: true,
+    value: "hidden",
+  });
+  document.dispatchEvent(new Event("visibilitychange"));
 };
 
 const ageStoredSession = (): void => {
@@ -173,6 +187,8 @@ beforeEach(() => {
   window.sessionStorage.clear();
   mocks.recordWin.mockClear();
   mocks.recordLoss.mockClear();
+  vi.mocked(writeOnlineSession).mockClear();
+  vi.mocked(saveHostSnapshot).mockClear();
 });
 
 afterEach(() => {
@@ -240,11 +256,7 @@ describe("OnlineGameSurface reload resume", () => {
     expect(readOnlineSession()).toMatchObject({ roomId: "ROOM42" });
 
     ageStoredSession();
-    Object.defineProperty(document, "visibilityState", {
-      configurable: true,
-      value: "hidden",
-    });
-    document.dispatchEvent(new Event("visibilitychange"));
+    act(() => hideDocument());
     expect(readOnlineSession()).toMatchObject({ roomId: "ROOM42" });
   });
 
@@ -562,5 +574,77 @@ describe("OnlineGameSurface reload resume", () => {
     expect(peer.startAsHost).toHaveBeenCalledTimes(1);
     expect(peer.startAsHost).toHaveBeenCalledWith(undefined);
     expect(loadHostSnapshot()).toBeNull();
+  });
+
+  it("rewrites the guest session when a move lands", () => {
+    const peer = makePeer("guest", { gameState: liveGame() });
+    mocks.usePeerRoom.mockReturnValue(peer);
+
+    const view = render(<OnlineGameSurface config={config} onExit={vi.fn()} />);
+    vi.mocked(writeOnlineSession).mockClear();
+
+    peer.state = {
+      ...peer.state,
+      roundMoves: [{ from: null, to: 0 }],
+    };
+    view.rerender(<OnlineGameSurface config={config} onExit={vi.fn()} />);
+
+    expect(writeOnlineSession).toHaveBeenCalledWith(
+      expect.objectContaining({ roomId: "ROOM42", role: "guest" }),
+    );
+  });
+
+  it("rewrites the guest session when the document turns hidden", () => {
+    const peer = makePeer("guest", { gameState: liveGame() });
+    mocks.usePeerRoom.mockReturnValue(peer);
+
+    render(<OnlineGameSurface config={config} onExit={vi.fn()} />);
+    vi.mocked(writeOnlineSession).mockClear();
+
+    act(() => hideDocument());
+
+    expect(writeOnlineSession).toHaveBeenCalledWith(
+      expect.objectContaining({ roomId: "ROOM42", role: "guest" }),
+    );
+  });
+
+  it("re-saves the host snapshot when the document turns hidden", () => {
+    const peer = makePeer("host", { gameState: liveGame() });
+    mocks.usePeerRoom.mockReturnValue(peer);
+    const surfaceConfig = {
+      ...config,
+      onlineAction: "create" as const,
+      onlineRoomId: "ROOM42",
+      resumeRole: "host" as const,
+    };
+
+    render(<OnlineGameSurface config={surfaceConfig} onExit={vi.fn()} />);
+    vi.mocked(saveHostSnapshot).mockClear();
+
+    act(() => hideDocument());
+
+    expect(saveHostSnapshot).toHaveBeenCalledWith(
+      expect.objectContaining({ roomId: "ROOM42" }),
+    );
+  });
+
+  it("leaves the transport calls unchanged when the document turns hidden", () => {
+    const peer = makePeer("guest", { gameState: liveGame() });
+    mocks.usePeerRoom.mockReturnValue(peer);
+
+    render(<OnlineGameSurface config={config} onExit={vi.fn()} />);
+    const before = {
+      joinAsGuest: peer.joinAsGuest.mock.calls.length,
+      startAsHost: peer.startAsHost.mock.calls.length,
+      startQuickMatch: peer.startQuickMatch.mock.calls.length,
+      closeTransport: peer.closeTransport.mock.calls.length,
+    };
+
+    act(() => hideDocument());
+
+    expect(peer.joinAsGuest.mock.calls).toHaveLength(before.joinAsGuest);
+    expect(peer.startAsHost.mock.calls).toHaveLength(before.startAsHost);
+    expect(peer.startQuickMatch.mock.calls).toHaveLength(before.startQuickMatch);
+    expect(peer.closeTransport.mock.calls).toHaveLength(before.closeTransport);
   });
 });

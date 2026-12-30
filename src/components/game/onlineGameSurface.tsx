@@ -39,6 +39,7 @@ import {
 import { useRecordOnlineMatchArchive } from "@/hooks/useRecordOnlineMatchArchive";
 import { usePlayerCount } from "@/hooks/usePlayerCount";
 import { useDeviceOnline } from "@/hooks/useDeviceOnline";
+import { useDocumentHidden } from "@/hooks/useDocumentHidden";
 import { useGameStats, type GameStats } from "@/hooks/useGameStats";
 import { saveDisplayName } from "@/lib/identity";
 import { loadPreferences, savePreferences } from "@/lib/preferences";
@@ -260,6 +261,7 @@ export function OnlineGameSurface({ config, onExit }: OnlineGameSurfaceProps) {
   const gameMoveCount = peer.state.gameState.moveCount;
   const gameStatusValue = peer.state.gameState.gameStatus;
   const sessionRoundMoves = peer.state.roundMoves;
+  const documentHidden = useDocumentHidden();
   useEffect(() => {
     const terminal =
       sessionStatus === "error" ||
@@ -269,7 +271,14 @@ export function OnlineGameSurface({ config, onExit }: OnlineGameSurfaceProps) {
       return;
     }
     writeSession(resultRecordedRef.current);
-  }, [sessionStatus, sessionCanRetry, writeSession, resultRecordedRef]);
+  }, [
+    sessionStatus,
+    sessionCanRetry,
+    sessionRoundMoves,
+    documentHidden,
+    writeSession,
+    resultRecordedRef,
+  ]);
   useEffect(() => {
     refreshOnlineSession();
   }, [gameMoveCount, gameStatusValue, sessionRoundMoves, sessionRoomId, sessionRole]);
@@ -323,6 +332,7 @@ export function OnlineGameSurface({ config, onExit }: OnlineGameSurfaceProps) {
     config.onlineAction,
     sessionStatus,
     sessionCanRetry,
+    documentHidden,
   ]);
   const shareUrl = roomShareUrl(
     typeof window !== "undefined" ? window.location.origin : "",
