@@ -67,6 +67,38 @@ function throwingStorage(): Storage {
   };
 }
 
+function quotaStorage(byteBudget: number, seed: readonly ArchivedMatch[] = []) {
+  const data = new Map<string, string>();
+  if (seed.length > 0) {
+    data.set(MATCH_HISTORY_STORAGE_KEY, JSON.stringify(seed));
+  }
+  let budget = byteBudget;
+  const storage: Storage = {
+    get length() {
+      return data.size;
+    },
+    clear: () => data.clear(),
+    getItem: (key: string) => data.get(key) ?? null,
+    key: (index: number) => [...data.keys()][index] ?? null,
+    removeItem: (key: string) => {
+      data.delete(key);
+    },
+    setItem: (key: string, value: string) => {
+      if (value.length > budget) {
+        throw new Error("quota exceeded");
+      }
+      data.set(key, value);
+    },
+  };
+  return {
+    storage,
+    data,
+    setBudget(next: number) {
+      budget = next;
+    },
+  };
+}
+
 const sampleMoves: Move[] = [
   { from: null, to: 0 },
   { from: null, to: 4 },
@@ -194,6 +226,116 @@ describe("match history archive", () => {
     }).not.toThrow();
     expect(saved.map((match) => match.id)).toEqual(["quota"]);
     expect(() => deleteMatch("quota", storage)).not.toThrow();
+  });
+
+  it("keeps the newest entry readable when quota allows only a trimmed archive", () => {
+    const seedStorage = fakeStorage();
+    for (let i = 0; i < 6; i += 1) {
+      saveMatch(
+        sampleMatch({
+          id: `old-${i}`,
+          playedAt: "2026-01-02T03:04:05.000Z",
+          variant: GameVariants.VANISH,
+          mode: GameModes.VS_FRIEND,
+          aiDifficulty: undefined,
+        }),
+        seedStorage.storage,
+      );
+    }
+    const seed = loadMatchHistory(seedStorage.storage);
+    const newestStorage = fakeStorage();
+    const newest = saveMatch(
+      sampleMatch({
+        id: "newest",
+        playedAt: "2026-01-02T03:04:05.000Z",
+        variant: GameVariants.VANISH,
+        mode: GameModes.VS_FRIEND,
+        aiDifficulty: undefined,
+      }),
+      newestStorage.storage,
+    )[0];
+    const full = [newest, ...seed];
+    const fullSize = JSON.stringify(full).length;
+    const newestOnlySize = JSON.stringify([newest]).length;
+    const { storage } = quotaStorage(newestOnlySize, seed);
+
+    const saved = saveMatch(
+      sampleMatch({
+        id: "newest",
+        playedAt: "2026-01-02T03:04:05.000Z",
+        variant: GameVariants.VANISH,
+        mode: GameModes.VS_FRIEND,
+        aiDifficulty: undefined,
+      }),
+      storage,
+    );
+
+    expect(saved[0]?.id).toBe("newest");
+    const loaded = loadMatchHistory(storage);
+    expect(loaded[0]?.id).toBe("newest");
+    expect(loaded.every((match) => match.id !== undefined)).toBe(true);
+    expect(JSON.stringify(loaded).length).toBeLessThanOrEqual(newestOnlySize);
+    expect(fullSize).toBeGreaterThan(newestOnlySize);
+  });
+
+  it("drops oldest entries first and keeps newest when quota fits part of the archive", () => {
+    const seedStorage = fakeStorage();
+    for (let i = 0; i < 5; i += 1) {
+      saveMatch(
+        sampleMatch({
+          id: `old-${i}`,
+          playedAt: "2026-01-02T03:04:05.000Z",
+          variant: GameVariants.VANISH,
+          mode: GameModes.VS_FRIEND,
+          aiDifficulty: undefined,
+        }),
+        seedStorage.storage,
+      );
+    }
+    const seed = loadMatchHistory(seedStorage.storage);
+    const newestStorage = fakeStorage();
+    const newest = saveMatch(
+      sampleMatch({
+        id: "newest",
+        playedAt: "2026-01-02T03:04:05.000Z",
+        variant: GameVariants.VANISH,
+        mode: GameModes.VS_FRIEND,
+        aiDifficulty: undefined,
+      }),
+      newestStorage.storage,
+    )[0];
+    const full = [newest, ...seed];
+    const threeEntriesSize = JSON.stringify(full.slice(0, 3)).length;
+    const { storage } = quotaStorage(threeEntriesSize, seed);
+
+    saveMatch(
+      sampleMatch({
+        id: "newest",
+        playedAt: "2026-01-02T03:04:05.000Z",
+        variant: GameVariants.VANISH,
+        mode: GameModes.VS_FRIEND,
+        aiDifficulty: undefined,
+      }),
+      storage,
+    );
+
+    const loaded = loadMatchHistory(storage);
+    expect(loaded[0]?.id).toBe("newest");
+    expect(loaded.map((match) => match.id)).toEqual(["newest", "old-4", "old-3"]);
+  });
+
+  it("fails silently when even the newest entry cannot be written", () => {
+    const { storage, data } = fakeStorage();
+    saveMatch(sampleMatch({ id: "existing" }), storage);
+    const before = data.get(MATCH_HISTORY_STORAGE_KEY);
+    const alwaysThrows = throwingStorage();
+
+    expect(() => saveMatch(sampleMatch({ id: "newest" }), alwaysThrows)).not.toThrow();
+
+    const { storage: tiny } = quotaStorage(2);
+    expect(() => saveMatch(sampleMatch({ id: "newest" }), tiny)).not.toThrow();
+    expect(loadMatchHistory(tiny)).toEqual([]);
+    expect(data.get(MATCH_HISTORY_STORAGE_KEY)).toBe(before);
   });
 
   it("returns an empty history for corrupt or non-array stored payloads", () => {

@@ -191,8 +191,22 @@ const persistMatches = (
   if (!storage) return;
   try {
     storage.setItem(MATCH_HISTORY_STORAGE_KEY, JSON.stringify(matches));
-  } catch {
     return;
+  } catch {
+    if (matches.length === 0) return;
+  }
+  let remaining = Math.floor(matches.length / 2);
+  while (remaining > 0) {
+    try {
+      storage.setItem(
+        MATCH_HISTORY_STORAGE_KEY,
+        JSON.stringify(matches.slice(0, remaining)),
+      );
+      return;
+    } catch {
+      if (remaining === 1) return;
+      remaining = Math.floor(remaining / 2);
+    }
   }
 };
 
