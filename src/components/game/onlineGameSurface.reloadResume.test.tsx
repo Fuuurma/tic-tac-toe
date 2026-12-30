@@ -5,6 +5,7 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { OnlineGameSurface } from "./onlineGameSurface";
 import { freshGameState, type GameState } from "@/game/logic";
 import {
+  COLOR_RGB,
   Color,
   GameModes,
   GameStatus,
@@ -12,6 +13,7 @@ import {
   SymbolShape,
 } from "@/game/constants";
 import type { PeerRoomState } from "@/hooks/usePeerRoom";
+import { IDENTITY_STORAGE_KEYS } from "@/lib/identity";
 import {
   ONLINE_SESSION_KEY,
   ONLINE_SESSION_RESUME_MS,
@@ -42,6 +44,7 @@ vi.mock("@/hooks/useGameStats", () => ({
   }),
 }));
 vi.mock("thinking-orbs", () => ({ ThinkingOrb: () => null }));
+vi.mock("@/components/backgroundPattern", () => ({ BackgroundPattern: () => null }));
 vi.mock("@/lib/onlineSession", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/onlineSession")>();
   return { ...actual, writeOnlineSession: vi.fn(actual.writeOnlineSession) };
@@ -65,6 +68,8 @@ if (!HTMLDialogElement.prototype.showModal) {
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT =
   true;
+
+const { default: App } = await import("../../App");
 
 class ResizeObserverStub {
   observe() {}
@@ -98,6 +103,10 @@ function liveGame(): GameState {
     gameStatus: GameStatus.ACTIVE,
     moveCount: 3,
   };
+}
+
+function waitingOnlineGame(): GameState {
+  return { ...freshGameState(), gameMode: GameModes.ONLINE };
 }
 
 function hostGame(): GameState {
@@ -197,6 +206,8 @@ const hostSnapshotFixture = (roomId = "OLDROOM1"): HostSnapshot => ({
 beforeEach(() => {
   window.localStorage.clear();
   window.sessionStorage.clear();
+  window.history.replaceState({}, "", "/");
+  window.localStorage.setItem(IDENTITY_STORAGE_KEYS.guestId, "guest:reload-resume-test");
   mocks.recordWin.mockClear();
   mocks.recordLoss.mockClear();
   vi.mocked(writeOnlineSession).mockClear();
@@ -228,6 +239,215 @@ describe("OnlineGameSurface reload resume", () => {
     expect(peer.startAsHost).not.toHaveBeenCalled();
   });
 
+  it("passes the stored host identity through the resumed app route", async () => {
+    const peer = makePeer("guest", {
+      hostSymbol: null,
+      guestSymbol: null,
+      gameState: waitingOnlineGame(),
+    });
+    mocks.usePeerRoom.mockReturnValue(peer);
+    store(
+      storedSession({
+        opponentName: "House",
+        opponentShape: SymbolShape.STAR,
+      }),
+    );
+
+    render(<App />);
+
+    const seededCard = await screen.findByRole("group", { name: /House/ });
+    expect(seededCard.getAttribute("aria-label")).toContain("Star");
+  });
+
+  it("keeps a legacy stored session on the existing placeholders through the app route", async () => {
+    const peer = makePeer("guest", {
+      hostSymbol: null,
+      guestSymbol: null,
+      gameState: waitingOnlineGame(),
+    });
+    mocks.usePeerRoom.mockReturnValue(peer);
+    store(storedSession());
+
+    render(<App />);
+
+    expect(
+      await screen.findByRole("group", { name: /^Player O, O, O$/ }),
+    ).not.toBeNull();
+    expect(screen.queryByRole("group", { name: /^AI,/ })).toBeNull();
+  });
+
+  it("shows the stored host identity before sync, then lets the synced players win", () => {
+    const peer = makePeer("guest", {
+      hostSymbol: null,
+      guestSymbol: null,
+      gameState: waitingOnlineGame(),
+    });
+    mocks.usePeerRoom.mockReturnValue(peer);
+    const resumedConfig = {
+      ...config,
+      resumeRole: "guest" as const,
+      opponentName: "House",
+      opponentShape: SymbolShape.STAR,
+      opponentColor: Color.PURPLE,
+    };
+
+    const view = render(
+      <OnlineGameSurface config={resumedConfig} onExit={vi.fn()} />,
+    );
+
+    const seededCard = screen.getByRole("group", { name: /House/ });
+    expect(seededCard.getAttribute("aria-label")).toContain("Star");
+    expect(seededCard.style.getPropertyValue("--player-color")).toBe(
+      COLOR_RGB[Color.PURPLE],
+    );
+
+    const base = liveGame();
+    peer.state = {
+      ...peer.state,
+      hostSymbol: PlayerSymbol.X,
+      guestSymbol: PlayerSymbol.O,
+      gameState: {
+        ...base,
+        players: {
+          ...base.players,
+          [PlayerSymbol.X]: {
+            ...base.players[PlayerSymbol.X],
+            username: "Hostsync",
+            shape: SymbolShape.CRESCENT,
+            color: Color.GREEN,
+          },
+          [PlayerSymbol.O]: {
+            ...base.players[PlayerSymbol.O],
+            username: "Guest",
+          },
+        },
+      },
+    };
+    view.rerender(<OnlineGameSurface config={resumedConfig} onExit={vi.fn()} />);
+
+    expect(screen.queryByRole("group", { name: /House/ })).toBeNull();
+    const syncedCard = screen.getByRole("group", { name: /Hostsync/ });
+    expect(syncedCard.getAttribute("aria-label")).toContain("Crescent");
+    expect(syncedCard.style.getPropertyValue("--player-color")).toBe(
+      COLOR_RGB[Color.GREEN],
+    );
+
+    peer.state = {
+      ...peer.state,
+      gameState: {
+        ...peer.state.gameState,
+        players: {
+          [PlayerSymbol.X]: {
+            ...peer.state.gameState.players[PlayerSymbol.X],
+            username: "",
+          },
+          [PlayerSymbol.O]: {
+            ...peer.state.gameState.players[PlayerSymbol.O],
+            username: "",
+          },
+        },
+      },
+    };
+    view.rerender(<OnlineGameSurface config={resumedConfig} onExit={vi.fn()} />);
+
+    expect(screen.queryByRole("group", { name: /House/ })).toBeNull();
+  });
+
+  it("keeps the existing placeholders when a legacy session has no opponent fields", () => {
+    const peer = makePeer("guest", {
+      hostSymbol: null,
+      guestSymbol: null,
+      gameState: waitingOnlineGame(),
+    });
+    mocks.usePeerRoom.mockReturnValue(peer);
+
+    render(
+      <OnlineGameSurface
+        config={{ ...config, resumeRole: "guest", opponentColor: Color.PURPLE }}
+        onExit={vi.fn()}
+      />,
+    );
+
+    expect(
+      screen.getByRole("group", { name: /^Player X, X, X$/ }),
+    ).not.toBeNull();
+    const opponentCard = screen.getByRole("group", { name: /^Player O, O, O$/ });
+    expect(opponentCard.style.getPropertyValue("--player-color")).toBe(
+      COLOR_RGB[Color.RED],
+    );
+  });
+
+  it("does not seed a fresh join from opponent config", () => {
+    const peer = makePeer("guest", {
+      hostSymbol: null,
+      guestSymbol: null,
+      gameState: waitingOnlineGame(),
+    });
+    mocks.usePeerRoom.mockReturnValue(peer);
+
+    render(
+      <OnlineGameSurface
+        config={{
+          ...config,
+          opponentName: "House",
+          opponentShape: SymbolShape.STAR,
+          opponentColor: Color.PURPLE,
+        }}
+        onExit={vi.fn()}
+      />,
+    );
+
+    expect(screen.queryByRole("group", { name: /House/ })).toBeNull();
+  });
+
+  it("does not seed a host resume from opponent config", () => {
+    const peer = makePeer("host", { gameState: waitingOnlineGame() });
+    mocks.usePeerRoom.mockReturnValue(peer);
+
+    render(
+      <OnlineGameSurface
+        config={{
+          ...config,
+          onlineAction: "create",
+          resumeRole: "host",
+          opponentName: "House",
+          opponentShape: SymbolShape.STAR,
+          opponentColor: Color.PURPLE,
+        }}
+        onExit={vi.fn()}
+      />,
+    );
+
+    expect(screen.queryByRole("group", { name: /House/ })).toBeNull();
+  });
+
+  it("keeps the resumed opponent identity while rewriting the pre-sync session", () => {
+    const peer = makePeer("guest", {
+      hostSymbol: null,
+      guestSymbol: PlayerSymbol.O,
+      gameState: waitingOnlineGame(),
+    });
+    mocks.usePeerRoom.mockReturnValue(peer);
+
+    render(
+      <OnlineGameSurface
+        config={{
+          ...config,
+          resumeRole: "guest",
+          opponentName: "House",
+          opponentShape: SymbolShape.STAR,
+          opponentColor: Color.PURPLE,
+        }}
+        onExit={vi.fn()}
+      />,
+    );
+
+    expect(readOnlineSession()).toMatchObject({
+      opponentName: "House",
+      opponentShape: SymbolShape.STAR,
+    });
+  });
+
   it("writes the session once the room has an id and a role", () => {
     mocks.usePeerRoom.mockReturnValue(makePeer("guest"));
 
@@ -246,6 +466,33 @@ describe("OnlineGameSurface reload resume", () => {
   it("stores the host's live name and shape in the guest session", () => {
     const base = liveGame();
     const peer = makePeer("guest", {
+      gameState: {
+        ...base,
+        players: {
+          ...base.players,
+          [PlayerSymbol.X]: {
+            ...base.players[PlayerSymbol.X],
+            username: "House",
+            shape: SymbolShape.STAR,
+          },
+        },
+      },
+    });
+    mocks.usePeerRoom.mockReturnValue(peer);
+
+    render(<OnlineGameSurface config={config} onExit={vi.fn()} />);
+
+    expect(readOnlineSession()).toMatchObject({
+      opponentName: "House",
+      opponentShape: SymbolShape.STAR,
+    });
+  });
+
+  it("infers the host record from the guest symbol when storing identity", () => {
+    const base = liveGame();
+    const peer = makePeer("guest", {
+      hostSymbol: null,
+      guestSymbol: PlayerSymbol.O,
       gameState: {
         ...base,
         players: {

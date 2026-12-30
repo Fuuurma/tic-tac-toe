@@ -12,6 +12,7 @@ import {
   localIsoDate,
   oppositeColor,
   type GameSetup,
+  type SymbolShape,
 } from "@/game/constants";
 
 import {
@@ -118,11 +119,17 @@ const SettingsSheet = lazy(() =>
 
 type View = "onboarding" | "lobby" | "game" | "replay";
 
-type RoundSetup = GameSetup & { seededMoves?: Move[] };
+type RoundSetup = GameSetup & {
+  seededMoves?: Move[];
+  resumedOpponentIdentity?: {
+    username?: string;
+    shape?: SymbolShape;
+  };
+};
 
 const NO_RECORD_STATE = freshGameState();
 
-function resumedGameSetup(session: OnlineSession): GameSetup {
+function resumedGameSetup(session: OnlineSession): RoundSetup {
   return {
     displayName: session.displayName,
     color: session.color,
@@ -135,6 +142,10 @@ function resumedGameSetup(session: OnlineSession): GameSetup {
     aiDifficulty: AI_Difficulty.NORMAL,
     opponentName: session.opponentName ?? t("lobby.defaultAI"),
     opponentType: PlayerTypes.HUMAN,
+    resumedOpponentIdentity: {
+      username: session.opponentName,
+      shape: session.opponentShape,
+    },
     onlineRoomId: session.roomId,
     onlineAction: session.onlineAction,
     resumeRole: session.role,
@@ -485,6 +496,13 @@ function GameView({
         onlineRoomId: config.onlineRoomId,
         onlineAction: config.onlineAction,
         resumeRole: config.resumeRole,
+        ...(config.resumeRole === "guest"
+          ? {
+              opponentName: config.resumedOpponentIdentity?.username,
+              opponentColor: config.opponentColor,
+              opponentShape: config.resumedOpponentIdentity?.shape,
+            }
+          : {}),
       }}
       onExit={onExit}
     />

@@ -25,6 +25,7 @@ import {
   type TurnAction,
   type GameVariant,
   GameVariants,
+  oppositeSymbol,
 } from "@/game/constants";
 import { COPY_FLASH_MS, GameStatus } from "@/game/constants";
 import { Board } from "./board";
@@ -63,6 +64,7 @@ import {
   readOnlineSessionResultRecorded,
   refreshOnlineSession,
   writeOnlineSession,
+  type OnlineSession,
 } from "@/lib/onlineSession";
 import {
   clearHostSnapshot,
@@ -71,7 +73,7 @@ import {
 } from "@/lib/hostSnapshot";
 import { statusMessageText } from "@/lib/room-protocol/messageI18n";
 import { selectionClick, selectionInteraction, selectionKey as selectionKeyFor, shiftTargets } from "@/lib/moveSelection";
-import {turnDurationOf , variantOf } from "@/game/logic";
+import { turnDurationOf, variantOf, type GameState } from "@/game/logic";
 import { Check as CheckIcon, Copy as CopyIcon, Link2 as LinkIcon } from "lucide";
 import { Loader2, Share2, Wifi } from "lucide-react";
 import { MorphIcon } from "morphicons/react";
@@ -90,6 +92,9 @@ interface OnlineGameSurfaceProps {
     onlineRoomId: string;
     onlineAction: TurnAction;
     resumeRole?: PeerSide;
+    opponentName?: string;
+    opponentColor?: Color;
+    opponentShape?: SymbolShape;
   };
   onExit: () => void;
 }
@@ -107,6 +112,21 @@ export function OnlineGameSurface({ config, onExit }: OnlineGameSurfaceProps) {
   });
   const isQuick = config.onlineAction === "quick";
   const isCreate = config.onlineAction === "create";
+  const opponentSeed = useMemo(
+    () =>
+      opponentIdentitySeedFor(
+        config.resumeRole,
+        config.opponentName,
+        config.opponentColor,
+        config.opponentShape,
+      ),
+    [
+      config.resumeRole,
+      config.opponentName,
+      config.opponentColor,
+      config.opponentShape,
+    ],
+  );
   const deviceOnline = useDeviceOnline();
   // Only the searching state needs the live count, and only Quick Match has
   // a searching state worth watching. `queue` says "still in line"; `status`
@@ -195,6 +215,7 @@ export function OnlineGameSurface({ config, onExit }: OnlineGameSurfaceProps) {
         color: config.color,
         playerShape: config.playerShape,
         resultRecorded,
+        ...opponentIdentitySessionFields(opponentSeed),
         ...opponentSessionFields(opponentPlayer),
       });
     },
@@ -205,6 +226,7 @@ export function OnlineGameSurface({ config, onExit }: OnlineGameSurfaceProps) {
       config.displayName,
       config.color,
       config.playerShape,
+      opponentSeed,
       opponentPlayer,
     ],
   );
@@ -477,6 +499,7 @@ export function OnlineGameSurface({ config, onExit }: OnlineGameSurfaceProps) {
           onlineAction={config.onlineAction}
           stats={gameStats.stats}
           overlaysPaused={overlaysPaused}
+          opponentSeed={opponentSeed}
           onOpenSettings={() => setPreferencesOpen(true)}
           onEditIdentity={openSettings}
           onPauseChange={setPanelPaused}
@@ -605,9 +628,13 @@ function hostPlayerFor(state: PeerRoomState) {
 }
 
 function guestOpponentPlayer(state: PeerRoomState) {
-  return state.role === "guest" && state.hostSymbol !== null
-    ? state.gameState.players[state.hostSymbol]
-    : null;
+  if (state.role !== "guest") return null;
+  const hostSymbol =
+    state.hostSymbol ??
+    (state.guestSymbol === null ? null : oppositeSymbol(state.guestSymbol));
+  if (hostSymbol === null) return null;
+  const player = state.gameState.players[hostSymbol];
+  return player.username === "" ? null : player;
 }
 
 // Online rematch is terminal-only: requestRematch no-ops mid-game for both
@@ -671,11 +698,76 @@ function onlineSurfacePaused(peer: PeerRoom, overlaysPaused: boolean): boolean {
   return peer.paused || peer.hostPaused || overlaysPaused;
 }
 
+type OpponentIdentitySeed = {
+  username?: string;
+  color?: Color;
+  shape?: SymbolShape;
+};
+
+function opponentIdentitySeedFor(
+  resumeRole: PeerSide | undefined,
+  username: string | undefined,
+  color: Color | undefined,
+  shape: SymbolShape | undefined,
+): OpponentIdentitySeed | null {
+  if (resumeRole !== "guest") return null;
+  if (username === undefined && shape === undefined) {
+    return null;
+  }
+  return { username, color, shape };
+}
+
+function opponentIdentitySessionFields(
+  opponentSeed: OpponentIdentitySeed | null,
+): Pick<OnlineSession, "opponentName" | "opponentShape"> {
+  if (opponentSeed === null) return {};
+  return {
+    ...(opponentSeed.username === undefined
+      ? {}
+      : { opponentName: opponentSeed.username }),
+    ...(opponentSeed.shape === undefined
+      ? {}
+      : { opponentShape: opponentSeed.shape }),
+  };
+}
+
+function hasPlayerNames(gameState: GameState): boolean {
+  return Object.values(gameState.players).some((player) => player.username !== "");
+}
+
+function displayGameState(
+  state: PeerRoomState,
+  opponentSeed: OpponentIdentitySeed | null,
+  syncedPlayersSeen: boolean,
+): GameState {
+  const gameState = state.gameState;
+  if (opponentSeed === null || syncedPlayersSeen) return gameState;
+  const opponentSymbol =
+    state.hostSymbol ??
+    (state.guestSymbol === null
+      ? PlayerSymbol.O
+      : oppositeSymbol(state.guestSymbol));
+  const opponent = gameState.players[opponentSymbol];
+  return {
+    ...gameState,
+    players: {
+      ...gameState.players,
+      [opponentSymbol]: {
+        ...opponent,
+        username: opponentSeed.username ?? opponent.username,
+        color: opponentSeed.color ?? opponent.color,
+        shape: opponentSeed.shape ?? opponent.shape,
+      },
+    },
+  };
+}
+
 function OnlineGameArea({
   peer,
   onlineAction,
   stats,
   overlaysPaused,
+  opponentSeed,
   onOpenSettings,
   onEditIdentity,
   onPauseChange,
@@ -685,12 +777,27 @@ function OnlineGameArea({
   onlineAction: TurnAction;
   stats: GameStats;
   overlaysPaused: boolean;
+  opponentSeed: OpponentIdentitySeed | null;
   onOpenSettings: () => void;
   onEditIdentity: () => void;
   onPauseChange: (paused: boolean) => void;
   onExit: () => void;
 }) {
-  const gameState = peer.state.gameState;
+  const [syncedPlayersRoomId, setSyncedPlayersRoomId] = useState<string | null>(null);
+  const playersSyncedNow = hasPlayerNames(peer.state.gameState);
+  if (
+    opponentSeed !== null &&
+    playersSyncedNow &&
+    syncedPlayersRoomId !== peer.state.roomId
+  ) {
+    setSyncedPlayersRoomId(peer.state.roomId);
+  }
+  const syncedPlayersSeen =
+    playersSyncedNow || syncedPlayersRoomId === peer.state.roomId;
+  const gameState = useMemo(
+    () => displayGameState(peer.state, opponentSeed, syncedPlayersSeen),
+    [peer.state, opponentSeed, syncedPlayersSeen],
+  );
   const localSymbol = localPlayerSymbol(peer.state);
   const paused = onlineSurfacePaused(peer, overlaysPaused);
   const [selection, setSelection] = useState<{ key: string; from: number | null }>({
@@ -792,17 +899,17 @@ function OnlineGameArea({
   // cells once a second for nothing.
   const boardColors = useMemo(
     () => ({
-      [PlayerSymbol.X]: peer.state.gameState.players[PlayerSymbol.X].color,
-      [PlayerSymbol.O]: peer.state.gameState.players[PlayerSymbol.O].color,
+      [PlayerSymbol.X]: gameState.players[PlayerSymbol.X].color,
+      [PlayerSymbol.O]: gameState.players[PlayerSymbol.O].color,
     }),
-    [peer.state.gameState.players],
+    [gameState.players],
   );
   const boardShapes = useMemo(
     () => ({
-      [PlayerSymbol.X]: peer.state.gameState.players[PlayerSymbol.X].shape,
-      [PlayerSymbol.O]: peer.state.gameState.players[PlayerSymbol.O].shape,
+      [PlayerSymbol.X]: gameState.players[PlayerSymbol.X].shape,
+      [PlayerSymbol.O]: gameState.players[PlayerSymbol.O].shape,
     }),
-    [peer.state.gameState.players],
+    [gameState.players],
   );
 
   return (
@@ -810,7 +917,7 @@ function OnlineGameArea({
       <SocialReactions ready={peer.state.status === "connected"} reaction={peer.reaction} send={peer.sendReaction} />
       <PlayersPanel
         moves={peer.state.roundMoves}
-        gameState={peer.state.gameState}
+        gameState={gameState}
         stats={stats}
         message={message}
         gameMode={GameModes.ONLINE}
@@ -832,16 +939,16 @@ function OnlineGameArea({
         <SeriesScore
           series={peer.state.series}
           role={peer.state.role}
-          gameState={peer.state.gameState}
+          gameState={gameState}
           hostSymbol={peer.state.hostSymbol}
           guestSymbol={peer.state.guestSymbol}
         />
         <Board
-          board={peer.state.gameState.board}
+          board={gameState.board}
           colors={boardColors}
           shapes={boardShapes}
-          winningCombination={peer.state.gameState.winningCombination}
-          nextToRemove={peer.state.gameState.nextToRemove}
+          winningCombination={gameState.winningCombination}
+          nextToRemove={gameState.nextToRemove}
           previewPlayer={preview.player}
           previewColor={preview.color}
           previewShape={preview.shape}
@@ -850,7 +957,7 @@ function OnlineGameArea({
           selectableIndices={selectableIndices}
           selectedIndex={selectedFrom}
           targetIndices={targetIndices}
-          targetsAreSlides={variantOf(peer.state.gameState) === GameVariants.SLIDE}
+          targetsAreSlides={variantOf(gameState) === GameVariants.SLIDE}
           onCancelSelection={cancelSelection}
           showVanish
           onCellClick={handleCellClick}
