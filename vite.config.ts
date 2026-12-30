@@ -4,6 +4,7 @@ import tailwindcss from "@tailwindcss/vite";
 import { createHash } from "node:crypto";
 import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { isPrecacheShellUrl } from "./scripts/precache-policy.mjs";
 
 const VENDOR_CHUNKS: Record<string, string> = {
   react: "react-vendor",
@@ -28,18 +29,12 @@ function walkStaticFiles(root: string, prefix: string, out: Map<string, number>)
       walkStaticFiles(full, `${prefix}${entry.name}/`, out);
     } else if (!SW_IGNORED_FILES.has(entry.name)) {
       const resource = entry.name === "index.html" ? "" : entry.name;
-      out.set(`/${prefix}${resource}`, statSync(full).size);
+      const urlPath = `/${prefix}${resource}`;
+      if (isPrecacheShellUrl(urlPath)) out.set(urlPath, statSync(full).size);
     }
   }
 }
 
-/* Emits dist/sw.js: the hand-written worker in scripts/service-worker.js
- * with its precache manifest replaced by every URL the build can serve —
- * bundle output under dist/ plus the static files Vite copies verbatim from
- * public/ (walked from the source because the copy can land after plugin
- * closeBundle hooks; deduped by URL either way). The cache name hashes the
- * file list so a new deploy gets a fresh shell cache and activate can drop
- * the old one without ever serving a shell whose chunks are gone. */
 function pwaServiceWorker(): Plugin {
   return {
     name: "ttt:pwa-service-worker",

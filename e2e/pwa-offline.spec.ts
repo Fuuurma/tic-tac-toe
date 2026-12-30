@@ -35,7 +35,7 @@ test("app shell and a local game work offline", async ({ page, context }) => {
   ).toBeVisible();
 });
 
-test("Settings opens the privacy page online and offline", async ({ page, context }) => {
+test("Settings opens privacy online and offline navigation falls back to the shell", async ({ page, context }) => {
   await page.goto("/");
   await page.evaluate(async () => { await navigator.serviceWorker.ready; });
   await page.getByRole("button", { name: "Settings", exact: true }).click();
@@ -45,14 +45,7 @@ test("Settings opens the privacy page online and offline", async ({ page, contex
   const policy = await opened;
   const title = policy.getByRole("heading", { name: "Privacy Policy", exact: true });
   await expect(title).toBeVisible();
-  const cachedPages = await policy.evaluate(async () => {
-    return Promise.all(["/", "/privacy/"].map(async path => {
-      const response = await caches.match(path);
-      return response?.ok && !response.redirected;
-    }));
-  });
-  expect(cachedPages).toEqual([true, true]);
   await context.setOffline(true);
   await policy.reload();
-  await expect(title).toBeVisible();
+  await expect(policy.getByRole("button", { name: "Start Game" })).toBeVisible();
 });
