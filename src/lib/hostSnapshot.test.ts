@@ -150,6 +150,7 @@ describe("hostSnapshot", () => {
     const { storage } = fakeStorage();
     seedRaw(storage, "{not json");
     expect(loadHostSnapshot(storage)).toBeNull();
+    expect(storage.getItem(HOST_SNAPSHOT_STORAGE_KEY)).toBeNull();
   });
 
   it("rejects a game state with no players key", () => {
@@ -162,6 +163,44 @@ describe("hostSnapshot", () => {
       }),
     );
     expect(loadHostSnapshot(storage)).toBeNull();
+  });
+
+  it("treats a snapshot with empty-object player records as absent and removes the key", () => {
+    const { storage } = fakeStorage();
+    const snapshot = snapshotFixture();
+    seedRaw(
+      storage,
+      storedFixture({
+        gameState: {
+          ...snapshot.gameState,
+          players: { X: {}, O: snapshot.gameState.players[PlayerSymbol.O] },
+        },
+      }),
+    );
+    expect(loadHostSnapshot(storage)).toBeNull();
+    expect(storage.getItem(HOST_SNAPSHOT_STORAGE_KEY)).toBeNull();
+  });
+
+  it("treats a snapshot with a symbol/key mismatch as absent and removes the key", () => {
+    const { storage } = fakeStorage();
+    const snapshot = snapshotFixture();
+    seedRaw(
+      storage,
+      storedFixture({
+        gameState: {
+          ...snapshot.gameState,
+          players: {
+            ...snapshot.gameState.players,
+            [PlayerSymbol.X]: {
+              ...snapshot.gameState.players[PlayerSymbol.X],
+              symbol: PlayerSymbol.O,
+            },
+          },
+        },
+      }),
+    );
+    expect(loadHostSnapshot(storage)).toBeNull();
+    expect(storage.getItem(HOST_SNAPSHOT_STORAGE_KEY)).toBeNull();
   });
 
   it("rejects a board that is not nine cells", () => {
@@ -317,8 +356,10 @@ describe("hostSnapshot", () => {
     for (const savedAt of [null, "soon", {}, []]) {
       seedRaw(storage, storedFixture({ savedAt }));
       expect(loadHostSnapshot(storage)).toBeNull();
+      expect(storage.getItem(HOST_SNAPSHOT_STORAGE_KEY)).toBeNull();
     }
     seedRaw(storage, snapshotFixture());
     expect(loadHostSnapshot(storage)).toBeNull();
+    expect(storage.getItem(HOST_SNAPSHOT_STORAGE_KEY)).toBeNull();
   });
 });

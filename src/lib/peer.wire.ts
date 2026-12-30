@@ -276,7 +276,7 @@ const isOptional = <T>(
 const isBoardCell = (value: unknown): boolean =>
   value === null || isPlayerSymbol(value);
 
-const isPlayerConfig = (value: unknown, symbol: PlayerSymbol): boolean => {
+export const isPlayerConfig = (value: unknown, symbol: PlayerSymbol): boolean => {
   if (!value || typeof value !== "object") return false;
   const p = value as Record<string, unknown>;
   if (!isBoundedDisplayName(p.username)) return false;

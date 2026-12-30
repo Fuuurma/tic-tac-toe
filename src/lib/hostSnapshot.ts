@@ -1,5 +1,5 @@
 import { GAME_RULES, GameStatus, PlayerSymbol } from "@/game/constants";
-import { validRoundMoves } from "@/lib/peer.wire";
+import { isPlayerConfig, validRoundMoves } from "@/lib/peer.wire";
 import type { GameState, Move } from "@/game/logic";
 import { ROOM_ID_PATTERN } from "@/lib/roomId";
 import { getBrowserStorage } from "@/lib/storage";
@@ -31,16 +31,12 @@ const isGameStatusValue = (value: unknown): value is GameStatus =>
   value === GameStatus.ACTIVE ||
   value === GameStatus.COMPLETED;
 
-const hasBothPlayers = (value: unknown): boolean => {
+const hasValidPlayers = (value: unknown): boolean => {
   if (!value || typeof value !== "object") return false;
   const players = value as Record<string, unknown>;
-  const x = players[PlayerSymbol.X];
-  const o = players[PlayerSymbol.O];
   return (
-    typeof x === "object" &&
-    x !== null &&
-    typeof o === "object" &&
-    o !== null
+    isPlayerConfig(players[PlayerSymbol.X], PlayerSymbol.X) &&
+    isPlayerConfig(players[PlayerSymbol.O], PlayerSymbol.O)
   );
 };
 
@@ -72,7 +68,7 @@ const isHostSnapshot = (value: unknown): value is StoredHostSnapshot => {
     return false;
   }
   if (!isGameStatusValue(state.gameStatus)) return false;
-  return hasBothPlayers(state.players) && validRoundMoves(snapshot.roundMoves, state.moveCount);
+  return hasValidPlayers(state.players) && validRoundMoves(snapshot.roundMoves, state.moveCount);
 };
 
 export function saveHostSnapshot(
@@ -94,13 +90,24 @@ export function loadHostSnapshot(
   storage: Storage | null = getBrowserStorage(),
 ): HostSnapshot | null {
   if (!storage) return null;
-  let raw: unknown;
+  let rawText: string | null;
   try {
-    raw = JSON.parse(storage.getItem(HOST_SNAPSHOT_STORAGE_KEY) ?? "null");
+    rawText = storage.getItem(HOST_SNAPSHOT_STORAGE_KEY);
   } catch {
     return null;
   }
-  if (!isHostSnapshot(raw)) return null;
+  if (rawText === null) return null;
+  let raw: unknown;
+  try {
+    raw = JSON.parse(rawText);
+  } catch {
+    clearHostSnapshot(storage);
+    return null;
+  }
+  if (!isHostSnapshot(raw)) {
+    clearHostSnapshot(storage);
+    return null;
+  }
   if (Math.abs(Date.now() - raw.savedAt) > HOST_SNAPSHOT_RESUME_MS) {
     clearHostSnapshot(storage);
     return null;
