@@ -97,12 +97,10 @@ describe("readOnlineSession", () => {
     ["a null name", { opponentName: null }],
     ["an unknown shape", { opponentShape: "hexagon" }],
     ["a null shape", { opponentShape: null }],
-  ])("reads null when a stored opponent field is invalid (%s)", (_label, overrides) => {
-    expect(
-      readOnlineSession(
-        new MemoryStorage({ [ONLINE_SESSION_KEY]: raw(overrides) }),
-      ),
-    ).toBeNull();
+  ])("reads null and removes the record when a stored opponent field is invalid (%s)", (_label, overrides) => {
+    const storage = new MemoryStorage({ [ONLINE_SESSION_KEY]: raw(overrides) });
+    expect(readOnlineSession(storage)).toBeNull();
+    expect(storage.getItem(ONLINE_SESSION_KEY)).toBeNull();
   });
 
   it("stores the version, the facts and the resume stamp, and nothing else", () => {
@@ -129,30 +127,28 @@ describe("readOnlineSession", () => {
     expect(stored).not.toHaveProperty("reconnectToken");
   });
 
-  it("reads null for malformed JSON", () => {
-    expect(
-      readOnlineSession(new MemoryStorage({ [ONLINE_SESSION_KEY]: "{not json" })),
-    ).toBeNull();
+  it("reads null for malformed JSON and removes the unusable record", () => {
+    const storage = new MemoryStorage({ [ONLINE_SESSION_KEY]: "{not json" });
+    expect(readOnlineSession(storage)).toBeNull();
+    expect(storage.getItem(ONLINE_SESSION_KEY)).toBeNull();
   });
 
-  it("reads null for a wrong version", () => {
-    expect(
-      readOnlineSession(new MemoryStorage({ [ONLINE_SESSION_KEY]: raw({ version: 99 }) })),
-    ).toBeNull();
+  it("reads null for a wrong version and removes the unusable record", () => {
+    const storage = new MemoryStorage({ [ONLINE_SESSION_KEY]: raw({ version: 99 }) });
+    expect(readOnlineSession(storage)).toBeNull();
+    expect(storage.getItem(ONLINE_SESSION_KEY)).toBeNull();
   });
 
-  it("reads null for a missing version", () => {
+  it("reads null for a missing version and removes the unusable record", () => {
     const { version: _version, ...withoutVersion } = session;
-    expect(
-      readOnlineSession(
-        new MemoryStorage({
-          [ONLINE_SESSION_KEY]: JSON.stringify({
-            ...withoutVersion,
-            savedAt: Date.now(),
-          }),
-        }),
-      ),
-    ).toBeNull();
+    const storage = new MemoryStorage({
+      [ONLINE_SESSION_KEY]: JSON.stringify({
+        ...withoutVersion,
+        savedAt: Date.now(),
+      }),
+    });
+    expect(readOnlineSession(storage)).toBeNull();
+    expect(storage.getItem(ONLINE_SESSION_KEY)).toBeNull();
   });
 
   it.each([
@@ -163,63 +159,55 @@ describe("readOnlineSession", () => {
     "color",
     "playerShape",
     "resultRecorded",
-  ])("reads null when %s is missing", (field) => {
+  ])("reads null and removes the record when %s is missing", (field) => {
     const record: Record<string, unknown> = { ...session, savedAt: Date.now() };
     delete record[field];
-    expect(
-      readOnlineSession(
-        new MemoryStorage({ [ONLINE_SESSION_KEY]: JSON.stringify(record) }),
-      ),
-    ).toBeNull();
+    const storage = new MemoryStorage({
+      [ONLINE_SESSION_KEY]: JSON.stringify(record),
+    });
+    expect(readOnlineSession(storage)).toBeNull();
+    expect(storage.getItem(ONLINE_SESSION_KEY)).toBeNull();
   });
 
   it.each(["has space", "ab", "", "room/42"])(
-    "reads null for the invalid room id %j",
+    "reads null and removes the record for the invalid room id %j",
     (roomId) => {
-      expect(
-        readOnlineSession(new MemoryStorage({ [ONLINE_SESSION_KEY]: raw({ roomId }) })),
-      ).toBeNull();
+      const storage = new MemoryStorage({ [ONLINE_SESSION_KEY]: raw({ roomId }) });
+      expect(readOnlineSession(storage)).toBeNull();
+      expect(storage.getItem(ONLINE_SESSION_KEY)).toBeNull();
     },
   );
 
-  it("reads null for an unknown role", () => {
-    expect(
-      readOnlineSession(
-        new MemoryStorage({ [ONLINE_SESSION_KEY]: raw({ role: "spectator" }) }),
-      ),
-    ).toBeNull();
+  it("reads null and removes the record for an unknown role", () => {
+    const storage = new MemoryStorage({ [ONLINE_SESSION_KEY]: raw({ role: "spectator" }) });
+    expect(readOnlineSession(storage)).toBeNull();
+    expect(storage.getItem(ONLINE_SESSION_KEY)).toBeNull();
   });
 
-  it("reads null for an unknown action", () => {
-    expect(
-      readOnlineSession(
-        new MemoryStorage({ [ONLINE_SESSION_KEY]: raw({ onlineAction: "duel" }) }),
-      ),
-    ).toBeNull();
+  it("reads null and removes the record for an unknown action", () => {
+    const storage = new MemoryStorage({ [ONLINE_SESSION_KEY]: raw({ onlineAction: "duel" }) });
+    expect(readOnlineSession(storage)).toBeNull();
+    expect(storage.getItem(ONLINE_SESSION_KEY)).toBeNull();
   });
 
-  it("reads null for an unknown colour", () => {
-    expect(
-      readOnlineSession(
-        new MemoryStorage({ [ONLINE_SESSION_KEY]: raw({ color: "chartreuse" }) }),
-      ),
-    ).toBeNull();
+  it("reads null and removes the record for an unknown colour", () => {
+    const storage = new MemoryStorage({ [ONLINE_SESSION_KEY]: raw({ color: "chartreuse" }) });
+    expect(readOnlineSession(storage)).toBeNull();
+    expect(storage.getItem(ONLINE_SESSION_KEY)).toBeNull();
   });
 
-  it("reads null for an unknown shape", () => {
-    expect(
-      readOnlineSession(
-        new MemoryStorage({ [ONLINE_SESSION_KEY]: raw({ playerShape: "hexagon" }) }),
-      ),
-    ).toBeNull();
+  it("reads null and removes the record for an unknown shape", () => {
+    const storage = new MemoryStorage({ [ONLINE_SESSION_KEY]: raw({ playerShape: "hexagon" }) });
+    expect(readOnlineSession(storage)).toBeNull();
+    expect(storage.getItem(ONLINE_SESSION_KEY)).toBeNull();
   });
 
-  it("reads null when the recorded-result flag is not a boolean", () => {
-    expect(
-      readOnlineSession(
-        new MemoryStorage({ [ONLINE_SESSION_KEY]: raw({ resultRecorded: "yes" }) }),
-      ),
-    ).toBeNull();
+  it("reads null and removes the record when the recorded-result flag is not a boolean", () => {
+    const storage = new MemoryStorage({
+      [ONLINE_SESSION_KEY]: raw({ resultRecorded: "yes" }),
+    });
+    expect(readOnlineSession(storage)).toBeNull();
+    expect(storage.getItem(ONLINE_SESSION_KEY)).toBeNull();
   });
 
   it.each([
@@ -228,12 +216,10 @@ describe("readOnlineSession", () => {
     ["collapsed space", "Ada  Lovelace"],
     ["too short", "A"],
     ["too long", "A".repeat(21)],
-  ])("reads null for a non-canonical display name (%s)", (_label, displayName) => {
-    expect(
-      readOnlineSession(
-        new MemoryStorage({ [ONLINE_SESSION_KEY]: raw({ displayName }) }),
-      ),
-    ).toBeNull();
+  ])("reads null and removes the record for a non-canonical display name (%s)", (_label, displayName) => {
+    const storage = new MemoryStorage({ [ONLINE_SESSION_KEY]: raw({ displayName }) });
+    expect(readOnlineSession(storage)).toBeNull();
+    expect(storage.getItem(ONLINE_SESSION_KEY)).toBeNull();
   });
 
   it("reads null when storage throws", () => {
@@ -243,6 +229,31 @@ describe("readOnlineSession", () => {
       },
     } as unknown as Storage;
     expect(readOnlineSession(storage)).toBeNull();
+  });
+
+  it("reads null for an absent key without attempting removal", () => {
+    let removed = 0;
+    const storage = {
+      getItem: () => null,
+      removeItem: () => {
+        removed += 1;
+      },
+    } as unknown as Storage;
+    expect(readOnlineSession(storage)).toBeNull();
+    expect(removed).toBe(0);
+  });
+
+  it("removes an unusable record once and still returns null when removal throws", () => {
+    let removed = 0;
+    const storage = {
+      getItem: () => "{not json",
+      removeItem: () => {
+        removed += 1;
+        throw new Error("SecurityError");
+      },
+    } as unknown as Storage;
+    expect(readOnlineSession(storage)).toBeNull();
+    expect(removed).toBe(1);
   });
 
   it("reads null and removes the record once savedAt leaves the resume window", () => {
@@ -288,22 +299,20 @@ describe("readOnlineSession", () => {
     }
   });
 
-  it("reads null when the record has no savedAt", () => {
-    expect(
-      readOnlineSession(
-        new MemoryStorage({ [ONLINE_SESSION_KEY]: JSON.stringify(session) }),
-      ),
-    ).toBeNull();
+  it("reads null and removes the record when the record has no savedAt", () => {
+    const storage = new MemoryStorage({
+      [ONLINE_SESSION_KEY]: JSON.stringify(session),
+    });
+    expect(readOnlineSession(storage)).toBeNull();
+    expect(storage.getItem(ONLINE_SESSION_KEY)).toBeNull();
   });
 
   it.each([["a string", "yes"], ["null", null], ["an object", {}]])(
-    "reads null when savedAt is %s",
+    "reads null and removes the record when savedAt is %s",
     (_label, savedAt) => {
-      expect(
-        readOnlineSession(
-          new MemoryStorage({ [ONLINE_SESSION_KEY]: raw({ savedAt }) }),
-        ),
-      ).toBeNull();
+      const storage = new MemoryStorage({ [ONLINE_SESSION_KEY]: raw({ savedAt }) });
+      expect(readOnlineSession(storage)).toBeNull();
+      expect(storage.getItem(ONLINE_SESSION_KEY)).toBeNull();
     },
   );
 

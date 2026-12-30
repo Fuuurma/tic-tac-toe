@@ -65,25 +65,43 @@ function isOnlineSession(value: unknown): value is OnlineSession {
   );
 }
 
+function removeStoredOnlineSession(storage: Storage): void {
+  try {
+    storage.removeItem(ONLINE_SESSION_KEY);
+  } catch {
+    return;
+  }
+}
+
 export function readOnlineSession(
   storage: Storage | null = getBrowserStorage(),
 ): OnlineSession | null {
   if (!storage) return null;
-  let raw: unknown;
+  let stored: string | null;
   try {
-    raw = JSON.parse(storage.getItem(ONLINE_SESSION_KEY) ?? "null");
+    stored = storage.getItem(ONLINE_SESSION_KEY);
   } catch {
     return null;
   }
+  if (stored === null) return null;
+  let raw: unknown;
+  try {
+    raw = JSON.parse(stored);
+  } catch {
+    removeStoredOnlineSession(storage);
+    return null;
+  }
   const savedAt = isRecord(raw) ? raw.savedAt : undefined;
-  if (!isOnlineSession(raw)) return null;
-  if (typeof savedAt !== "number" || !Number.isFinite(savedAt)) return null;
+  if (!isOnlineSession(raw)) {
+    removeStoredOnlineSession(storage);
+    return null;
+  }
+  if (typeof savedAt !== "number" || !Number.isFinite(savedAt)) {
+    removeStoredOnlineSession(storage);
+    return null;
+  }
   if (Math.abs(Date.now() - savedAt) > ONLINE_SESSION_RESUME_MS) {
-    try {
-      storage.removeItem(ONLINE_SESSION_KEY);
-    } catch {
-      return null;
-    }
+    removeStoredOnlineSession(storage);
     return null;
   }
   return {
