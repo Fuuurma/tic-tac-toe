@@ -39,7 +39,7 @@ import type { OpponentSettings, SettingsTab } from "@/components/lobby/lobbyForm
 import type { PlayerSettings } from "@/game/constants";
 import { setUpdatePromptGameActive } from "@/components/updatePromptStore";
 import { useLocalGame } from "@/hooks/useLocalGame";
-import { requestSolutions } from "@/lib/solverClient";
+import { idlePrefetchVariants, requestSolutions } from "@/lib/solverClient";
 import { useSolverReady } from "@/hooks/useSolverReady";
 import { readChallengeBest, writeChallengeBest } from "@/lib/challengeBest";
 import {
@@ -282,16 +282,17 @@ export default function App() {
     return () => setUpdatePromptGameActive(false);
   }, [view]);
 
+  const resumingOnline = resumedSession !== null || resumedHostRoute !== null;
+
   useEffect(() => {
-    const kick = () =>
-      requestSolutions([GameVariants.VANISH, GameVariants.MOVE, GameVariants.SLIDE]);
+    const kick = () => requestSolutions(idlePrefetchVariants({ resumingOnline }));
     if (typeof requestIdleCallback === "function") {
       const id = requestIdleCallback(kick);
       return () => cancelIdleCallback(id);
     }
     const id = window.setTimeout(kick, 0);
     return () => window.clearTimeout(id);
-  }, []);
+  }, [resumingOnline]);
 
   const handleStart = (payload: LobbyFormPayload) => {
     // `LobbyFormPayload` IS `GameSetup`, so there is nothing to copy across —

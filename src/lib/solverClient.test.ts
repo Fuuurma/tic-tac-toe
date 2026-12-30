@@ -2,7 +2,12 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { Color, GameModes, GameVariants } from "@/game/constants";
 import { createInitialGameState } from "@/game/logic";
 import { buildTables, installSolution, readySolution, solve } from "@/game/solver";
-import { installWorkerMessage, requestSolutions, subscribeSolverReady } from "./solverClient";
+import {
+  idlePrefetchVariants,
+  installWorkerMessage,
+  requestSolutions,
+  subscribeSolverReady,
+} from "./solverClient";
 
 interface StubWorker {
   onmessage: ((event: unknown) => void) | null;
@@ -44,6 +49,14 @@ describe("solverClient", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     vi.resetModules();
+  });
+
+  it("idlePrefetchVariants prefetches only VANISH when not resuming online", () => {
+    expect(idlePrefetchVariants({ resumingOnline: false })).toEqual([GameVariants.VANISH]);
+  });
+
+  it("idlePrefetchVariants prefetches nothing while resuming online", () => {
+    expect(idlePrefetchVariants({ resumingOnline: true })).toEqual([]);
   });
 
   it("requestSolutions is a no-op without Worker support", () => {

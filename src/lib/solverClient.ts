@@ -1,4 +1,4 @@
-import type { GameVariant } from "@/game/constants";
+import { GameVariants, type GameVariant } from "@/game/constants";
 import {
   installSolution,
   readySolution,
@@ -27,6 +27,9 @@ export const installWorkerMessage = (variant: GameVariant, tables: SolverTables)
   inFlight.delete(variant);
   notify();
 };
+
+export const idlePrefetchVariants = (options: { resumingOnline: boolean }): GameVariant[] =>
+  options.resumingOnline ? [] : [GameVariants.VANISH];
 
 export const requestSolutions = (variants: readonly GameVariant[]): void => {
   if (typeof Worker === "undefined") return;
