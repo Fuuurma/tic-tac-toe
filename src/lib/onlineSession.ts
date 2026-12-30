@@ -93,24 +93,50 @@ export function readOnlineSession(
   };
 }
 
+const storedRecord = (session: OnlineSession, savedAt: number) => ({
+  version: ONLINE_SESSION_VERSION,
+  roomId: session.roomId,
+  role: session.role,
+  onlineAction: session.onlineAction,
+  displayName: session.displayName,
+  color: session.color,
+  playerShape: session.playerShape,
+  resultRecorded: session.resultRecorded,
+  savedAt,
+});
+
 export function writeOnlineSession(
   session: OnlineSession,
   storage: Storage | null = getBrowserStorage(),
 ): boolean {
   if (!storage || !isOnlineSession(session)) return false;
-  const record = {
-    version: ONLINE_SESSION_VERSION,
-    roomId: session.roomId,
-    role: session.role,
-    onlineAction: session.onlineAction,
-    displayName: session.displayName,
-    color: session.color,
-    playerShape: session.playerShape,
-    resultRecorded: session.resultRecorded,
-    savedAt: Date.now(),
-  };
   try {
-    storage.setItem(ONLINE_SESSION_KEY, JSON.stringify(record));
+    storage.setItem(
+      ONLINE_SESSION_KEY,
+      JSON.stringify(storedRecord(session, Date.now())),
+    );
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function refreshOnlineSession(
+  storage: Storage | null = getBrowserStorage(),
+): boolean {
+  if (!storage) return false;
+  let raw: unknown;
+  try {
+    raw = JSON.parse(storage.getItem(ONLINE_SESSION_KEY) ?? "null");
+  } catch {
+    return false;
+  }
+  if (!isOnlineSession(raw)) return false;
+  try {
+    storage.setItem(
+      ONLINE_SESSION_KEY,
+      JSON.stringify(storedRecord(raw, Date.now())),
+    );
     return true;
   } catch {
     return false;

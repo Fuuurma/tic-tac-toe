@@ -7,6 +7,7 @@ import {
   clearOnlineSession,
   readOnlineSession,
   readOnlineSessionResultRecorded,
+  refreshOnlineSession,
   writeOnlineSession,
   type OnlineSession,
 } from "./onlineSession";
@@ -326,6 +327,48 @@ describe("writeOnlineSession", () => {
 
   it("returns false with no storage at all", () => {
     expect(writeOnlineSession(session, null)).toBe(false);
+  });
+});
+
+describe("refreshOnlineSession", () => {
+  it("re-stamps a stored session so it stays inside the resume window", () => {
+    const savedAt = Date.now() - ONLINE_SESSION_RESUME_MS - 5_000;
+    const storage = new MemoryStorage({
+      [ONLINE_SESSION_KEY]: raw({ savedAt }),
+    });
+
+    expect(refreshOnlineSession(storage)).toBe(true);
+
+    const stored = JSON.parse(storage.getItem(ONLINE_SESSION_KEY) ?? "{}") as {
+      savedAt: number;
+    };
+    expect(stored.savedAt).toBeGreaterThan(savedAt);
+    expect(readOnlineSession(storage)).toEqual(session);
+  });
+
+  it("leaves an absent record absent", () => {
+    const storage = new MemoryStorage();
+    expect(refreshOnlineSession(storage)).toBe(false);
+    expect(storage.getItem(ONLINE_SESSION_KEY)).toBeNull();
+  });
+
+  it("rejects a corrupt record", () => {
+    const storage = new MemoryStorage({ [ONLINE_SESSION_KEY]: "{not json" });
+    expect(refreshOnlineSession(storage)).toBe(false);
+    expect(storage.getItem(ONLINE_SESSION_KEY)).toBe("{not json");
+  });
+
+  it("never throws when storage throws", () => {
+    const storage = {
+      getItem: () => {
+        throw new Error("SecurityError");
+      },
+    } as unknown as Storage;
+    expect(refreshOnlineSession(storage)).toBe(false);
+  });
+
+  it("returns false with no storage at all", () => {
+    expect(refreshOnlineSession(null)).toBe(false);
   });
 });
 

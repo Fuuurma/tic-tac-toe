@@ -59,6 +59,7 @@ import {
   clearOnlineSession,
   ONLINE_SESSION_VERSION,
   readOnlineSessionResultRecorded,
+  refreshOnlineSession,
   writeOnlineSession,
 } from "@/lib/onlineSession";
 import {
@@ -256,6 +257,9 @@ export function OnlineGameSurface({ config, onExit }: OnlineGameSurfaceProps) {
 
   const sessionStatus = peer.state.status;
   const sessionCanRetry = peer.state.canRetryReconnect;
+  const gameMoveCount = peer.state.gameState.moveCount;
+  const gameStatusValue = peer.state.gameState.gameStatus;
+  const sessionRoundMoves = peer.state.roundMoves;
   useEffect(() => {
     const terminal =
       sessionStatus === "error" ||
@@ -266,6 +270,23 @@ export function OnlineGameSurface({ config, onExit }: OnlineGameSurfaceProps) {
     }
     writeSession(resultRecordedRef.current);
   }, [sessionStatus, sessionCanRetry, writeSession, resultRecordedRef]);
+  useEffect(() => {
+    refreshOnlineSession();
+  }, [gameMoveCount, gameStatusValue, sessionRoundMoves, sessionRoomId, sessionRole]);
+  useEffect(() => {
+    const refresh = () => {
+      refreshOnlineSession();
+    };
+    const refreshWhenHidden = () => {
+      if (document.visibilityState === "hidden") refresh();
+    };
+    window.addEventListener("pagehide", refresh);
+    document.addEventListener("visibilitychange", refreshWhenHidden);
+    return () => {
+      window.removeEventListener("pagehide", refresh);
+      document.removeEventListener("visibilitychange", refreshWhenHidden);
+    };
+  }, []);
 
   useEffect(() => {
     if (

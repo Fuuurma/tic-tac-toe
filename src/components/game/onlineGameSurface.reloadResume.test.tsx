@@ -14,6 +14,7 @@ import {
 import type { PeerRoomState } from "@/hooks/usePeerRoom";
 import {
   ONLINE_SESSION_KEY,
+  ONLINE_SESSION_RESUME_MS,
   ONLINE_SESSION_VERSION,
   readOnlineSession,
   type OnlineSession,
@@ -147,6 +148,19 @@ const store = (session: OnlineSession): void => {
   );
 };
 
+const ageStoredSession = (): void => {
+  const stored = JSON.parse(
+    window.localStorage.getItem(ONLINE_SESSION_KEY) ?? "{}",
+  ) as Record<string, unknown>;
+  window.localStorage.setItem(
+    ONLINE_SESSION_KEY,
+    JSON.stringify({
+      ...stored,
+      savedAt: Date.now() - ONLINE_SESSION_RESUME_MS - 1_000,
+    }),
+  );
+};
+
 const hostSnapshotFixture = (roomId = "OLDROOM1"): HostSnapshot => ({
   version: 1,
   roomId,
@@ -163,6 +177,10 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  Object.defineProperty(document, "visibilityState", {
+    configurable: true,
+    value: "visible",
+  });
 });
 
 describe("OnlineGameSurface reload resume", () => {
@@ -195,6 +213,57 @@ describe("OnlineGameSurface reload resume", () => {
       color: Color.BLUE,
       playerShape: SymbolShape.X,
     });
+  });
+
+  it("refreshes the stored session while the round is live", () => {
+    const peer = makePeer("guest", { gameState: liveGame() });
+    mocks.usePeerRoom.mockReturnValue(peer);
+
+    const view = render(<OnlineGameSurface config={config} onExit={vi.fn()} />);
+    ageStoredSession();
+
+    peer.state = {
+      ...peer.state,
+      gameState: { ...liveGame(), moveCount: 4 },
+    };
+    view.rerender(<OnlineGameSurface config={config} onExit={vi.fn()} />);
+
+    expect(readOnlineSession()).toMatchObject({ roomId: "ROOM42" });
+  });
+
+  it("refreshes the stored session when the page is hidden or unloaded", () => {
+    mocks.usePeerRoom.mockReturnValue(makePeer("guest", { gameState: liveGame() }));
+    render(<OnlineGameSurface config={config} onExit={vi.fn()} />);
+
+    ageStoredSession();
+    window.dispatchEvent(new Event("pagehide"));
+    expect(readOnlineSession()).toMatchObject({ roomId: "ROOM42" });
+
+    ageStoredSession();
+    Object.defineProperty(document, "visibilityState", {
+      configurable: true,
+      value: "hidden",
+    });
+    document.dispatchEvent(new Event("visibilitychange"));
+    expect(readOnlineSession()).toMatchObject({ roomId: "ROOM42" });
+  });
+
+  it("does not resurrect a cleared session when the page hides", () => {
+    const peer = makePeer("guest", { gameState: liveGame() });
+    mocks.usePeerRoom.mockReturnValue(peer);
+
+    const view = render(<OnlineGameSurface config={config} onExit={vi.fn()} />);
+    peer.state = {
+      ...peer.state,
+      status: "disconnected",
+      canRetryReconnect: false,
+    };
+    view.rerender(<OnlineGameSurface config={config} onExit={vi.fn()} />);
+    expect(readOnlineSession()).toBeNull();
+
+    window.dispatchEvent(new Event("pagehide"));
+
+    expect(readOnlineSession()).toBeNull();
   });
 
   it("does not count a result the stored session already counted", () => {
