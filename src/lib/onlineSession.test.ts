@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { Color, SymbolShape } from "@/game/constants";
 import {
   ONLINE_SESSION_KEY,
@@ -219,6 +219,39 @@ describe("readOnlineSession", () => {
     });
     expect(readOnlineSession(storage)).toBeNull();
     expect(storage.getItem(ONLINE_SESSION_KEY)).toBeNull();
+  });
+
+  it("reads null and removes a record dated beyond the resume window in the future", () => {
+    const storage = new MemoryStorage({
+      [ONLINE_SESSION_KEY]: raw({
+        savedAt: Date.now() + ONLINE_SESSION_RESUME_MS + 1_000,
+      }),
+    });
+    expect(readOnlineSession(storage)).toBeNull();
+    expect(storage.getItem(ONLINE_SESSION_KEY)).toBeNull();
+  });
+
+  it("still reads a record dated inside the resume window in the future", () => {
+    const storage = new MemoryStorage({
+      [ONLINE_SESSION_KEY]: raw({ savedAt: Date.now() + 5_000 }),
+    });
+    expect(readOnlineSession(storage)).toEqual(session);
+  });
+
+  it("expires a record one tick past the resume window's future edge", () => {
+    vi.useFakeTimers();
+    try {
+      const now = Date.now();
+      const storage = new MemoryStorage({
+        [ONLINE_SESSION_KEY]: raw({ savedAt: now + ONLINE_SESSION_RESUME_MS }),
+      });
+      expect(readOnlineSession(storage)).toEqual(session);
+      vi.setSystemTime(now - 1);
+      expect(readOnlineSession(storage)).toBeNull();
+      expect(storage.getItem(ONLINE_SESSION_KEY)).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("reads null when the record has no savedAt", () => {

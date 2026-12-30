@@ -73,7 +73,7 @@ export function readOnlineSession(
   const savedAt = isRecord(raw) ? raw.savedAt : undefined;
   if (!isOnlineSession(raw)) return null;
   if (typeof savedAt !== "number" || !Number.isFinite(savedAt)) return null;
-  if (Date.now() - savedAt > ONLINE_SESSION_RESUME_MS) {
+  if (Math.abs(Date.now() - savedAt) > ONLINE_SESSION_RESUME_MS) {
     try {
       storage.removeItem(ONLINE_SESSION_KEY);
     } catch {

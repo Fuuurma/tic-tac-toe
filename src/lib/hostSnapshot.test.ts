@@ -287,6 +287,31 @@ describe("hostSnapshot", () => {
     }
   });
 
+  it("treats a snapshot dated beyond the resume window in the future as absent and removes the key", () => {
+    vi.useFakeTimers();
+    try {
+      const { storage } = fakeStorage();
+      const now = Date.now();
+      seedRaw(
+        storage,
+        storedFixture({ savedAt: now + HOST_SNAPSHOT_RESUME_MS }),
+      );
+      expect(loadHostSnapshot(storage)).not.toBeNull();
+
+      vi.setSystemTime(now - 1);
+      expect(loadHostSnapshot(storage)).toBeNull();
+      expect(storage.getItem(HOST_SNAPSHOT_STORAGE_KEY)).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("still loads a snapshot dated inside the resume window in the future", () => {
+    const { storage } = fakeStorage();
+    seedRaw(storage, storedFixture({ savedAt: Date.now() + 5_000 }));
+    expect(loadHostSnapshot(storage)).not.toBeNull();
+  });
+
   it("rejects a snapshot with a missing or invalid savedAt", () => {
     const { storage } = fakeStorage();
     for (const savedAt of [null, "soon", {}, []]) {

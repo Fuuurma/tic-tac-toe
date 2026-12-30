@@ -101,7 +101,7 @@ export function loadHostSnapshot(
     return null;
   }
   if (!isHostSnapshot(raw)) return null;
-  if (Date.now() - raw.savedAt > HOST_SNAPSHOT_RESUME_MS) {
+  if (Math.abs(Date.now() - raw.savedAt) > HOST_SNAPSHOT_RESUME_MS) {
     clearHostSnapshot(storage);
     return null;
   }
