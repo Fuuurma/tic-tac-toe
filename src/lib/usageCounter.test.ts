@@ -4,8 +4,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   USAGE_EVENTS,
   USAGE_QUEUE_LIMIT,
+  USAGE_FLUSH_TIMEOUT_MS,
   USAGE_QUEUE_STORAGE_KEY,
   createUsageCounter,
+  createUsagePostTransport,
   flushUsage,
   isUsageOptedIn,
   recordUsage,
@@ -555,6 +557,54 @@ describe("singleton usage helpers", () => {
     const retry = flushTransport();
     await flushUsage(retry);
     expect(retry).toHaveBeenCalledWith({ usage_opted_in: 1, app_started: 1 });
+  });
+
+  it("bounds the usage post with an AbortSignal timeout", async () => {
+    vi.stubEnv("VITE_MATCHMAKING_URL", "https://usage.example.test");
+    let postedInit: RequestInit | undefined;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_url: unknown, init?: RequestInit) => {
+        postedInit = init;
+        return { ok: true };
+      }),
+    );
+    setUsageOptedIn(true);
+    recordUsage("app_started");
+    await flushUsage();
+    expect(postedInit?.signal).toBeInstanceOf(AbortSignal);
+    expect(USAGE_FLUSH_TIMEOUT_MS).toBe(10_000);
+  });
+
+  it("clears inFlight when the usage post times out so a later flush delivers", async () => {
+    vi.stubEnv("VITE_MATCHMAKING_URL", "https://usage.example.test");
+    let firstSignal: AbortSignal | undefined;
+    let calls = 0;
+    const fetchMock = vi.fn(async (_url: unknown, init?: RequestInit) => {
+      calls += 1;
+      if (calls === 1) {
+        firstSignal = init?.signal ?? undefined;
+        return await new Promise<{ ok: boolean }>((_resolve, reject) => {
+          init?.signal?.addEventListener("abort", () =>
+            reject(init.signal?.reason),
+          );
+        });
+      }
+      return { ok: true };
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const { storage, data } = fakeStorage();
+    const counter = createUsageCounter({ storage, isEnabled: enabled });
+    counter.record("app_started");
+    counter.record("replay_opened");
+    const post = createUsagePostTransport(20);
+    await expect(counter.flush(post)).resolves.toBeUndefined();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(firstSignal?.aborted).toBe(true);
+    expect(storedQueue(data)).toEqual(["app_started", "replay_opened"]);
+    await expect(counter.flush(post)).resolves.toBeUndefined();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(storedQueue(data)).toEqual([]);
   });
 
   it("retains queued events when no endpoint is configured", async () => {

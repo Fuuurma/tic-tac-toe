@@ -179,17 +179,26 @@ export function isUsageOptedIn(): boolean {
   return readUsageConsent(getBrowserStorage());
 }
 
-const postUsageCounts: UsageFlushTransport = async (counts) => {
-  const baseUrl = import.meta.env.VITE_MATCHMAKING_URL?.trim().replace(/\/+$/, "");
-  if (!baseUrl) throw new Error("Usage counts endpoint is not configured");
-  const response = await fetch(`${baseUrl}/usage`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(counts),
-    keepalive: true,
-  });
-  if (!response.ok) throw new Error(`Usage flush failed: ${response.status}`);
-};
+export const USAGE_FLUSH_TIMEOUT_MS = 10_000;
+
+export function createUsagePostTransport(
+  timeoutMs: number = USAGE_FLUSH_TIMEOUT_MS,
+): UsageFlushTransport {
+  return async (counts) => {
+    const baseUrl = import.meta.env.VITE_MATCHMAKING_URL?.trim().replace(/\/+$/, "");
+    if (!baseUrl) throw new Error("Usage counts endpoint is not configured");
+    const response = await fetch(`${baseUrl}/usage`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(counts),
+      keepalive: true,
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    if (!response.ok) throw new Error(`Usage flush failed: ${response.status}`);
+  };
+}
+
+const postUsageCounts: UsageFlushTransport = createUsagePostTransport();
 
 let usageCounterSingleton: UsageCounter | null = null;
 let usageFlushOnPageHide: (() => void) | null = null;
