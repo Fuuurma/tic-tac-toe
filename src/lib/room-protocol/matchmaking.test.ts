@@ -3,6 +3,7 @@ import { abandonTicket, runQuickMatch, type MatchmakingDeps } from "./matchmakin
 import {
   buildRoomWsUrl,
   findMatch,
+  getMatchPollDelay,
   leaveMatch,
   pollMatch,
   type MatchmakingResponse,
@@ -256,6 +257,72 @@ describe("runQuickMatch", () => {
 
     finishPoll();
     await attempt;
+  });
+
+  it("retries a transient join failure with the same peerId and guestId", async () => {
+    const { deps } = makeDeps();
+    mockedFindMatch
+      .mockRejectedValueOnce(new DOMException("The operation timed out.", "TimeoutError"))
+      .mockResolvedValueOnce({ status: "waiting", ticket: "t-retry", roomId: "r2" });
+    mockedPollMatch.mockResolvedValue({
+      status: "matched",
+      match: makeMatch({ roomId: "r2", role: "guest", wsUrl: "wss://relay.example/room/r2" }),
+      slotToken: "guest-slot-tok",
+    });
+
+    await runQuickMatch(deps);
+
+    expect(mockedFindMatch).toHaveBeenCalledTimes(2);
+    const first = mockedFindMatch.mock.calls[0][0];
+    const second = mockedFindMatch.mock.calls[1][0];
+    expect(second.peerId).toBe(first.peerId);
+    expect(second.guestId).toBe(first.guestId);
+    expect(mockedPollMatch).toHaveBeenCalledWith(expect.any(String), "t-retry");
+    expect(deps.joinAsGuest).toHaveBeenCalledWith("r2", "wss://relay.example/room/r2", "guest-slot-tok");
+    expect(deps.setStatus).not.toHaveBeenCalledWith(
+      expect.objectContaining({ status: "error" }),
+    );
+  });
+
+  it("stops retrying the join after the failure bound and shows mm.failed", async () => {
+    const { deps, hasStartedRef } = makeDeps();
+    mockedFindMatch.mockRejectedValue(new TypeError("Failed to fetch"));
+
+    await runQuickMatch(deps);
+
+    expect(mockedFindMatch).toHaveBeenCalledTimes(5);
+    expect(deps.setStatus).toHaveBeenCalledWith(
+      expect.objectContaining({ status: "error", message: t("mm.failed") }),
+    );
+    expect(hasStartedRef.current).toBe(false);
+    expect(mockedLeaveMatch).not.toHaveBeenCalled();
+  });
+
+  it("fails immediately on a non-transient join error", async () => {
+    const { deps } = makeDeps();
+    mockedFindMatch.mockRejectedValueOnce(new Error(t("lobby.backendMissing")));
+
+    await runQuickMatch(deps);
+
+    expect(mockedFindMatch).toHaveBeenCalledTimes(1);
+    expect(deps.setStatus).toHaveBeenCalledWith(
+      expect.objectContaining({ status: "error", message: t("mm.failed") }),
+    );
+  });
+
+  it("does not retry the join after cancellation during backoff", async () => {
+    const { deps, hasStartedRef } = makeDeps();
+    vi.mocked(getMatchPollDelay).mockReturnValueOnce(30);
+    mockedFindMatch.mockRejectedValueOnce(new DOMException("The operation timed out.", "TimeoutError"));
+
+    const attempt = runQuickMatch(deps);
+    await vi.waitFor(() => expect(mockedFindMatch).toHaveBeenCalledTimes(1));
+    cancelLikeLeave(deps, hasStartedRef);
+    await attempt;
+
+    expect(mockedFindMatch).toHaveBeenCalledTimes(1);
+    expect(deps.startAsHost).not.toHaveBeenCalled();
+    expect(deps.joinAsGuest).not.toHaveBeenCalled();
   });
 
   it("gives up after 5 consecutive poll failures and shows the failure", async () => {

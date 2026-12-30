@@ -49,6 +49,20 @@ export interface MatchmakingDeps {
 
 const MAX_POLL_MS = 120_000;
 
+function isTransientJoinFailure(err: unknown): boolean {
+  if (err instanceof DOMException) {
+    return err.name === "TimeoutError" || err.name === "AbortError";
+  }
+  if (err instanceof TypeError) {
+    return true;
+  }
+  if (err instanceof Error) {
+    const match = /^Matchmaking join failed: (\d{3})\b/.exec(err.message);
+    return match !== null && Number(match[1]) >= 500 && Number(match[1]) <= 599;
+  }
+  return false;
+}
+
 /**
  * Identity of the live attempt, keyed by the ticket ref object (one per
  * hook instance). An attempt is current only while the map still holds the
@@ -139,12 +153,32 @@ export async function runQuickMatch(deps: MatchmakingDeps) {
     const sessionId = crypto.randomUUID();
     if (canListen) window.addEventListener("pagehide", cancelTicketOnUnload);
 
-    const response: MatchmakingResponse = await findMatch({
-      game: GAME_ID,
-      peerId: sessionId,
-      displayName: hostDisplayName,
-      guestId: identity.guestId,
-    });
+    let response: MatchmakingResponse | null = null;
+    let joinFailures = 0;
+    let joinAttempt = 0;
+    while (response === null) {
+      if (!isCurrent()) return;
+      try {
+        response = await findMatch({
+          game: GAME_ID,
+          peerId: sessionId,
+          displayName: hostDisplayName,
+          guestId: identity.guestId,
+        });
+      } catch (err) {
+        if (!isCurrent()) return;
+        if (!isTransientJoinFailure(err)) throw err;
+        joinFailures += 1;
+        console.warn(
+          `Matchmaking join failed (${joinFailures}):`,
+          (err as Error).message,
+        );
+        if (joinFailures >= 5) throw err;
+        const delay = getMatchPollDelay(joinAttempt);
+        joinAttempt += 1;
+        await new Promise((resolve) => setTimeout(resolve, delay));
+      }
+    }
 
     if (!isCurrent()) {
       // Cancelled while the join was in flight: the service may already
