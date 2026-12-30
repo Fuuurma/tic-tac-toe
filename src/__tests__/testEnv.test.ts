@@ -27,4 +27,11 @@ describe("test environment", () => {
     expect(report.success).toBe(true);
     expect(report.numPassedTests).toBeGreaterThan(0);
   }, 60_000);
+
+  it("pins test and hook timeouts for worker contention", async () => {
+    const config = (await import("../../vitest.config")).default;
+    const test = "test" in config ? config.test : undefined;
+    expect(test?.testTimeout).toBe(20_000);
+    expect(test?.hookTimeout).toBe(30_000);
+  });
 });

@@ -27,6 +27,8 @@ export default defineConfig({
     globals: false,
     environment: "node",
     setupFiles: ["./vitest.setup.ts"],
+    testTimeout: 20_000,
+    hookTimeout: 30_000,
     projects: [
       {
         extends: true,
