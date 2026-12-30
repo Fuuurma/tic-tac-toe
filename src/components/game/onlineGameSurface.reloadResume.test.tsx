@@ -141,7 +141,10 @@ const storedSession = (overrides: Partial<OnlineSession> = {}): OnlineSession =>
 });
 
 const store = (session: OnlineSession): void => {
-  window.sessionStorage.setItem(ONLINE_SESSION_KEY, JSON.stringify(session));
+  window.localStorage.setItem(
+    ONLINE_SESSION_KEY,
+    JSON.stringify({ ...session, savedAt: Date.now() }),
+  );
 };
 
 const hostSnapshotFixture = (roomId = "OLDROOM1"): HostSnapshot => ({

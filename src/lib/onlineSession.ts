@@ -6,10 +6,11 @@ import {
 } from "@/game/constants";
 import { sanitizeDisplayName } from "@/lib/identity";
 import { ROOM_ID_PATTERN } from "@/lib/roomId";
-import { getBrowserSessionStorage } from "@/lib/storage";
+import { getBrowserStorage } from "@/lib/storage";
 
 export const ONLINE_SESSION_KEY = "tic-tac-toe:online-session";
 export const ONLINE_SESSION_VERSION = 1;
+export const ONLINE_SESSION_RESUME_MS = 30_000;
 
 export interface OnlineSession {
   version: typeof ONLINE_SESSION_VERSION;
@@ -60,7 +61,7 @@ function isOnlineSession(value: unknown): value is OnlineSession {
 }
 
 export function readOnlineSession(
-  storage: Storage | null = getBrowserSessionStorage(),
+  storage: Storage | null = getBrowserStorage(),
 ): OnlineSession | null {
   if (!storage) return null;
   let raw: unknown;
@@ -69,7 +70,17 @@ export function readOnlineSession(
   } catch {
     return null;
   }
+  const savedAt = isRecord(raw) ? raw.savedAt : undefined;
   if (!isOnlineSession(raw)) return null;
+  if (typeof savedAt !== "number" || !Number.isFinite(savedAt)) return null;
+  if (Date.now() - savedAt > ONLINE_SESSION_RESUME_MS) {
+    try {
+      storage.removeItem(ONLINE_SESSION_KEY);
+    } catch {
+      return null;
+    }
+    return null;
+  }
   return {
     version: ONLINE_SESSION_VERSION,
     roomId: raw.roomId,
@@ -84,10 +95,10 @@ export function readOnlineSession(
 
 export function writeOnlineSession(
   session: OnlineSession,
-  storage: Storage | null = getBrowserSessionStorage(),
+  storage: Storage | null = getBrowserStorage(),
 ): boolean {
   if (!storage || !isOnlineSession(session)) return false;
-  const record: OnlineSession = {
+  const record = {
     version: ONLINE_SESSION_VERSION,
     roomId: session.roomId,
     role: session.role,
@@ -96,6 +107,7 @@ export function writeOnlineSession(
     color: session.color,
     playerShape: session.playerShape,
     resultRecorded: session.resultRecorded,
+    savedAt: Date.now(),
   };
   try {
     storage.setItem(ONLINE_SESSION_KEY, JSON.stringify(record));
@@ -106,7 +118,7 @@ export function writeOnlineSession(
 }
 
 export function clearOnlineSession(
-  storage: Storage | null = getBrowserSessionStorage(),
+  storage: Storage | null = getBrowserStorage(),
 ): void {
   if (!storage) return;
   try {
@@ -118,7 +130,7 @@ export function clearOnlineSession(
 
 export function readOnlineSessionResultRecorded(
   roomId: string,
-  storage: Storage | null = getBrowserSessionStorage(),
+  storage: Storage | null = getBrowserStorage(),
 ): boolean {
   if (!roomId) return false;
   const session = readOnlineSession(storage);

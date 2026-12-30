@@ -19,6 +19,7 @@ import {
 } from "@/lib/hostSnapshot";
 import {
   ONLINE_SESSION_KEY,
+  ONLINE_SESSION_RESUME_MS,
   ONLINE_SESSION_VERSION,
   readOnlineSession,
   type OnlineSession,
@@ -144,8 +145,11 @@ const guestSession: OnlineSession = {
   resultRecorded: false,
 };
 
-const store = (session: unknown): void => {
-  window.sessionStorage.setItem(ONLINE_SESSION_KEY, JSON.stringify(session));
+const store = (session: OnlineSession): void => {
+  window.localStorage.setItem(
+    ONLINE_SESSION_KEY,
+    JSON.stringify({ ...session, savedAt: Date.now() }),
+  );
 };
 
 const lobbyIsOpen = (): boolean =>
@@ -266,13 +270,33 @@ describe("reloading into an online room", () => {
   });
 
   it("ignores a malformed session", async () => {
-    window.sessionStorage.setItem(ONLINE_SESSION_KEY, "{not json");
+    window.localStorage.setItem(ONLINE_SESSION_KEY, "{not json");
 
     render(<App />);
 
     expect(
       await screen.findByRole("heading", { name: /Tic Tac Toe Disappear/ }),
     ).toBeTruthy();
+  });
+
+  it("boots to the lobby once the stored session leaves the resume window", async () => {
+    const peer = makePeer("guest");
+    mocks.usePeerRoom.mockReturnValue(peer);
+    window.localStorage.setItem(
+      ONLINE_SESSION_KEY,
+      JSON.stringify({
+        ...guestSession,
+        savedAt: Date.now() - ONLINE_SESSION_RESUME_MS - 1_000,
+      }),
+    );
+
+    render(<App />);
+
+    expect(
+      await screen.findByRole("heading", { name: /Tic Tac Toe Disappear/ }),
+    ).toBeTruthy();
+    expect(peer.joinAsGuest).not.toHaveBeenCalled();
+    expect(window.localStorage.getItem(ONLINE_SESSION_KEY)).toBeNull();
   });
 
   it("clears the session on a deliberate Leave and returns to the lobby", async () => {

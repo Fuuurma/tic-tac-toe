@@ -1,7 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { Color, SymbolShape } from "@/game/constants";
 import {
   ONLINE_SESSION_KEY,
+  ONLINE_SESSION_RESUME_MS,
   ONLINE_SESSION_VERSION,
   clearOnlineSession,
   readOnlineSession,
@@ -54,7 +55,7 @@ const session: OnlineSession = {
 };
 
 const raw = (overrides: Record<string, unknown> = {}): string =>
-  JSON.stringify({ ...session, ...overrides });
+  JSON.stringify({ ...session, savedAt: Date.now(), ...overrides });
 
 describe("readOnlineSession", () => {
   it("round-trips a written session", () => {
@@ -69,7 +70,7 @@ describe("readOnlineSession", () => {
     expect(readOnlineSession(storage)?.resultRecorded).toBe(true);
   });
 
-  it("stores the version and the seven facts, and nothing else", () => {
+  it("stores the version, the facts and the resume stamp, and nothing else", () => {
     const storage = new MemoryStorage();
     writeOnlineSession(session, storage);
     const stored = JSON.parse(storage.getItem(ONLINE_SESSION_KEY) ?? "{}") as Record<
@@ -84,8 +85,10 @@ describe("readOnlineSession", () => {
       "resultRecorded",
       "role",
       "roomId",
+      "savedAt",
       "version",
     ]);
+    expect(typeof stored.savedAt).toBe("number");
     expect(stored).not.toHaveProperty("token");
     expect(stored).not.toHaveProperty("slotToken");
     expect(stored).not.toHaveProperty("reconnectToken");
@@ -107,7 +110,12 @@ describe("readOnlineSession", () => {
     const { version: _version, ...withoutVersion } = session;
     expect(
       readOnlineSession(
-        new MemoryStorage({ [ONLINE_SESSION_KEY]: JSON.stringify(withoutVersion) }),
+        new MemoryStorage({
+          [ONLINE_SESSION_KEY]: JSON.stringify({
+            ...withoutVersion,
+            savedAt: Date.now(),
+          }),
+        }),
       ),
     ).toBeNull();
   });
@@ -121,7 +129,7 @@ describe("readOnlineSession", () => {
     "playerShape",
     "resultRecorded",
   ])("reads null when %s is missing", (field) => {
-    const record: Record<string, unknown> = { ...session };
+    const record: Record<string, unknown> = { ...session, savedAt: Date.now() };
     delete record[field];
     expect(
       readOnlineSession(
@@ -202,8 +210,62 @@ describe("readOnlineSession", () => {
     expect(readOnlineSession(storage)).toBeNull();
   });
 
+  it("reads null and removes the record once savedAt leaves the resume window", () => {
+    const storage = new MemoryStorage({
+      [ONLINE_SESSION_KEY]: raw({
+        savedAt: Date.now() - ONLINE_SESSION_RESUME_MS - 1_000,
+      }),
+    });
+    expect(readOnlineSession(storage)).toBeNull();
+    expect(storage.getItem(ONLINE_SESSION_KEY)).toBeNull();
+  });
+
+  it("reads null when the record has no savedAt", () => {
+    expect(
+      readOnlineSession(
+        new MemoryStorage({ [ONLINE_SESSION_KEY]: JSON.stringify(session) }),
+      ),
+    ).toBeNull();
+  });
+
+  it.each([["a string", "yes"], ["null", null], ["an object", {}]])(
+    "reads null when savedAt is %s",
+    (_label, savedAt) => {
+      expect(
+        readOnlineSession(
+          new MemoryStorage({ [ONLINE_SESSION_KEY]: raw({ savedAt }) }),
+        ),
+      ).toBeNull();
+    },
+  );
+
   it("reads null with no window (the build pass)", () => {
     expect(readOnlineSession()).toBeNull();
+  });
+});
+
+describe("default browser storage", () => {
+  const original = Object.getOwnPropertyDescriptor(globalThis, "window");
+
+  afterEach(() => {
+    if (original) Object.defineProperty(globalThis, "window", original);
+    else Reflect.deleteProperty(globalThis, "window");
+  });
+
+  it("persists in localStorage, so a fresh page load still reads the session", () => {
+    const local = new MemoryStorage();
+    const tab = new MemoryStorage();
+    Object.defineProperty(globalThis, "window", {
+      configurable: true,
+      value: { localStorage: local, sessionStorage: tab },
+    });
+
+    expect(writeOnlineSession(session)).toBe(true);
+    expect(local.getItem(ONLINE_SESSION_KEY)).not.toBeNull();
+    expect(tab.getItem(ONLINE_SESSION_KEY)).toBeNull();
+    expect(readOnlineSession()).toEqual(session);
+    clearOnlineSession();
+    expect(local.getItem(ONLINE_SESSION_KEY)).toBeNull();
   });
 });
 
