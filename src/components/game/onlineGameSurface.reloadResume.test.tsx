@@ -73,6 +73,14 @@ class ResizeObserverStub {
 }
 vi.stubGlobal("ResizeObserver", ResizeObserverStub);
 
+const withPlayerNames = (state: GameState): GameState => ({
+  ...state,
+  players: {
+    [PlayerSymbol.X]: { ...state.players[PlayerSymbol.X], username: "Host" },
+    [PlayerSymbol.O]: { ...state.players[PlayerSymbol.O], username: "Guest" },
+  },
+});
+
 function winningGame(): GameState {
   return {
     ...freshGameState(),
@@ -90,6 +98,10 @@ function liveGame(): GameState {
     gameStatus: GameStatus.ACTIVE,
     moveCount: 3,
   };
+}
+
+function hostGame(): GameState {
+  return withPlayerNames(liveGame());
 }
 
 function makePeer(
@@ -179,7 +191,7 @@ const hostSnapshotFixture = (roomId = "OLDROOM1"): HostSnapshot => ({
   version: 1,
   roomId,
   hostSymbol: PlayerSymbol.X,
-  gameState: liveGame(),
+  gameState: hostGame(),
 });
 
 beforeEach(() => {
@@ -470,7 +482,7 @@ describe("OnlineGameSurface reload resume", () => {
   it("clears the stored host snapshot on a terminal disconnect", () => {
     const peer = makePeer("host", {
       status: "connected",
-      gameState: liveGame(),
+      gameState: hostGame(),
     });
     mocks.usePeerRoom.mockReturnValue(peer);
     const surfaceConfig = {
@@ -501,7 +513,7 @@ describe("OnlineGameSurface reload resume", () => {
   it("clears the stored host snapshot on a connection error", () => {
     const peer = makePeer("host", {
       status: "connected",
-      gameState: liveGame(),
+      gameState: hostGame(),
     });
     mocks.usePeerRoom.mockReturnValue(peer);
     const surfaceConfig = {
@@ -527,7 +539,7 @@ describe("OnlineGameSurface reload resume", () => {
     const peer = makePeer("host", {
       status: "connected",
       roomId: "QMATCH1",
-      gameState: liveGame(),
+      gameState: hostGame(),
       roundMoves,
     });
     mocks.usePeerRoom.mockReturnValue(peer);
@@ -694,7 +706,7 @@ describe("OnlineGameSurface reload resume", () => {
   });
 
   it("re-saves the host snapshot when the document turns hidden", () => {
-    const peer = makePeer("host", { gameState: liveGame() });
+    const peer = makePeer("host", { gameState: hostGame() });
     mocks.usePeerRoom.mockReturnValue(peer);
     const surfaceConfig = {
       ...config,

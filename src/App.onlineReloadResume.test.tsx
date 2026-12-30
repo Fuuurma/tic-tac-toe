@@ -10,7 +10,7 @@ import {
   PlayerSymbol,
   SymbolShape,
 } from "@/game/constants";
-import { freshGameState } from "@/game/logic";
+import { freshGameState, type GameState } from "@/game/logic";
 import type { PeerRoomState } from "@/hooks/usePeerRoom";
 import {
   HOST_SNAPSHOT_STORAGE_KEY,
@@ -134,6 +134,14 @@ function makePeer(
   };
 }
 
+const withPlayerNames = (state: GameState): GameState => ({
+  ...state,
+  players: {
+    [PlayerSymbol.X]: { ...state.players[PlayerSymbol.X], username: "Host" },
+    [PlayerSymbol.O]: { ...state.players[PlayerSymbol.O], username: "Guest" },
+  },
+});
+
 const guestSession: OnlineSession = {
   version: ONLINE_SESSION_VERSION,
   roomId: "ROOM42",
@@ -218,12 +226,12 @@ describe("reloading into an online room", () => {
         roomId: "QMATCH1",
         hostSymbol: PlayerSymbol.X,
         savedAt: Date.now(),
-        gameState: {
+        gameState: withPlayerNames({
           ...freshGameState(),
           gameMode: GameModes.ONLINE,
           gameStatus: GameStatus.ACTIVE,
           moveCount: 3,
-        },
+        }),
       }),
     );
 
@@ -362,12 +370,12 @@ const hostSnapshotFixture = (
   version: 1,
   roomId: "ROOM42",
   hostSymbol: PlayerSymbol.X,
-  gameState: {
+  gameState: withPlayerNames({
     ...freshGameState(),
     gameMode: GameModes.ONLINE,
     gameStatus,
     moveCount: 3,
-  },
+  }),
 });
 
 describe("host snapshot resume", () => {
