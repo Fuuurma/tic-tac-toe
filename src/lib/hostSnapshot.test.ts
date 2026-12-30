@@ -1,9 +1,10 @@
 "@vitest-environment jsdom";
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { Color, GameModes, PlayerSymbol } from "@/game/constants";
 import { createInitialGameState, makeMove, type GameState } from "@/game/logic";
 import {
+  HOST_SNAPSHOT_RESUME_MS,
   HOST_SNAPSHOT_STORAGE_KEY,
   clearHostSnapshot,
   loadHostSnapshot,
@@ -71,6 +72,12 @@ const snapshotFixture = (): HostSnapshot => {
   };
 };
 
+const storedFixture = (overrides: Record<string, unknown> = {}) => ({
+  ...snapshotFixture(),
+  savedAt: Date.now(),
+  ...overrides,
+});
+
 const seedRaw = (storage: Storage, value: unknown) => {
   storage.setItem(
     HOST_SNAPSHOT_STORAGE_KEY,
@@ -86,7 +93,7 @@ describe("hostSnapshot", () => {
     saveHostSnapshot({ ...snapshot, roundMoves }, storage);
     expect(loadHostSnapshot(storage)?.roundMoves).toEqual(roundMoves);
     for (const invalid of [null, [], [roundMoves[0], { from: 4, to: 4 }]]) {
-      seedRaw(storage, { ...snapshot, roundMoves: invalid });
+      seedRaw(storage, storedFixture({ roundMoves: invalid }));
       expect(loadHostSnapshot(storage)).toBeNull();
     }
   });
@@ -123,19 +130,19 @@ describe("hostSnapshot", () => {
 
   it("rejects a wrong version", () => {
     const { storage } = fakeStorage();
-    seedRaw(storage, { ...snapshotFixture(), version: 2 });
+    seedRaw(storage, storedFixture({ version: 2 }));
     expect(loadHostSnapshot(storage)).toBeNull();
   });
 
   it("rejects a room id outside the room pattern", () => {
     const { storage } = fakeStorage();
-    seedRaw(storage, { ...snapshotFixture(), roomId: "bad room!" });
+    seedRaw(storage, storedFixture({ roomId: "bad room!" }));
     expect(loadHostSnapshot(storage)).toBeNull();
   });
 
   it("rejects a host symbol that is not X or O", () => {
     const { storage } = fakeStorage();
-    seedRaw(storage, { ...snapshotFixture(), hostSymbol: "Q" });
+    seedRaw(storage, storedFixture({ hostSymbol: "Q" }));
     expect(loadHostSnapshot(storage)).toBeNull();
   });
 
@@ -148,46 +155,54 @@ describe("hostSnapshot", () => {
   it("rejects a game state with no players key", () => {
     const { storage } = fakeStorage();
     const snapshot = snapshotFixture();
-    seedRaw(storage, {
-      ...snapshot,
-      gameState: { ...snapshot.gameState, players: undefined },
-    });
+    seedRaw(
+      storage,
+      storedFixture({
+        gameState: { ...snapshot.gameState, players: undefined },
+      }),
+    );
     expect(loadHostSnapshot(storage)).toBeNull();
   });
 
   it("rejects a board that is not nine cells", () => {
     const { storage } = fakeStorage();
     const snapshot = snapshotFixture();
-    seedRaw(storage, {
-      ...snapshot,
-      gameState: {
-        ...snapshot.gameState,
-        board: snapshot.gameState.board.slice(0, 8),
-      },
-    });
+    seedRaw(
+      storage,
+      storedFixture({
+        gameState: {
+          ...snapshot.gameState,
+          board: snapshot.gameState.board.slice(0, 8),
+        },
+      }),
+    );
     expect(loadHostSnapshot(storage)).toBeNull();
   });
 
   it("rejects a board cell that is not X, O or null", () => {
     const { storage } = fakeStorage();
     const snapshot = snapshotFixture();
-    seedRaw(storage, {
-      ...snapshot,
-      gameState: {
-        ...snapshot.gameState,
-        board: ["Q", ...snapshot.gameState.board.slice(1)],
-      },
-    });
+    seedRaw(
+      storage,
+      storedFixture({
+        gameState: {
+          ...snapshot.gameState,
+          board: ["Q", ...snapshot.gameState.board.slice(1)],
+        },
+      }),
+    );
     expect(loadHostSnapshot(storage)).toBeNull();
   });
 
   it("rejects an unknown game status", () => {
     const { storage } = fakeStorage();
     const snapshot = snapshotFixture();
-    seedRaw(storage, {
-      ...snapshot,
-      gameState: { ...snapshot.gameState, gameStatus: "PAUSED" },
-    });
+    seedRaw(
+      storage,
+      storedFixture({
+        gameState: { ...snapshot.gameState, gameStatus: "PAUSED" },
+      }),
+    );
     expect(loadHostSnapshot(storage)).toBeNull();
   });
 
@@ -206,7 +221,7 @@ describe("hostSnapshot", () => {
     expect(loadHostSnapshot(throwingStorage())).toBeNull();
   });
 
-  it("uses window.sessionStorage by default, never localStorage", () => {
+  it("uses window.localStorage by default, never sessionStorage", () => {
     window.localStorage.clear();
     window.sessionStorage.clear();
     const snapshot = snapshotFixture();
@@ -214,24 +229,71 @@ describe("hostSnapshot", () => {
     saveHostSnapshot(snapshot);
 
     expect(
-      window.sessionStorage.getItem(HOST_SNAPSHOT_STORAGE_KEY),
+      window.localStorage.getItem(HOST_SNAPSHOT_STORAGE_KEY),
     ).not.toBeNull();
-    expect(window.localStorage.getItem(HOST_SNAPSHOT_STORAGE_KEY)).toBeNull();
+    expect(
+      window.sessionStorage.getItem(HOST_SNAPSHOT_STORAGE_KEY),
+    ).toBeNull();
     expect(loadHostSnapshot()).toEqual(snapshot);
 
     clearHostSnapshot();
     expect(loadHostSnapshot()).toBeNull();
-    expect(window.sessionStorage.getItem(HOST_SNAPSHOT_STORAGE_KEY)).toBeNull();
+    expect(window.localStorage.getItem(HOST_SNAPSHOT_STORAGE_KEY)).toBeNull();
   });
 
-  it("ignores a snapshot that only exists in localStorage", () => {
+  it("ignores a snapshot that only exists in sessionStorage", () => {
     window.localStorage.clear();
     window.sessionStorage.clear();
-    window.localStorage.setItem(
+    window.sessionStorage.setItem(
       HOST_SNAPSHOT_STORAGE_KEY,
-      JSON.stringify(snapshotFixture()),
+      JSON.stringify(storedFixture()),
     );
 
     expect(loadHostSnapshot()).toBeNull();
+  });
+
+  it("stamps savedAt on every save so the resume window slides", () => {
+    vi.useFakeTimers();
+    try {
+      const { storage } = fakeStorage();
+      const t0 = Date.now();
+      saveHostSnapshot(snapshotFixture(), storage);
+      vi.setSystemTime(t0 + HOST_SNAPSHOT_RESUME_MS - 1_000);
+      saveHostSnapshot(snapshotFixture(), storage);
+      vi.setSystemTime(t0 + HOST_SNAPSHOT_RESUME_MS + 2_000);
+
+      expect(loadHostSnapshot(storage)).not.toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("treats a snapshot older than the resume window as absent and removes the key", () => {
+    vi.useFakeTimers();
+    try {
+      const { storage } = fakeStorage();
+      const now = Date.now();
+      seedRaw(
+        storage,
+        storedFixture({ savedAt: now - HOST_SNAPSHOT_RESUME_MS }),
+      );
+      expect(loadHostSnapshot(storage)).not.toBeNull();
+
+      vi.setSystemTime(now + 1);
+      expect(loadHostSnapshot(storage)).toBeNull();
+      expect(storage.getItem(HOST_SNAPSHOT_STORAGE_KEY)).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("rejects a snapshot with a missing or invalid savedAt", () => {
+    const { storage } = fakeStorage();
+    for (const savedAt of [null, "soon", {}, []]) {
+      seedRaw(storage, storedFixture({ savedAt }));
+      expect(loadHostSnapshot(storage)).toBeNull();
+    }
+    seedRaw(storage, snapshotFixture());
+    expect(loadHostSnapshot(storage)).toBeNull();
   });
 });

@@ -207,12 +207,13 @@ describe("reloading into an online room", () => {
       onlineAction: "quick",
       roomId: "QMATCH1",
     });
-    window.sessionStorage.setItem(
+    window.localStorage.setItem(
       HOST_SNAPSHOT_STORAGE_KEY,
       JSON.stringify({
         version: 1,
         roomId: "QMATCH1",
         hostSymbol: PlayerSymbol.X,
+        savedAt: Date.now(),
         gameState: {
           ...freshGameState(),
           gameMode: GameModes.ONLINE,
@@ -377,7 +378,7 @@ describe("host snapshot resume", () => {
   });
 
   it("boots to the lobby on a malformed snapshot", async () => {
-    window.sessionStorage.setItem(HOST_SNAPSHOT_STORAGE_KEY, "{not json");
+    window.localStorage.setItem(HOST_SNAPSHOT_STORAGE_KEY, "{not json");
 
     render(<App />);
 
@@ -389,10 +390,10 @@ describe("host snapshot resume", () => {
     ).toBeNull();
   });
 
-  it("boots to the lobby when the snapshot only exists in localStorage", async () => {
+  it("boots to the lobby when the stored snapshot is past the resume window", async () => {
     window.localStorage.setItem(
       HOST_SNAPSHOT_STORAGE_KEY,
-      JSON.stringify(hostSnapshotFixture()),
+      JSON.stringify({ ...hostSnapshotFixture(), savedAt: 0 }),
     );
 
     render(<App />);
@@ -403,6 +404,7 @@ describe("host snapshot resume", () => {
     expect(
       screen.queryByRole("button", { name: "Exit online game" }),
     ).toBeNull();
+    expect(window.localStorage.getItem(HOST_SNAPSHOT_STORAGE_KEY)).toBeNull();
   });
 
   it("boots to the lobby when the stored game already finished", async () => {

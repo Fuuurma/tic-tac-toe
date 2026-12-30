@@ -2,7 +2,7 @@ import { GAME_RULES, GameStatus, PlayerSymbol } from "@/game/constants";
 import { validRoundMoves } from "@/lib/peer.wire";
 import type { GameState, Move } from "@/game/logic";
 import { ROOM_ID_PATTERN } from "@/lib/roomId";
-import { getBrowserSessionStorage } from "@/lib/storage";
+import { getBrowserStorage } from "@/lib/storage";
 
 export interface HostSnapshot {
   version: 1;
@@ -10,9 +10,15 @@ export interface HostSnapshot {
   hostSymbol: PlayerSymbol;
   gameState: GameState;
   roundMoves?: readonly Move[];
+  savedAt?: number;
+}
+
+interface StoredHostSnapshot extends HostSnapshot {
+  savedAt: number;
 }
 
 export const HOST_SNAPSHOT_STORAGE_KEY = "tic-tac-toe:host-snapshot";
+export const HOST_SNAPSHOT_RESUME_MS = 30_000;
 
 const isPlayerSymbol = (value: unknown): value is PlayerSymbol =>
   value === PlayerSymbol.X || value === PlayerSymbol.O;
@@ -38,10 +44,16 @@ const hasBothPlayers = (value: unknown): boolean => {
   );
 };
 
-const isHostSnapshot = (value: unknown): value is HostSnapshot => {
+const isHostSnapshot = (value: unknown): value is StoredHostSnapshot => {
   if (!value || typeof value !== "object") return false;
   const snapshot = value as Record<string, unknown>;
   if (snapshot.version !== 1) return false;
+  if (
+    typeof snapshot.savedAt !== "number" ||
+    !Number.isFinite(snapshot.savedAt)
+  ) {
+    return false;
+  }
   if (
     typeof snapshot.roomId !== "string" ||
     !ROOM_ID_PATTERN.test(snapshot.roomId)
@@ -65,18 +77,21 @@ const isHostSnapshot = (value: unknown): value is HostSnapshot => {
 
 export function saveHostSnapshot(
   snapshot: HostSnapshot,
-  storage: Storage | null = getBrowserSessionStorage(),
+  storage: Storage | null = getBrowserStorage(),
 ): void {
   if (!storage) return;
   try {
-    storage.setItem(HOST_SNAPSHOT_STORAGE_KEY, JSON.stringify(snapshot));
+    storage.setItem(
+      HOST_SNAPSHOT_STORAGE_KEY,
+      JSON.stringify({ ...snapshot, savedAt: Date.now() }),
+    );
   } catch {
     return;
   }
 }
 
 export function loadHostSnapshot(
-  storage: Storage | null = getBrowserSessionStorage(),
+  storage: Storage | null = getBrowserStorage(),
 ): HostSnapshot | null {
   if (!storage) return null;
   let raw: unknown;
@@ -85,11 +100,18 @@ export function loadHostSnapshot(
   } catch {
     return null;
   }
-  return isHostSnapshot(raw) ? raw : null;
+  if (!isHostSnapshot(raw)) return null;
+  if (Date.now() - raw.savedAt > HOST_SNAPSHOT_RESUME_MS) {
+    clearHostSnapshot(storage);
+    return null;
+  }
+  const snapshot: HostSnapshot = { ...raw };
+  delete snapshot.savedAt;
+  return snapshot;
 }
 
 export function clearHostSnapshot(
-  storage: Storage | null = getBrowserSessionStorage(),
+  storage: Storage | null = getBrowserStorage(),
 ): void {
   if (!storage) return;
   try {
