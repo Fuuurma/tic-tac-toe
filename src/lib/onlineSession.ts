@@ -20,6 +20,8 @@ export interface OnlineSession {
   displayName: string;
   color: Color;
   playerShape: SymbolShape;
+  opponentName?: string;
+  opponentShape?: SymbolShape;
   resultRecorded: boolean;
 }
 
@@ -56,6 +58,9 @@ function isOnlineSession(value: unknown): value is OnlineSession {
     isCanonicalDisplayName(value.displayName) &&
     isColor(value.color) &&
     isSymbolShape(value.playerShape) &&
+    (value.opponentName === undefined ||
+      isCanonicalDisplayName(value.opponentName)) &&
+    (value.opponentShape === undefined || isSymbolShape(value.opponentShape)) &&
     typeof value.resultRecorded === "boolean"
   );
 }
@@ -89,6 +94,12 @@ export function readOnlineSession(
     displayName: raw.displayName,
     color: raw.color,
     playerShape: raw.playerShape,
+    ...(raw.opponentName === undefined
+      ? {}
+      : { opponentName: raw.opponentName }),
+    ...(raw.opponentShape === undefined
+      ? {}
+      : { opponentShape: raw.opponentShape }),
     resultRecorded: raw.resultRecorded,
   };
 }
@@ -101,6 +112,12 @@ const storedRecord = (session: OnlineSession, savedAt: number) => ({
   displayName: session.displayName,
   color: session.color,
   playerShape: session.playerShape,
+  ...(session.opponentName === undefined
+    ? {}
+    : { opponentName: session.opponentName }),
+  ...(session.opponentShape === undefined
+    ? {}
+    : { opponentShape: session.opponentShape }),
   resultRecorded: session.resultRecorded,
   savedAt,
 });
@@ -141,6 +158,18 @@ export function refreshOnlineSession(
   } catch {
     return false;
   }
+}
+
+export function opponentSessionFields(
+  player: { username: string; shape: SymbolShape } | null,
+): Pick<OnlineSession, "opponentName" | "opponentShape"> {
+  if (player === null) return {};
+  return {
+    ...(isCanonicalDisplayName(player.username)
+      ? { opponentName: player.username }
+      : {}),
+    ...(isSymbolShape(player.shape) ? { opponentShape: player.shape } : {}),
+  };
 }
 
 export function clearOnlineSession(

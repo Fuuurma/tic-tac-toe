@@ -59,6 +59,7 @@ import { waitPhase, type WaitPhase } from "@/lib/room-protocol/waitPhase";
 import {
   clearOnlineSession,
   ONLINE_SESSION_VERSION,
+  opponentSessionFields,
   readOnlineSessionResultRecorded,
   refreshOnlineSession,
   writeOnlineSession,
@@ -181,6 +182,7 @@ export function OnlineGameSurface({ config, onExit }: OnlineGameSurfaceProps) {
   const gameStats = useGameStats();
   const sessionRoomId = peer.state.roomId;
   const sessionRole = peer.state.role;
+  const opponentPlayer = guestOpponentPlayer(peer.state);
   const writeSession = useCallback(
     (resultRecorded: boolean) => {
       if (!sessionRoomId || !sessionRole) return;
@@ -193,6 +195,7 @@ export function OnlineGameSurface({ config, onExit }: OnlineGameSurfaceProps) {
         color: config.color,
         playerShape: config.playerShape,
         resultRecorded,
+        ...opponentSessionFields(opponentPlayer),
       });
     },
     [
@@ -202,6 +205,7 @@ export function OnlineGameSurface({ config, onExit }: OnlineGameSurfaceProps) {
       config.displayName,
       config.color,
       config.playerShape,
+      opponentPlayer,
     ],
   );
   const resultRecordedRef = useRecordOnlineResult(
@@ -597,6 +601,12 @@ function hostPlayerFor(state: PeerRoomState) {
   const localSymbol = localPlayerSymbol(state);
   return localSymbol && state.role === "host"
     ? state.gameState.players[localSymbol]
+    : null;
+}
+
+function guestOpponentPlayer(state: PeerRoomState) {
+  return state.role === "guest" && state.hostSymbol !== null
+    ? state.gameState.players[state.hostSymbol]
     : null;
 }
 

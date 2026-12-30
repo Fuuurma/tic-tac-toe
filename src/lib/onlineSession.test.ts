@@ -71,6 +71,40 @@ describe("readOnlineSession", () => {
     expect(readOnlineSession(storage)?.resultRecorded).toBe(true);
   });
 
+  it("round-trips the opponent's stored name and shape", () => {
+    const storage = new MemoryStorage();
+    const withOpponent: OnlineSession = {
+      ...session,
+      opponentName: "House",
+      opponentShape: SymbolShape.STAR,
+    };
+    expect(writeOnlineSession(withOpponent, storage)).toBe(true);
+    expect(readOnlineSession(storage)).toEqual(withOpponent);
+  });
+
+  it("omits the opponent fields when the stored record lacks them", () => {
+    const storage = new MemoryStorage();
+    writeOnlineSession(session, storage);
+    const restored = readOnlineSession(storage);
+    expect(restored).toEqual(session);
+    expect(restored).not.toHaveProperty("opponentName");
+    expect(restored).not.toHaveProperty("opponentShape");
+  });
+
+  it.each([
+    ["a padded name", { opponentName: " House " }],
+    ["a one-letter name", { opponentName: "H" }],
+    ["a null name", { opponentName: null }],
+    ["an unknown shape", { opponentShape: "hexagon" }],
+    ["a null shape", { opponentShape: null }],
+  ])("reads null when a stored opponent field is invalid (%s)", (_label, overrides) => {
+    expect(
+      readOnlineSession(
+        new MemoryStorage({ [ONLINE_SESSION_KEY]: raw(overrides) }),
+      ),
+    ).toBeNull();
+  });
+
   it("stores the version, the facts and the resume stamp, and nothing else", () => {
     const storage = new MemoryStorage();
     writeOnlineSession(session, storage);
@@ -335,6 +369,44 @@ describe("writeOnlineSession", () => {
     expect(readOnlineSession(storage)).toEqual(session);
   });
 
+  it("stores the opponent identity next to the session facts", () => {
+    const storage = new MemoryStorage();
+    writeOnlineSession(
+      { ...session, opponentName: "House", opponentShape: SymbolShape.STAR },
+      storage,
+    );
+    const stored = JSON.parse(storage.getItem(ONLINE_SESSION_KEY) ?? "{}") as Record<
+      string,
+      unknown
+    >;
+    expect(stored).toMatchObject({
+      opponentName: "House",
+      opponentShape: SymbolShape.STAR,
+    });
+    expect(readOnlineSession(storage)).toMatchObject({
+      opponentName: "House",
+      opponentShape: SymbolShape.STAR,
+    });
+  });
+
+  it("rejects a session whose opponent name is not canonical", () => {
+    const storage = new MemoryStorage();
+    expect(writeOnlineSession({ ...session, opponentName: "  House  " }, storage)).toBe(
+      false,
+    );
+    expect(storage.getItem(ONLINE_SESSION_KEY)).toBeNull();
+  });
+
+  it("rejects a session whose opponent shape is unknown", () => {
+    const storage = new MemoryStorage();
+    const invalid = {
+      ...session,
+      opponentShape: "hexagon",
+    } as unknown as OnlineSession;
+    expect(writeOnlineSession(invalid, storage)).toBe(false);
+    expect(storage.getItem(ONLINE_SESSION_KEY)).toBeNull();
+  });
+
   it("overwrites the previous session", () => {
     const storage = new MemoryStorage();
     writeOnlineSession(session, storage);
@@ -377,6 +449,21 @@ describe("refreshOnlineSession", () => {
     };
     expect(stored.savedAt).toBeGreaterThan(savedAt);
     expect(readOnlineSession(storage)).toEqual(session);
+  });
+
+  it("preserves the stored opponent identity when re-stamping", () => {
+    const storage = new MemoryStorage();
+    writeOnlineSession(
+      { ...session, opponentName: "House", opponentShape: SymbolShape.STAR },
+      storage,
+    );
+
+    expect(refreshOnlineSession(storage)).toBe(true);
+
+    expect(readOnlineSession(storage)).toMatchObject({
+      opponentName: "House",
+      opponentShape: SymbolShape.STAR,
+    });
   });
 
   it("leaves an absent record absent", () => {

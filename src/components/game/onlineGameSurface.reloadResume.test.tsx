@@ -231,6 +231,91 @@ describe("OnlineGameSurface reload resume", () => {
     });
   });
 
+  it("stores the host's live name and shape in the guest session", () => {
+    const base = liveGame();
+    const peer = makePeer("guest", {
+      gameState: {
+        ...base,
+        players: {
+          ...base.players,
+          [PlayerSymbol.X]: {
+            ...base.players[PlayerSymbol.X],
+            username: "House",
+            shape: SymbolShape.STAR,
+          },
+        },
+      },
+    });
+    mocks.usePeerRoom.mockReturnValue(peer);
+
+    render(<OnlineGameSurface config={config} onExit={vi.fn()} />);
+
+    expect(readOnlineSession()).toMatchObject({
+      opponentName: "House",
+      opponentShape: SymbolShape.STAR,
+    });
+  });
+
+  it("adds the opponent identity once the host's player data lands", () => {
+    const peer = makePeer("guest", { gameState: liveGame() });
+    mocks.usePeerRoom.mockReturnValue(peer);
+
+    const view = render(<OnlineGameSurface config={config} onExit={vi.fn()} />);
+    expect(readOnlineSession()).not.toHaveProperty("opponentName");
+
+    const base = liveGame();
+    peer.state = {
+      ...peer.state,
+      gameState: {
+        ...base,
+        players: {
+          ...base.players,
+          [PlayerSymbol.X]: {
+            ...base.players[PlayerSymbol.X],
+            username: "House",
+            shape: SymbolShape.STAR,
+          },
+        },
+      },
+    };
+    view.rerender(<OnlineGameSurface config={config} onExit={vi.fn()} />);
+
+    expect(readOnlineSession()).toMatchObject({
+      opponentName: "House",
+      opponentShape: SymbolShape.STAR,
+    });
+  });
+
+  it("does not store opponent identity on a host session", () => {
+    const base = liveGame();
+    const peer = makePeer("host", {
+      gameState: {
+        ...base,
+        players: {
+          ...base.players,
+          [PlayerSymbol.O]: {
+            ...base.players[PlayerSymbol.O],
+            username: "Guest",
+            shape: SymbolShape.HEART,
+          },
+        },
+      },
+    });
+    mocks.usePeerRoom.mockReturnValue(peer);
+
+    render(
+      <OnlineGameSurface
+        config={{ ...config, onlineAction: "create", resumeRole: "host" }}
+        onExit={vi.fn()}
+      />,
+    );
+
+    const session = readOnlineSession();
+    expect(session).toMatchObject({ role: "host" });
+    expect(session).not.toHaveProperty("opponentName");
+    expect(session).not.toHaveProperty("opponentShape");
+  });
+
   it("refreshes the stored session while the round is live", () => {
     const peer = makePeer("guest", { gameState: liveGame() });
     mocks.usePeerRoom.mockReturnValue(peer);
