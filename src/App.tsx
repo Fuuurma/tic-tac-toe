@@ -532,6 +532,7 @@ export default function App() {
                     variant={replayLink.variant}
                     states={replayLink.states}
                     onPlayVsComputer={handlePlayReplayLink}
+                    startAtFinalPly
                     onExit={() => {
                       setView("lobby");
                       if (typeof window !== "undefined") {

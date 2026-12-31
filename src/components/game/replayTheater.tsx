@@ -25,6 +25,7 @@ interface ReplayTheaterProps {
   onExit: () => void;
   exitLabel?: StringKey;
   onPlayVsComputer?: () => void;
+  startAtFinalPly?: boolean;
 }
 
 const replayResult = (state: GameState): { text: string; color: Color | null } | null => {
@@ -42,10 +43,10 @@ const replayResult = (state: GameState): { text: string; color: Color | null } |
   return null;
 };
 
-export function ReplayTheater({ variant, states, onExit, exitLabel, onPlayVsComputer }: ReplayTheaterProps) {
+export function ReplayTheater({ variant, states, onExit, exitLabel, onPlayVsComputer, startAtFinalPly = false }: ReplayTheaterProps) {
   useStrings();
-  const [ply, setPly] = useState(0);
   const total = states.length - 1;
+  const [ply, setPly] = useState(startAtFinalPly ? total : 0);
   const state = states[ply] ?? states[0];
   const atStart = ply === 0;
   const atEnd = ply === total;
@@ -95,6 +96,19 @@ export function ReplayTheater({ variant, states, onExit, exitLabel, onPlayVsComp
         </p>
       </div>
 
+      {onPlayVsComputer !== undefined && (
+        <div className="px-1">
+          <Button
+            type="button"
+            size="lg"
+            className="w-full"
+            onClick={onPlayVsComputer}
+          >
+            {t("replay.playVsComputer")}
+          </Button>
+        </div>
+      )}
+
       <Board
         board={state.board}
         colors={{
@@ -129,19 +143,6 @@ export function ReplayTheater({ variant, states, onExit, exitLabel, onPlayVsComp
         >
           {result.text}
         </p>
-      )}
-
-      {onPlayVsComputer !== undefined && (
-        <div className="px-1">
-          <Button
-            type="button"
-            size="lg"
-            className="w-full"
-            onClick={onPlayVsComputer}
-          >
-            {t("replay.playVsComputer")}
-          </Button>
-        </div>
       )}
 
       <div className="flex items-center gap-2 px-1">

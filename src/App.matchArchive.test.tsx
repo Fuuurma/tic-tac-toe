@@ -172,7 +172,7 @@ describe("archived rounds in the Replay Theater", () => {
 
     render(<App />);
 
-    expect(await screen.findByText("Step 0 of 5")).toBeTruthy();
+    expect(await screen.findByText("Step 5 of 5")).toBeTruthy();
     expect(
       screen.queryByRole("button", { name: "Watch replay" }),
     ).toBeNull();
