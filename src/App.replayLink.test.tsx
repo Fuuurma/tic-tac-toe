@@ -165,12 +165,30 @@ describe("replay link share actions", () => {
     window.history.replaceState({}, "", "/");
   });
 
+  it("lands a ready replay link on the finished board with Play vs Computer first", async () => {
+    window.history.replaceState({}, "", `/?replay=${finishedCode()}`);
+
+    render(<App />);
+
+    expect(await screen.findByText("Player X wins!")).toBeTruthy();
+    expect(screen.getByText("Step 5 of 5")).toBeTruthy();
+    expectFinalBoard();
+
+    const play = screen.getByRole("button", { name: "Play vs Computer" });
+    const board = screen.getByRole("group", {
+      name: "Tic Tac Toe game board",
+    });
+    expect(
+      play.compareDocumentPosition(board) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+
   it("offers copy transcript and copy replay link but no Watch replay on a ready link", async () => {
     window.history.replaceState({}, "", `/?replay=${finishedCode()}`);
 
     render(<App />);
 
-    expect(await screen.findByText("Step 0 of 5")).toBeTruthy();
+    expect(await screen.findByText("Step 5 of 5")).toBeTruthy();
     expect(
       screen.getByRole("button", { name: "Copy replay link" }),
     ).toBeTruthy();
@@ -192,9 +210,8 @@ describe("replay link share actions", () => {
 
     render(<App />);
 
-    expect(await screen.findByText("Step 0 of 5")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Last step" }));
-    expect(screen.getByText("Player X wins!")).toBeTruthy();
+    expect(await screen.findByText("Player X wins!")).toBeTruthy();
+    expect(screen.getByText("Step 5 of 5")).toBeTruthy();
     expectFinalBoard();
 
     fireEvent.click(screen.getByRole("button", { name: "Copy replay link" }));
@@ -207,9 +224,8 @@ describe("replay link share actions", () => {
     cleanup();
     render(<App />);
 
-    expect(await screen.findByText("Step 0 of 5")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Last step" }));
-    expect(screen.getByText("Player X wins!")).toBeTruthy();
+    expect(await screen.findByText("Player X wins!")).toBeTruthy();
+    expect(screen.getByText("Step 5 of 5")).toBeTruthy();
     expectFinalBoard();
   });
 
@@ -223,7 +239,7 @@ describe("replay link share actions", () => {
 
     render(<App />);
 
-    expect(await screen.findByText("Step 0 of 5")).toBeTruthy();
+    expect(await screen.findByText("Step 5 of 5")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Copy transcript" }));
     await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));
 

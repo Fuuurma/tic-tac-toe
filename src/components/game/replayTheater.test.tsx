@@ -292,10 +292,57 @@ describe("ReplayTheater play action", () => {
       />,
     );
 
+    expect(screen.getByText("Step 0 of 7")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Play vs Computer" }));
 
     expect(onPlayVsComputer).toHaveBeenCalledTimes(1);
     expect(onExit).not.toHaveBeenCalled();
+  });
+
+  it("opens the landing on the final ply with the play action before the board", () => {
+    const link = readyReplayLink();
+    render(
+      <ReplayTheater
+        variant={link.variant}
+        states={link.states}
+        onExit={vi.fn()}
+        onPlayVsComputer={vi.fn()}
+        startAtFinalPly
+      />,
+    );
+
+    expect(screen.getByText("Step 7 of 7")).toBeTruthy();
+    expect(screen.getByText("Player X wins!")).toBeTruthy();
+    expect(cellLabel(7)).toContain("occupied by X");
+
+    const playButtons = screen.getAllByRole("button", {
+      name: "Play vs Computer",
+    });
+    expect(playButtons).toHaveLength(1);
+    const board = screen.getByRole("group", {
+      name: "Tic Tac Toe game board",
+    });
+    expect(
+      playButtons[0]!.compareDocumentPosition(board) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+
+  it("keeps the default opening at ply 0 with no play action", () => {
+    const onExit = vi.fn();
+    render(
+      <ReplayTheater
+        variant={GameVariants.VANISH}
+        states={statesFor(VANISH_EVICTION)}
+        onExit={onExit}
+        exitLabel="replay.backToGame"
+      />,
+    );
+
+    expect(screen.getByText("Step 0 of 7")).toBeTruthy();
+    expect(
+      screen.queryByRole("button", { name: "Play vs Computer" }),
+    ).toBeNull();
   });
 
   it("shows no play action when the caller does not offer one", () => {
