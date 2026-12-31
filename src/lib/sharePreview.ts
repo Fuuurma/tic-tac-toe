@@ -18,6 +18,7 @@ import { OG_WIN_BITS_3 } from "../../functions/_og/winBits3";
 export interface SharePreview {
   title: string;
   description: string;
+  canonicalUrl?: string;
 }
 
 const VARIANT_LABEL: Record<GameVariant, string> = {
@@ -247,6 +248,7 @@ const previewVariant = (raw: string): SharePreview | null => {
   return {
     title: `${label} variant — Tic Tac Toe Disappear`,
     description: `${VARIANT_DESCRIPTION[variant]}. Play against AI, a local friend, or an online opponent.`,
+    canonicalUrl: `${PRODUCTION_ORIGIN}/?variant=${variant}`,
   };
 };
 
@@ -302,8 +304,48 @@ const setMetaContent = (
   return html.replace("</head>", `${inserted}\n</head>`);
 };
 
-export const SHARE_IMAGE_URL =
-  "https://tic-tac-toe-1ou.pages.dev/icon-512.png";
+const setLinkHref = (
+  html: string,
+  relValue: string,
+  href: string,
+): string => {
+  const escaped = escapeAttribute(href);
+  const pattern = new RegExp(
+    `(<link\\b[^>]*\\brel="${relValue}"[^>]*\\bhref=")[^"]*(")`,
+  );
+  if (pattern.test(html)) {
+    return html.replace(pattern, (_match, before: string, after: string) =>
+      `${before}${escaped}${after}`,
+    );
+  }
+  if (!html.includes("</head>")) return html;
+  const inserted = `<link rel="${relValue}" href="${escaped}" />`;
+  return html.replace("</head>", `${inserted}\n</head>`);
+};
+
+const escapeText = (value: string): string =>
+  value
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;");
+
+const setDocumentTitle = (html: string, title: string): string => {
+  const escaped = escapeText(title);
+  const pattern = /(<title>)[^<]*(<\/title>)/;
+  if (pattern.test(html)) {
+    return html.replace(pattern, (_match, before: string, after: string) =>
+      `${before}${escaped}${after}`,
+    );
+  }
+  if (!html.includes("</head>")) return html;
+  return html.replace("</head>", `<title>${escaped}</title>\n</head>`);
+};
+
+const PRODUCTION_ORIGIN = "https://tic-tac-toe-1ou.pages.dev";
+const PRODUCTION_ROOT_URL = `${PRODUCTION_ORIGIN}/`;
+
+export const SHARE_IMAGE_URL = `${PRODUCTION_ORIGIN}/icon-512.png`;
 
 export const rewriteSharePreviewHtml = (
   html: string,
@@ -315,5 +357,9 @@ export const rewriteSharePreviewHtml = (
   out = setMetaContent(out, "name", "twitter:title", preview.title);
   out = setMetaContent(out, "name", "twitter:description", preview.description);
   out = setMetaContent(out, "name", "twitter:image", SHARE_IMAGE_URL);
+  out = setDocumentTitle(out, preview.title);
+  const canonicalUrl = preview.canonicalUrl ?? PRODUCTION_ROOT_URL;
+  out = setLinkHref(out, "canonical", canonicalUrl);
+  out = setMetaContent(out, "property", "og:url", canonicalUrl);
   return out;
 };

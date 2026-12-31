@@ -4,6 +4,15 @@
     <loc>https://tic-tac-toe-1ou.pages.dev/</loc>
   </url>
   <url>
+    <loc>https://tic-tac-toe-1ou.pages.dev/?variant=VANISH</loc>
+  </url>
+  <url>
+    <loc>https://tic-tac-toe-1ou.pages.dev/?variant=MOVE</loc>
+  </url>
+  <url>
+    <loc>https://tic-tac-toe-1ou.pages.dev/?variant=SLIDE</loc>
+  </url>
+  <url>
     <loc>https://tic-tac-toe-1ou.pages.dev/privacy/</loc>
   </url>
 </urlset>

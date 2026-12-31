@@ -47,6 +47,16 @@ const ogTitleOf = (html: string): string | null =>
 const ogDescriptionOf = (html: string): string | null =>
   html.match(/property="og:description" content="([^"]*)"/)?.[1] ?? null;
 
+const titleOf = (html: string): string | null =>
+  html.match(/<title>([^<]*)<\/title>/)?.[1] ?? null;
+
+const canonicalHrefOf = (html: string): string | null => {
+  const canonical = html
+    .match(/<link\b[^>]*>/g)
+    ?.find((tag) => tag.includes('rel="canonical"'));
+  return canonical?.match(/\bhref="([^"]*)"/)?.[1] ?? null;
+};
+
 const repoRoot = resolve(dirname(new URL(import.meta.url).pathname), "..", "..");
 
 const readRepoFile = (relative: string): string | null => {
@@ -171,8 +181,11 @@ describe("ogPreview per-link rewrites", () => {
     );
     const body = await response.text();
     expect(ogTitleOf(body)).toBe("Puzzle: X to move");
+    expect(titleOf(body)).toBe("Puzzle: X to move");
     expect(ogDescriptionOf(body)).not.toContain("forced win");
     expect(body).toContain('name="twitter:title" content="Puzzle: X to move"');
+    expect(canonicalHrefOf(body)).toBe(PRODUCTION_ROOT);
+    expect(metaContentOf(body, "property", "og:url")).toBe(PRODUCTION_ROOT);
     expect(response.headers.get("cache-control")).toBe(
       "public, max-age=3600",
     );
@@ -250,7 +263,10 @@ describe("ogPreview per-link rewrites", () => {
     );
     const body = await response.text();
     expect(ogTitleOf(body)).toBe(`Replay: ${en["variant.vanish"]} game, X won`);
+    expect(titleOf(body)).toBe(`Replay: ${en["variant.vanish"]} game, X won`);
     expect(ogDescriptionOf(body)).toContain("X won");
+    expect(canonicalHrefOf(body)).toBe(PRODUCTION_ROOT);
+    expect(metaContentOf(body, "property", "og:url")).toBe(PRODUCTION_ROOT);
   });
 
   it("names an unfinished replay link without a winner", async () => {
@@ -271,7 +287,16 @@ describe("ogPreview per-link rewrites", () => {
     expect(ogTitleOf(body)).toBe(
       `${en["variant.slide"]} variant — Tic Tac Toe Disappear`,
     );
+    expect(titleOf(body)).toBe(
+      `${en["variant.slide"]} variant — Tic Tac Toe Disappear`,
+    );
     expect(ogDescriptionOf(body)).toContain(en["variant.slide.desc"]);
+    expect(canonicalHrefOf(body)).toBe(
+      "https://tic-tac-toe-1ou.pages.dev/?variant=SLIDE",
+    );
+    expect(metaContentOf(body, "property", "og:url")).toBe(
+      "https://tic-tac-toe-1ou.pages.dev/?variant=SLIDE",
+    );
   });
 
   it("invites the recipient into a private room as a guest", async () => {
@@ -279,7 +304,8 @@ describe("ogPreview per-link rewrites", () => {
       "https://example.test/?room=friday-game",
     );
     const body = await response.text();
-    expect(ogTitleOf(body)).toContain("friend");
+    expect(ogTitleOf(body)).toBe("A friend is waiting — Tic Tac Toe Disappear");
+    expect(titleOf(body)).toBe("A friend is waiting — Tic Tac Toe Disappear");
     expect(ogDescriptionOf(body)).toContain("friend");
     expect(ogDescriptionOf(body)).toContain("guest");
     expect(body).not.toContain("friday-game");
@@ -287,6 +313,8 @@ describe("ogPreview per-link rewrites", () => {
     expect(metaContentOf(body, "name", "twitter:description")).toBe(
       ogDescriptionOf(body),
     );
+    expect(canonicalHrefOf(body)).toBe(PRODUCTION_ROOT);
+    expect(metaContentOf(body, "property", "og:url")).toBe(PRODUCTION_ROOT);
   });
 
   it("gives a room invite precedence over sibling share params", async () => {
@@ -389,6 +417,9 @@ describe("ogPreview hostile and oversized params", () => {
     expect(rewritten).not.toContain('"><script>');
     expect(rewritten).toContain("&quot;&gt;&lt;script&gt;");
     expect(rewritten).toContain("a &amp; b &#39;c&#39;");
+    expect(rewritten).toContain(
+      "<title>&quot;&gt;&lt;script&gt;alert(1)&lt;/script&gt;</title>",
+    );
   });
 
   it("gives a present-but-undecodable puzzle precedence over other params", async () => {
@@ -547,6 +578,15 @@ describe("ogPreview share image and crawl surface", () => {
     );
     expect(sitemap).toContain(
       "<loc>https://tic-tac-toe-1ou.pages.dev/privacy/</loc>",
+    );
+    expect(sitemap).toContain(
+      "<loc>https://tic-tac-toe-1ou.pages.dev/?variant=VANISH</loc>",
+    );
+    expect(sitemap).toContain(
+      "<loc>https://tic-tac-toe-1ou.pages.dev/?variant=MOVE</loc>",
+    );
+    expect(sitemap).toContain(
+      "<loc>https://tic-tac-toe-1ou.pages.dev/?variant=SLIDE</loc>",
     );
   });
 });
