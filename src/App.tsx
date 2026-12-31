@@ -96,6 +96,7 @@ import {
 import { getOrCreateGuestIdentity, saveDisplayName } from "@/lib/identity";
 import { shouldShowOnboarding } from "@/lib/onboarding";
 import { loadPreferences, savePreferences } from "@/lib/preferences";
+import { landingVariantFromSearch } from "@/lib/variantLanding";
 import { t } from "@/i18n/language";
 
 const OnlineGameSurface = lazy(() =>
@@ -217,8 +218,8 @@ export default function App() {
     setSolverWasReady(solverReady);
     setChallengeLink(readChallengeLink(challengeSearch));
   }
-  const [boot] = useState(() =>
-    classifyBootRoute({
+  const [boot] = useState(() => {
+    const route = classifyBootRoute({
       search: challengeSearch,
       solverReady,
       onlineAvailable: !ONLINE_UNAVAILABLE,
@@ -230,8 +231,15 @@ export default function App() {
       loadHostSnapshot,
       loadLocalGameSnapshot,
       shouldShowOnboarding,
-    }),
-  );
+    });
+    if (route.kind === "lobby" || route.kind === "onboarding") {
+      const landingVariant = landingVariantFromSearch(challengeSearch);
+      if (landingVariant !== null) {
+        savePreferences({ variant: landingVariant });
+      }
+    }
+    return route;
+  });
   const roomInvite =
     boot.kind === "room-invite" || boot.kind === "challenge" || boot.kind === "play-link" || boot.kind === "replay-link"
       ? boot.roomInvite
