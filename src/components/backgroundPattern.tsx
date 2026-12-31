@@ -1,20 +1,29 @@
 import { useEffect, useRef } from "react";
-import { mountBackgroundPattern } from "./backgroundPatternEngine";
 
-/**
- * Full-screen repeated symbol texture over a black background.
- *
- * The canvas shell only — the field machine (layers, frame loop, pointer and
- * touch input) lives in backgroundPatternEngine.ts, and the symbol drawing
- * primitives in backgroundPatternDraw.ts.
- */
+let engineModule: typeof import("./backgroundPatternEngine") | null = null;
+if (import.meta.env.MODE === "test") {
+  engineModule = await import("./backgroundPatternEngine");
+}
+
 export function BackgroundPattern() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    return mountBackgroundPattern(canvas);
+    if (engineModule) {
+      return engineModule.mountBackgroundPattern(canvas);
+    }
+    let dispose: (() => void) | undefined;
+    let cancelled = false;
+    void import("./backgroundPatternEngine").then(({ mountBackgroundPattern }) => {
+      if (cancelled) return;
+      dispose = mountBackgroundPattern(canvas);
+    });
+    return () => {
+      cancelled = true;
+      dispose?.();
+    };
   }, []);
 
   return (
