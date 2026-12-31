@@ -28,10 +28,8 @@ import {
   RIVAL_START_LEVEL,
   nextRivalLevel,
 } from "@/game/rival";
-import { LobbyForm, type LobbyFormPayload } from "@/components/lobby/lobbyForm";
+import type { LobbyFormPayload } from "@/components/lobby/lobbyForm";
 import { ChallengeLinkOffer } from "@/components/lobby/challengeLinkOffer";
-import { OnboardingFlow } from "@/components/onboarding/onboardingFlow";
-import { BackgroundPattern } from "@/components/backgroundPattern";
 import { LocalBoard } from "@/components/game/localBoard";
 import { PlayersPanel } from "@/components/game/playersPanel";
 import { ShareBoardButton } from "@/components/shareBoardButton";
@@ -73,7 +71,6 @@ import {
   type ArchivedMatchReplay,
 } from "@/lib/matchHistory";
 import { ReplayLinkNotice } from "@/components/lobby/replayLinkNotice";
-import { ReplayShareActions } from "@/components/game/replayShareActions";
 import {
   classifyBootRoute,
   preferencesIdentity,
@@ -122,6 +119,28 @@ const PreferencesSheet = lazy(() =>
 );
 const SettingsSheet = lazy(() =>
   import("./components/lobby/playerSettingsSheet").then((m) => ({ default: m.SettingsSheet })),
+);
+
+let lobbyFormModule: typeof import("./components/lobby/lobbyForm") | null = null;
+let onboardingFlowModule: typeof import("./components/onboarding/onboardingFlow") | null = null;
+if (import.meta.env.MODE === "test") {
+  [lobbyFormModule, onboardingFlowModule] = await Promise.all([
+    import("./components/lobby/lobbyForm"),
+    import("./components/onboarding/onboardingFlow"),
+  ]);
+}
+
+const LobbyForm = import.meta.env.MODE === "test" && lobbyFormModule
+  ? lobbyFormModule.LobbyForm
+  : lazy(() => import("./components/lobby/lobbyForm").then((m) => ({ default: m.LobbyForm })));
+const OnboardingFlow = import.meta.env.MODE === "test" && onboardingFlowModule
+  ? onboardingFlowModule.OnboardingFlow
+  : lazy(() => import("./components/onboarding/onboardingFlow").then((m) => ({ default: m.OnboardingFlow })));
+const BackgroundPattern = lazy(() =>
+  import("./components/backgroundPattern").then((m) => ({ default: m.BackgroundPattern })),
+);
+const ReplayShareActions = lazy(() =>
+  import("./components/game/replayShareActions").then((m) => ({ default: m.ReplayShareActions })),
 );
 
 type View = "onboarding" | "lobby" | "game" | "replay";
@@ -206,6 +225,19 @@ function puzzleIdentity(): PuzzleIdentity {
     opponentColor: identity.opponentColor,
     opponentShape: identity.opponentShape,
   };
+}
+
+function useDeferredReady(): boolean {
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    if (typeof requestIdleCallback === "function") {
+      const id = requestIdleCallback(() => setReady(true));
+      return () => cancelIdleCallback(id);
+    }
+    const id = window.setTimeout(() => setReady(true), 0);
+    return () => window.clearTimeout(id);
+  }, []);
+  return ready;
 }
 
 export default function App() {
@@ -380,10 +412,16 @@ export default function App() {
     setConfig(null);
   };
 
+  const backgroundReady = useDeferredReady();
+
   return (
     <main id="main-content" className="relative isolate flex h-dvh w-full items-stretch justify-center overflow-y-auto bg-[image:var(--gradient-light)] dark:bg-[image:var(--gradient-dark)] sm:items-center">
       {/* Living symbol field: canvas layer above the gradient base */}
-      <BackgroundPattern />
+      {backgroundReady && (
+        <Suspense fallback={null}>
+          <BackgroundPattern />
+        </Suspense>
+      )}
       {/* Keep the dark scrim below the board; leave the light symbol field clear. */}
       <div
         aria-hidden="true"
@@ -395,13 +433,15 @@ export default function App() {
           centring for desktop. */}
       <div className="relative z-10 flex w-full justify-center sm:my-auto">
         {view === "onboarding" && (
-          <OnboardingFlow
-            mode={onboardingMode}
-            onExit={() => {
-              setFocusLobbyStart(false);
-              setView("lobby");
-            }}
-          />
+          <Suspense fallback={null}>
+            <OnboardingFlow
+              mode={onboardingMode}
+              onExit={() => {
+                setFocusLobbyStart(false);
+                setView("lobby");
+              }}
+            />
+          </Suspense>
         )}
         {view === "lobby" && (
           <div className="flex w-full max-w-md flex-col gap-3 max-sm:h-full">
@@ -411,23 +451,25 @@ export default function App() {
               onPlay={handlePlayChallenge}
             />
             <div className="flex min-h-0 flex-1 flex-col">
-              <LobbyForm
-                roomInvite={roomInvite}
-                expiredOnlineResume={
-                  boot.kind === "lobby" &&
-                  boot.expiredOnlineResume === true &&
-                  !expiredResumeDismissed
-                }
-                onDismissExpiredResume={() => setExpiredResumeDismissed(true)}
-                initialOnlineSetup={lastOnlineSetup}
-                onStart={handleStart}
-                autoFocusStart={focusLobbyStart}
-                onReplayTutorial={() => {
-                  setOnboardingMode("replay");
-                  setView("onboarding");
-                }}
-                onReplayArchivedMatch={handleReplayArchivedMatch}
-              />
+              <Suspense fallback={null}>
+                <LobbyForm
+                  roomInvite={roomInvite}
+                  expiredOnlineResume={
+                    boot.kind === "lobby" &&
+                    boot.expiredOnlineResume === true &&
+                    !expiredResumeDismissed
+                  }
+                  onDismissExpiredResume={() => setExpiredResumeDismissed(true)}
+                  initialOnlineSetup={lastOnlineSetup}
+                  onStart={handleStart}
+                  autoFocusStart={focusLobbyStart}
+                  onReplayTutorial={() => {
+                    setOnboardingMode("replay");
+                    setView("onboarding");
+                  }}
+                  onReplayArchivedMatch={handleReplayArchivedMatch}
+                />
+              </Suspense>
             </div>
           </div>
         )}

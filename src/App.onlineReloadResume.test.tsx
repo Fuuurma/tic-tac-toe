@@ -32,9 +32,17 @@ const mocks = vi.hoisted(() => ({
     onlineRoomId: string;
     onlineAction: string;
   } | null,
+  lobbyFormRenders: 0,
+  onboardingFlowRenders: 0,
+  backgroundPatternRenders: 0,
 }));
 
-vi.mock("@/components/backgroundPattern", () => ({ BackgroundPattern: () => null }));
+vi.mock("@/components/backgroundPattern", () => ({
+  BackgroundPattern: () => {
+    mocks.backgroundPatternRenders += 1;
+    return null;
+  },
+}));
 
 vi.mock("@/hooks/usePlayerCount", () => ({
   usePlayerCount: () => ({
@@ -50,6 +58,30 @@ vi.mock("thinking-orbs", () => ({ ThinkingOrb: () => null }));
 vi.mock("@/hooks/usePeerRoom", () => ({
   usePeerRoom: mocks.usePeerRoom,
 }));
+
+vi.mock("@/components/lobby/lobbyForm", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/components/lobby/lobbyForm")>();
+  const React = await import("react");
+  return {
+    ...actual,
+    LobbyForm: (props: Record<string, unknown>) => {
+      mocks.lobbyFormRenders += 1;
+      return React.createElement(actual.LobbyForm as never, props as never);
+    },
+  };
+});
+
+vi.mock("@/components/onboarding/onboardingFlow", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/components/onboarding/onboardingFlow")>();
+  const React = await import("react");
+  return {
+    ...actual,
+    OnboardingFlow: (props: Record<string, unknown>) => {
+      mocks.onboardingFlowRenders += 1;
+      return React.createElement(actual.OnboardingFlow as never, props as never);
+    },
+  };
+});
 
 vi.mock("@/components/game/onlineGameSurface", async (importOriginal) => {
   const actual =
@@ -172,6 +204,9 @@ beforeEach(() => {
   mocks.usePeerRoom.mockReturnValue(makePeer("guest"));
   mocks.stubOnlineSurface = false;
   mocks.lastSurfaceConfig = null;
+  mocks.lobbyFormRenders = 0;
+  mocks.onboardingFlowRenders = 0;
+  mocks.backgroundPatternRenders = 0;
 });
 
 afterEach(cleanup);
@@ -187,6 +222,21 @@ describe("reloading into an online room", () => {
     await waitFor(() => expect(peer.joinAsGuest).toHaveBeenCalledWith("ROOM42"));
     expect(peer.startQuickMatch).not.toHaveBeenCalled();
     expect(peer.startAsHost).not.toHaveBeenCalled();
+    expect(lobbyIsOpen()).toBe(false);
+  });
+
+  it("reaches the game without rendering lobby or onboarding on a resumed guest boot", async () => {
+    const peer = makePeer("guest");
+    mocks.usePeerRoom.mockReturnValue(peer);
+    store(guestSession);
+
+    render(<App />);
+
+    expect(mocks.lobbyFormRenders).toBe(0);
+    expect(mocks.onboardingFlowRenders).toBe(0);
+    expect(mocks.backgroundPatternRenders).toBe(0);
+
+    await waitFor(() => expect(peer.joinAsGuest).toHaveBeenCalledWith("ROOM42"));
     expect(lobbyIsOpen()).toBe(false);
   });
 
