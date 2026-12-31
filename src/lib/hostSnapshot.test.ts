@@ -7,6 +7,7 @@ import {
   HOST_SNAPSHOT_RESUME_MS,
   HOST_SNAPSHOT_STORAGE_KEY,
   clearHostSnapshot,
+  isExpiredHostSnapshotStored,
   loadHostSnapshot,
   saveHostSnapshot,
   type HostSnapshot,
@@ -361,5 +362,70 @@ describe("hostSnapshot", () => {
     seedRaw(storage, snapshotFixture());
     expect(loadHostSnapshot(storage)).toBeNull();
     expect(storage.getItem(HOST_SNAPSHOT_STORAGE_KEY)).toBeNull();
+  });
+});
+
+describe("isExpiredHostSnapshotStored", () => {
+  it("reports false for a fresh snapshot and leaves it in place", () => {
+    const { storage } = fakeStorage();
+    seedRaw(storage, storedFixture());
+    expect(isExpiredHostSnapshotStored(storage)).toBe(false);
+    expect(storage.getItem(HOST_SNAPSHOT_STORAGE_KEY)).not.toBeNull();
+  });
+
+  it("reports true for a snapshot past the resume window without deleting it", () => {
+    const { storage } = fakeStorage();
+    seedRaw(
+      storage,
+      storedFixture({ savedAt: Date.now() - HOST_SNAPSHOT_RESUME_MS - 1_000 }),
+    );
+    expect(isExpiredHostSnapshotStored(storage)).toBe(true);
+    expect(storage.getItem(HOST_SNAPSHOT_STORAGE_KEY)).not.toBeNull();
+  });
+
+  it("reports true for a snapshot dated beyond the window in the future", () => {
+    const { storage } = fakeStorage();
+    seedRaw(
+      storage,
+      storedFixture({ savedAt: Date.now() + HOST_SNAPSHOT_RESUME_MS + 1_000 }),
+    );
+    expect(isExpiredHostSnapshotStored(storage)).toBe(true);
+    expect(storage.getItem(HOST_SNAPSHOT_STORAGE_KEY)).not.toBeNull();
+  });
+
+  it("reports false for an absent key", () => {
+    const { storage } = fakeStorage();
+    expect(isExpiredHostSnapshotStored(storage)).toBe(false);
+  });
+
+  it("reports false for corrupt JSON and leaves it in place", () => {
+    const { storage } = fakeStorage();
+    seedRaw(storage, "{not json");
+    expect(isExpiredHostSnapshotStored(storage)).toBe(false);
+    expect(storage.getItem(HOST_SNAPSHOT_STORAGE_KEY)).toBe("{not json");
+  });
+
+  it("reports false for a stale record that is not a valid snapshot", () => {
+    const { storage } = fakeStorage();
+    seedRaw(
+      storage,
+      storedFixture({
+        version: 2,
+        savedAt: Date.now() - HOST_SNAPSHOT_RESUME_MS - 1_000,
+      }),
+    );
+    expect(isExpiredHostSnapshotStored(storage)).toBe(false);
+    expect(storage.getItem(HOST_SNAPSHOT_STORAGE_KEY)).not.toBeNull();
+  });
+
+  it("reports false when the record has no usable savedAt", () => {
+    const { storage } = fakeStorage();
+    seedRaw(storage, snapshotFixture());
+    expect(isExpiredHostSnapshotStored(storage)).toBe(false);
+  });
+
+  it("reports false with no storage or when storage throws", () => {
+    expect(isExpiredHostSnapshotStored(null)).toBe(false);
+    expect(isExpiredHostSnapshotStored(throwingStorage())).toBe(false);
   });
 });

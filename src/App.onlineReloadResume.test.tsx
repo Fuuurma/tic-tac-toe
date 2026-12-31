@@ -307,6 +307,34 @@ describe("reloading into an online room", () => {
     expect(window.localStorage.getItem(ONLINE_SESSION_KEY)).toBeNull();
   });
 
+  it("shows a dismissible notice when the stored session expired before reopening", async () => {
+    const peer = makePeer("guest");
+    mocks.usePeerRoom.mockReturnValue(peer);
+    window.localStorage.setItem(
+      ONLINE_SESSION_KEY,
+      JSON.stringify({
+        ...guestSession,
+        savedAt: Date.now() - ONLINE_SESSION_RESUME_MS - 1_000,
+      }),
+    );
+
+    render(<App />);
+
+    const notice = await screen.findByText(/online round ended while you were away/);
+    expect(notice.getAttribute("role")).toBe("status");
+    expect(screen.getByRole("button", { name: "Play now" })).toBeTruthy();
+    expect(peer.joinAsGuest).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+
+    await waitFor(() =>
+      expect(
+        screen.queryByText(/online round ended while you were away/),
+      ).toBeNull(),
+    );
+    expect(screen.getByRole("button", { name: "Play now" })).toBeTruthy();
+  });
+
   it("clears the session on a deliberate Leave and returns to the lobby", async () => {
     const peer = makePeer("guest");
     mocks.usePeerRoom.mockReturnValue(peer);

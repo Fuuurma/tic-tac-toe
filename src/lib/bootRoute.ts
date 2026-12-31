@@ -28,6 +28,7 @@ export interface BootRouteInputs {
   loadHostSnapshot: () => HostSnapshot | null;
   loadLocalGameSnapshot: () => LocalGameSnapshot | null;
   shouldShowOnboarding: () => boolean;
+  hasExpiredOnlineResume?: boolean;
 }
 
 export type BootRoute =
@@ -63,7 +64,7 @@ export type BootRoute =
   | { kind: "resume-host"; hostSnapshot: HostSnapshot; onlineAction: "create" | "quick" }
   | { kind: "resume-local"; localSnapshot: LocalGameSnapshot }
   | { kind: "onboarding" }
-  | { kind: "lobby" };
+  | { kind: "lobby"; expiredOnlineResume?: boolean };
 
 export function classifyBootRoute(inputs: BootRouteInputs): BootRoute {
   const roomInvite = inputs.readRoomInvite(inputs.search);
@@ -82,6 +83,7 @@ export function classifyBootRoute(inputs: BootRouteInputs): BootRoute {
   if (replayLink.kind !== "absent") {
     return { kind: "replay-link", roomInvite, challengeLink, playLink, replayLink };
   }
+  let expiredOnlineResume = false;
   if (inputs.onlineAvailable) {
     const session = inputs.readOnlineSession();
     if (session?.role === "guest") {
@@ -97,6 +99,7 @@ export function classifyBootRoute(inputs: BootRouteInputs): BootRoute {
           : "create";
       return { kind: "resume-host", hostSnapshot, onlineAction };
     }
+    expiredOnlineResume = inputs.hasExpiredOnlineResume === true;
   }
   const localSnapshot = inputs.loadLocalGameSnapshot();
   if (localSnapshot) {
@@ -105,7 +108,10 @@ export function classifyBootRoute(inputs: BootRouteInputs): BootRoute {
   if (inputs.shouldShowOnboarding()) {
     return { kind: "onboarding" };
   }
-  return { kind: "lobby" };
+  return {
+    kind: "lobby",
+    expiredOnlineResume: expiredOnlineResume || undefined,
+  };
 }
 
 export interface PreferencesIdentityInput {

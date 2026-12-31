@@ -5,6 +5,7 @@ import {
   ONLINE_SESSION_RESUME_MS,
   ONLINE_SESSION_VERSION,
   clearOnlineSession,
+  isExpiredOnlineSessionStored,
   readOnlineSession,
   readOnlineSessionResultRecorded,
   refreshOnlineSession,
@@ -318,6 +319,76 @@ describe("readOnlineSession", () => {
 
   it("reads null with no window (the build pass)", () => {
     expect(readOnlineSession()).toBeNull();
+  });
+});
+
+describe("isExpiredOnlineSessionStored", () => {
+  it("reports false for a fresh record and leaves it in place", () => {
+    const storage = new MemoryStorage({ [ONLINE_SESSION_KEY]: raw() });
+    expect(isExpiredOnlineSessionStored(storage)).toBe(false);
+    expect(storage.getItem(ONLINE_SESSION_KEY)).not.toBeNull();
+  });
+
+  it("reports true for a record past the resume window without deleting it", () => {
+    const storage = new MemoryStorage({
+      [ONLINE_SESSION_KEY]: raw({
+        savedAt: Date.now() - ONLINE_SESSION_RESUME_MS - 1_000,
+      }),
+    });
+    expect(isExpiredOnlineSessionStored(storage)).toBe(true);
+    expect(storage.getItem(ONLINE_SESSION_KEY)).not.toBeNull();
+  });
+
+  it("reports true for a record dated beyond the window in the future", () => {
+    const storage = new MemoryStorage({
+      [ONLINE_SESSION_KEY]: raw({
+        savedAt: Date.now() + ONLINE_SESSION_RESUME_MS + 1_000,
+      }),
+    });
+    expect(isExpiredOnlineSessionStored(storage)).toBe(true);
+    expect(storage.getItem(ONLINE_SESSION_KEY)).not.toBeNull();
+  });
+
+  it("reports false for an absent key", () => {
+    expect(isExpiredOnlineSessionStored(new MemoryStorage())).toBe(false);
+  });
+
+  it("reports false for corrupt JSON and leaves it in place", () => {
+    const storage = new MemoryStorage({ [ONLINE_SESSION_KEY]: "{not json" });
+    expect(isExpiredOnlineSessionStored(storage)).toBe(false);
+    expect(storage.getItem(ONLINE_SESSION_KEY)).toBe("{not json");
+  });
+
+  it("reports false for a stale record that is not a valid session", () => {
+    const storage = new MemoryStorage({
+      [ONLINE_SESSION_KEY]: raw({
+        role: "spectator",
+        savedAt: Date.now() - ONLINE_SESSION_RESUME_MS - 1_000,
+      }),
+    });
+    expect(isExpiredOnlineSessionStored(storage)).toBe(false);
+    expect(storage.getItem(ONLINE_SESSION_KEY)).not.toBeNull();
+  });
+
+  it("reports false when the record has no usable savedAt", () => {
+    const unstamped = new MemoryStorage({
+      [ONLINE_SESSION_KEY]: JSON.stringify(session),
+    });
+    expect(isExpiredOnlineSessionStored(unstamped)).toBe(false);
+    const badStamp = new MemoryStorage({
+      [ONLINE_SESSION_KEY]: raw({ savedAt: "soon" }),
+    });
+    expect(isExpiredOnlineSessionStored(badStamp)).toBe(false);
+  });
+
+  it("reports false with no storage or when storage throws", () => {
+    expect(isExpiredOnlineSessionStored(null)).toBe(false);
+    const storage = {
+      getItem: () => {
+        throw new Error("SecurityError");
+      },
+    } as unknown as Storage;
+    expect(isExpiredOnlineSessionStored(storage)).toBe(false);
   });
 });
 

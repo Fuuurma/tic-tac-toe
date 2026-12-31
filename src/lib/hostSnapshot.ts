@@ -117,6 +117,27 @@ export function loadHostSnapshot(
   return snapshot;
 }
 
+export function isExpiredHostSnapshotStored(
+  storage: Storage | null = getBrowserStorage(),
+): boolean {
+  if (!storage) return false;
+  let rawText: string | null;
+  try {
+    rawText = storage.getItem(HOST_SNAPSHOT_STORAGE_KEY);
+  } catch {
+    return false;
+  }
+  if (rawText === null) return false;
+  let raw: unknown;
+  try {
+    raw = JSON.parse(rawText);
+  } catch {
+    return false;
+  }
+  if (!isHostSnapshot(raw)) return false;
+  return Math.abs(Date.now() - raw.savedAt) > HOST_SNAPSHOT_RESUME_MS;
+}
+
 export function clearHostSnapshot(
   storage: Storage | null = getBrowserStorage(),
 ): void {

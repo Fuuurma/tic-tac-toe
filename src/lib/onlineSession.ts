@@ -122,6 +122,29 @@ export function readOnlineSession(
   };
 }
 
+export function isExpiredOnlineSessionStored(
+  storage: Storage | null = getBrowserStorage(),
+): boolean {
+  if (!storage) return false;
+  let stored: string | null;
+  try {
+    stored = storage.getItem(ONLINE_SESSION_KEY);
+  } catch {
+    return false;
+  }
+  if (stored === null) return false;
+  let raw: unknown;
+  try {
+    raw = JSON.parse(stored);
+  } catch {
+    return false;
+  }
+  const savedAt = isRecord(raw) ? raw.savedAt : undefined;
+  if (!isOnlineSession(raw)) return false;
+  if (typeof savedAt !== "number" || !Number.isFinite(savedAt)) return false;
+  return Math.abs(Date.now() - savedAt) > ONLINE_SESSION_RESUME_MS;
+}
+
 const storedRecord = (session: OnlineSession, savedAt: number) => ({
   version: ONLINE_SESSION_VERSION,
   roomId: session.roomId,

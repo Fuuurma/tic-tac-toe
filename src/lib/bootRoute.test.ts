@@ -464,6 +464,80 @@ describe("classifyBootRoute resume precedence", () => {
   });
 });
 
+describe("classifyBootRoute expired online resume", () => {
+  it("marks the lobby when an expired online resume was reported and nothing resumed", () => {
+    const route = classifyBootRoute(inputs({ hasExpiredOnlineResume: true }));
+
+    expect(route).toEqual({ kind: "lobby", expiredOnlineResume: true });
+  });
+
+  it("leaves the lobby unmarked when no expired resume was reported", () => {
+    expect(classifyBootRoute(inputs())).toEqual({ kind: "lobby" });
+    expect(
+      classifyBootRoute(inputs({ hasExpiredOnlineResume: false })),
+    ).toEqual({ kind: "lobby" });
+  });
+
+  it("does not mark the lobby when the online resume branch was not considered", () => {
+    const route = classifyBootRoute(
+      inputs({ hasExpiredOnlineResume: true, onlineAvailable: false }),
+    );
+
+    expect(route).toEqual({ kind: "lobby" });
+  });
+
+  it("keeps guest, host and local resume ahead of the expired-resume mark", () => {
+    expect(
+      classifyBootRoute(
+        inputs({
+          hasExpiredOnlineResume: true,
+          readOnlineSession: () => guestSession,
+        }),
+      ),
+    ).toEqual({ kind: "resume-guest", session: guestSession });
+    expect(
+      classifyBootRoute(
+        inputs({
+          hasExpiredOnlineResume: true,
+          loadHostSnapshot: () => hostSnapshot(),
+        }),
+      ),
+    ).toEqual({
+      kind: "resume-host",
+      hostSnapshot: hostSnapshot(),
+      onlineAction: "create",
+    });
+    expect(
+      classifyBootRoute(
+        inputs({
+          hasExpiredOnlineResume: true,
+          loadLocalGameSnapshot: () => localSnapshot,
+        }),
+      ),
+    ).toEqual({ kind: "resume-local", localSnapshot });
+  });
+
+  it("keeps arrivals and onboarding ahead of the expired-resume mark", () => {
+    expect(
+      classifyBootRoute(
+        inputs({
+          hasExpiredOnlineResume: true,
+          search: "?room=invite-room",
+          readRoomInvite: () => roomInvite("invite-room"),
+        }),
+      ).kind,
+    ).toBe("room-invite");
+    expect(
+      classifyBootRoute(
+        inputs({
+          hasExpiredOnlineResume: true,
+          shouldShowOnboarding: () => true,
+        }),
+      ),
+    ).toEqual({ kind: "onboarding" });
+  });
+});
+
 describe("classifyBootRoute onboarding gate", () => {
   it("routes to onboarding when nothing arrived or resumed and onboarding is due", () => {
     const route = classifyBootRoute(inputs({ shouldShowOnboarding: () => true }));

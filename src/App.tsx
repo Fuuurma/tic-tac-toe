@@ -81,12 +81,14 @@ import {
 } from "@/lib/bootRoute";
 import {
   clearOnlineSession,
+  isExpiredOnlineSessionStored,
   readOnlineSession,
   type OnlineSession,
 } from "@/lib/onlineSession";
 import { ONLINE_UNAVAILABLE } from "@/lib/matchmaking";
 import {
   clearHostSnapshot,
+  isExpiredHostSnapshotStored,
   loadHostSnapshot,
   type HostSnapshot,
 } from "@/lib/hostSnapshot";
@@ -226,10 +228,13 @@ export default function App() {
     setChallengeLink(readChallengeLink(challengeSearch));
   }
   const [boot] = useState(() => {
+    const hasExpiredOnlineResume =
+      isExpiredOnlineSessionStored() || isExpiredHostSnapshotStored();
     const route = classifyBootRoute({
       search: challengeSearch,
       solverReady,
       onlineAvailable: !ONLINE_UNAVAILABLE,
+      hasExpiredOnlineResume,
       readRoomInvite,
       readChallengeLink,
       readPlayLink,
@@ -291,6 +296,7 @@ export default function App() {
   const [lastOnlineSetup, setLastOnlineSetup] = useState<GameSetup | null>(null);
   const [focusLobbyStart, setFocusLobbyStart] = useState(false);
   const [archiveReplay, setArchiveReplay] = useState<ArchivedMatchReplay | null>(null);
+  const [expiredResumeDismissed, setExpiredResumeDismissed] = useState(false);
 
   useEffect(() => {
     setUpdatePromptGameActive(view === "game");
@@ -407,6 +413,12 @@ export default function App() {
             <div className="flex min-h-0 flex-1 flex-col">
               <LobbyForm
                 roomInvite={roomInvite}
+                expiredOnlineResume={
+                  boot.kind === "lobby" &&
+                  boot.expiredOnlineResume === true &&
+                  !expiredResumeDismissed
+                }
+                onDismissExpiredResume={() => setExpiredResumeDismissed(true)}
                 initialOnlineSetup={lastOnlineSetup}
                 onStart={handleStart}
                 autoFocusStart={focusLobbyStart}

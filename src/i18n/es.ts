@@ -140,6 +140,8 @@ export const es: Record<StringKey, string> = {
   "lobby.sameDevice": "Mismo dispositivo",
   "lobby.createInvite": "Crear invitación",
   "lobby.customSetup": "Personalizar",
+  "lobby.resumeExpired":
+    "Tu partida en línea terminó mientras estabas fuera. No se puede reanudar, así que empieza una nueva abajo.",
 
   "gauntlet.title": "Escalera",
   "gauntlet.next": "{variant} · siguiente: {tier}",

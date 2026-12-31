@@ -139,6 +139,8 @@ export const en = {
   "lobby.sameDevice": "Same device",
   "lobby.createInvite": "Create invite",
   "lobby.customSetup": "Custom setup",
+  "lobby.resumeExpired":
+    "Your online round ended while you were away. It can't be resumed, so start a new one below.",
 
   "gauntlet.title": "Gauntlet",
   "gauntlet.next": "{variant} · next: {tier}",

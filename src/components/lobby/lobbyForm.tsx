@@ -60,6 +60,7 @@ import {
   Check,
   ChevronDown,
   ChevronRight,
+  Clock,
   Link2,
   RefreshCw,
   Share2,
@@ -209,6 +210,8 @@ type OnlineSetupDraft = Pick<GameSetup, "gameMode" | "onlineAction" | "onlineRoo
 interface LobbyFormProps {
   roomInvite?: RoomInvite;
   initialOnlineSetup?: OnlineSetupDraft | null;
+  expiredOnlineResume?: boolean;
+  onDismissExpiredResume?: () => void;
   onStart: (payload: LobbyFormPayload) => void;
   onReplayTutorial?: () => void;
   onReplayArchivedMatch?: (match: ArchivedMatch) => void;
@@ -413,7 +416,7 @@ const lobbyStartGate = ({
   return { onlineUnavailable, startDisabled, startTitle, roomFieldError, startReason };
 };
 
-export function LobbyForm({ roomInvite, initialOnlineSetup, onStart, onReplayTutorial, onReplayArchivedMatch, autoFocusStart }: LobbyFormProps) {
+export function LobbyForm({ roomInvite, initialOnlineSetup, expiredOnlineResume, onDismissExpiredResume, onStart, onReplayTutorial, onReplayArchivedMatch, autoFocusStart }: LobbyFormProps) {
   // Subscribes so a language switch re-renders the whole form.
   useStrings();
   const invite = roomInvite ?? NO_ROOM_INVITE;
@@ -844,6 +847,9 @@ export function LobbyForm({ roomInvite, initialOnlineSetup, onStart, onReplayTut
         />
         <CardContent className="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 pb-4 pt-0 sm:px-6">
           <div className={cn("flex flex-col gap-3 sm:gap-3.5", !showPhoneSetup && "max-sm:my-auto")}>
+          {expiredOnlineResume && (
+            <ExpiredResumeNotice onDismiss={onDismissExpiredResume} />
+          )}
           {error && (
             <div
               role="alert"
@@ -1336,6 +1342,29 @@ function useOnlineMatch(invite: RoomInvite, onlineDraft: OnlineSetupDraft | null
     chooseOnlineAction,
     quickMatchReason,
   };
+}
+
+function ExpiredResumeNotice({ onDismiss }: { onDismiss?: () => void }) {
+  return (
+    <div className="glass-cell flex items-center gap-3 rounded-lg px-3.5 py-2">
+      <Clock
+        className="size-4 shrink-0 text-muted-foreground"
+        aria-hidden="true"
+      />
+      <p role="status" className="min-w-0 flex-1 text-sm text-muted-foreground">
+        {t("lobby.resumeExpired")}
+      </p>
+      <Button
+        type="button"
+        size="sm"
+        variant="ghost"
+        onClick={onDismiss}
+        className="shrink-0"
+      >
+        {t("update.dismiss")}
+      </Button>
+    </div>
+  );
 }
 
 function LobbyCardHeader({
