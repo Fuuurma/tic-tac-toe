@@ -19,6 +19,7 @@ import { useLocalGame } from "@/hooks/useLocalGame";
 import { useRecordLocalResult } from "@/hooks/useRecordLocalResult";
 import { loadPreferences } from "@/lib/preferences";
 import { handleRadioGroupKeyDown } from "@/lib/radioGroup";
+import { nativeShare, nativeShareSupported } from "@/lib/nativeShare";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { ctaStyle } from "@/lib/ctaStyle";
@@ -113,15 +114,6 @@ export interface StripInvite {
   shareText: string;
 }
 
-function isShareDismissal(error: unknown): boolean {
-  return (
-    typeof error === "object" &&
-    error !== null &&
-    "name" in error &&
-    error.name === "AbortError"
-  );
-}
-
 /**
  * Share on a phone, copy anywhere else. Its result is the strip's detail
  * line for a moment, so the confirmation is announced without a second live
@@ -136,17 +128,17 @@ function InviteAction({
 }) {
   const [copied, setCopied] = useState(false);
   const [shareFailed, setShareFailed] = useState(false);
-  const canShare = typeof navigator !== "undefined" && typeof navigator.share === "function";
+  const canShare = nativeShareSupported();
   const offerShare = canShare && !shareFailed;
 
   const run = async () => {
     if (offerShare) {
-      try {
-        await navigator.share({ title: invite.shareTitle, text: invite.shareText, url: invite.url });
-      } catch (error) {
-        // Dismissing the native share sheet is not an error.
-        if (!isShareDismissal(error)) setShareFailed(true);
-      }
+      const result = await nativeShare({
+        title: invite.shareTitle,
+        text: invite.shareText,
+        url: invite.url,
+      });
+      if (result === "failed" || result === "unsupported") setShareFailed(true);
       return;
     }
     try {

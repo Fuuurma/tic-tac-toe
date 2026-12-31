@@ -4,6 +4,7 @@ import { Check, Clapperboard, Copy, Loader2, Share2 } from "lucide-react";
 import { PlayerSymbol, type GameVariant } from "@/game/constants";
 import type { GameState, Move } from "@/game/logic";
 import { encodeReplayCode } from "@/lib/replayCode";
+import { nativeShare, nativeShareSupported } from "@/lib/nativeShare";
 import { buildReplayUrl, projectReplayStates } from "@/lib/replayLink";
 import { roundTranscript } from "@/lib/replayTranscript";
 import { t, useStrings } from "@/i18n/language";
@@ -92,8 +93,7 @@ export function ReplayShareActions({ variant, moves, gameState, transcriptDate, 
       encodeReplayCode({ variant, moves: [...moves] }),
     );
 
-  const canShare =
-    typeof navigator !== "undefined" && typeof navigator.share === "function";
+  const canShare = nativeShareSupported();
 
   const runShareOrCopyLink = async () => {
     if (busyRef.current) return;
@@ -101,11 +101,8 @@ export function ReplayShareActions({ variant, moves, gameState, transcriptDate, 
     const url = replayUrl();
     try {
       if (canShare) {
-        const shared = await navigator
-          .share({ url, title: t("share.title") })
-          .then(() => true)
-          .catch(() => false);
-        if (shared) return;
+        const result = await nativeShare({ url, title: t("share.title") });
+        if (result === "shared") return;
       }
       if (await copyLink(url)) {
         setFallbackText(null);

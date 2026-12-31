@@ -43,6 +43,7 @@ import { useDeviceOnline } from "@/hooks/useDeviceOnline";
 import { useDocumentHidden } from "@/hooks/useDocumentHidden";
 import { useGameStats, type GameStats } from "@/hooks/useGameStats";
 import { saveDisplayName } from "@/lib/identity";
+import { nativeShare, nativeShareSupported } from "@/lib/nativeShare";
 import { loadPreferences, savePreferences } from "@/lib/preferences";
 import type { PlayerSettings } from "@/game/constants";
 
@@ -1469,7 +1470,7 @@ function RoomIdShare({
 }) {
   const [copied, setCopied] = useState<"code" | "link" | null>(null);
   const [copyError, setCopyError] = useState(false);
-  const canShare = typeof navigator !== "undefined" && typeof navigator.share === "function";
+  const canShare = nativeShareSupported();
 
   const onCopy = async (kind: "code" | "link", text: string) => {
     try {
@@ -1482,17 +1483,12 @@ function RoomIdShare({
     }
   };
 
-  const onShare = async () => {
-    if (!canShare) return;
-    try {
-      await navigator.share({
-        title: t("online.shareTitle"),
-        text: t("online.shareText", { code: roomId }),
-        url: shareUrl,
-      });
-    } catch {
-      // The user may cancel the native share sheet; no error is needed.
-    }
+  const onShare = () => {
+    void nativeShare({
+      title: t("online.shareTitle"),
+      text: t("online.shareText", { code: roomId }),
+      url: shareUrl,
+    });
   };
 
   return (
