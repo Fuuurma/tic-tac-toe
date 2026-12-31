@@ -73,7 +73,7 @@ const metaContentOf = (
     new RegExp(`<meta\\b[^>]*\\b${attribute}="${key}"[^>]*\\bcontent="([^"]*)"`),
   )?.[1] ?? null;
 
-const SHARE_IMAGE = "https://tic-tac-toe-1ou.pages.dev/icon-512.png";
+const SHARE_IMAGE = "https://tic-tac-toe-1ou.pages.dev/og-image.png";
 const PRODUCTION_ROOT = "https://tic-tac-toe-1ou.pages.dev/";
 const ROOT_PROMISE =
   "Tic-tac-toe with a memory: each player keeps only three marks, so every move costs one. Play in seconds as a guest.";

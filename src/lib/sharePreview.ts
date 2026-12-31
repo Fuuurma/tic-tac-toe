@@ -344,7 +344,7 @@ const setDocumentTitle = (html: string, title: string): string => {
 const PRODUCTION_ORIGIN = "https://tic-tac-toe-1ou.pages.dev";
 const PRODUCTION_ROOT_URL = `${PRODUCTION_ORIGIN}/`;
 
-export const SHARE_IMAGE_URL = `${PRODUCTION_ORIGIN}/icon-512.png`;
+export const SHARE_IMAGE_URL = `${PRODUCTION_ORIGIN}/og-image.png`;
 
 export const rewriteSharePreviewHtml = (
   html: string,
