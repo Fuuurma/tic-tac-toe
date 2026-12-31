@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Check, Clapperboard, Copy, Loader2 } from "lucide-react";
+import { Check, Clapperboard, Copy, Loader2, Share2 } from "lucide-react";
 import { PlayerSymbol, type GameVariant } from "@/game/constants";
 import type { GameState, Move } from "@/game/logic";
 import { encodeReplayCode } from "@/lib/replayCode";
@@ -86,15 +86,47 @@ export function ReplayShareActions({ variant, moves, gameState, transcriptDate, 
     };
   }, [theaterOpen]);
 
+  const replayUrl = () =>
+    buildReplayUrl(
+      `${window.location.origin}${window.location.pathname}`,
+      encodeReplayCode({ variant, moves: [...moves] }),
+    );
+
+  const canShare =
+    typeof navigator !== "undefined" && typeof navigator.share === "function";
+
+  const runShareOrCopyLink = async () => {
+    if (busyRef.current) return;
+    busyRef.current = true;
+    const url = replayUrl();
+    try {
+      if (canShare) {
+        const shared = await navigator
+          .share({ url, title: t("share.title") })
+          .then(() => true)
+          .catch(() => false);
+        if (shared) return;
+      }
+      if (await copyLink(url)) {
+        setFallbackText(null);
+        setCopiedKind("link");
+        setStatus("copied");
+      } else {
+        setFallbackText(url);
+        setCopiedKind("link");
+        setStatus("failed");
+      }
+    } finally {
+      busyRef.current = false;
+    }
+  };
+
   const runCopy = async (kind: CopyKind) => {
     if (busyRef.current) return;
     busyRef.current = true;
     const text =
       kind === "link"
-        ? buildReplayUrl(
-            `${window.location.origin}${window.location.pathname}`,
-            encodeReplayCode({ variant, moves: [...moves] }),
-          )
+        ? replayUrl()
         : roundTranscript(gameState, moves, transcriptDate);
     try {
       if (await copyLink(text)) {
@@ -140,14 +172,16 @@ export function ReplayShareActions({ variant, moves, gameState, transcriptDate, 
             variant="ghost"
             size="sm"
             className="min-h-11 px-3 text-muted-foreground"
-            onClick={() => void runCopy("link")}
+            onClick={() => void runShareOrCopyLink()}
           >
-            {status === "copied" && copiedKind === "link" ? (
+            {canShare ? (
+              <Share2 className="size-3.5" aria-hidden="true" />
+            ) : status === "copied" && copiedKind === "link" ? (
               <Check className="size-3.5 text-emerald-500" aria-hidden="true" />
             ) : (
               <Copy className="size-3.5" aria-hidden="true" />
             )}
-            {t("replay.copyLink")}
+            {canShare ? t("replay.shareLink") : t("replay.copyLink")}
           </Button>
           <Button
             type="button"

@@ -182,6 +182,7 @@ export const en = {
   "replay.invalidTitle": "This replay link isn't valid",
   "replay.invalidBody": "Ask for the full link or start a new game below.",
   "replay.copyLink": "Copy replay link",
+  "replay.shareLink": "Share replay link",
   "replay.copyTranscript": "Copy transcript",
   "replay.copied": "Copied",
   "replay.copyFailed": "Could not copy. Select the text below.",

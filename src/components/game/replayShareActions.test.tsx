@@ -185,6 +185,79 @@ describe("ReplayShareActions watch replay", () => {
   });
 });
 
+describe("ReplayShareActions share replay link", () => {
+  const stubShare = (value: unknown) => {
+    Object.defineProperty(navigator, "share", {
+      configurable: true,
+      value,
+      writable: true,
+    });
+  };
+
+  afterEach(() => {
+    stubShare(undefined);
+  });
+
+  it("uses the native share sheet with the replay url when share is available", async () => {
+    const share = vi.fn().mockResolvedValue(undefined);
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    stubShare(share);
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { writeText },
+    });
+    renderShareActions();
+
+    fireEvent.click(screen.getByRole("button", { name: "Share replay link" }));
+
+    await waitFor(() => expect(share).toHaveBeenCalledTimes(1));
+    const shared = share.mock.calls[0]?.[0] as { url?: string };
+    expect(String(shared.url)).toContain("?replay=");
+    expect(writeText).not.toHaveBeenCalled();
+  });
+
+  it("falls back to copying the replay link when native share is unavailable", async () => {
+    stubShare(undefined);
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { writeText },
+    });
+    renderShareActions();
+
+    fireEvent.click(screen.getByRole("button", { name: "Copy replay link" }));
+
+    await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));
+    expect(String(writeText.mock.calls[0]?.[0] ?? "")).toContain("?replay=");
+    await waitFor(() => expect(screen.getByText("Copied")).toBeTruthy());
+  });
+
+  it("falls back to copying the replay link when native share rejects", async () => {
+    const abortError = Object.assign(new Error("cancelled"), { name: "AbortError" });
+    const share = vi
+      .fn()
+      .mockRejectedValueOnce(abortError)
+      .mockRejectedValueOnce(new Error("share failed"));
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    stubShare(share);
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { writeText },
+    });
+    renderShareActions();
+
+    fireEvent.click(screen.getByRole("button", { name: "Share replay link" }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));
+    expect(String(writeText.mock.calls[0]?.[0] ?? "")).toContain("?replay=");
+    await waitFor(() => expect(screen.getByText("Copied")).toBeTruthy());
+
+    fireEvent.click(screen.getByRole("button", { name: "Share replay link" }));
+    await waitFor(() => expect(share).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(writeText).toHaveBeenCalledTimes(2));
+    expect(String(writeText.mock.calls[1]?.[0] ?? "")).toContain("?replay=");
+  });
+});
+
 describe("PlayersPanel finished round", () => {
   it("keeps rematch and copy actions after leaving the in-place theater", async () => {
     const gameState = finishedState();
