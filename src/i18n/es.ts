@@ -183,6 +183,7 @@ export const es: Record<StringKey, string> = {
   "replay.invalidTitle": "Este enlace de repetición no es válido",
   "replay.invalidBody": "Puedes pedir el enlace completo o iniciar una partida nueva.",
   "replay.copyLink": "Copiar enlace de repetición",
+  "replay.shareLink": "Compartir enlace de repetición",
   "replay.copyTranscript": "Copiar transcripción",
   "replay.copied": "Copiado",
   "replay.copyFailed": "No se pudo copiar. Selecciona el texto de abajo.",
