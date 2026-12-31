@@ -273,6 +273,9 @@ describe("OnlineGameSurface match archiving", () => {
     const roundMoves = [0, 3, 1, 4, 2].map((to) => ({ from: null, to }));
     const final = projectReplayStates(GameVariants.VANISH, roundMoves)!.at(-1)!;
     const terminal = { ...final, gameMode: GameModes.ONLINE };
+    const rematchMoves = [0, 8, 3, 5, 6].map((to) => ({ from: null, to }));
+    const rematchFinal = projectReplayStates(GameVariants.VANISH, rematchMoves)!.at(-1)!;
+    const rematchTerminal = { ...rematchFinal, gameMode: GameModes.ONLINE };
     const peer = makePeer("guest", { gameState: terminal, roundMoves });
     mocks.usePeerRoom.mockReturnValue(peer);
     const { rerender } = render(
@@ -298,7 +301,11 @@ describe("OnlineGameSurface match archiving", () => {
       roundMoves: [],
     };
     rerender(<OnlineGameSurface config={config} onExit={vi.fn()} />);
-    peer.state = { ...peer.state, gameState: { ...terminal }, roundMoves };
+    peer.state = {
+      ...peer.state,
+      gameState: { ...rematchTerminal },
+      roundMoves: rematchMoves,
+    };
     rerender(<OnlineGameSurface config={config} onExit={vi.fn()} />);
     const history = loadMatchHistory();
     expect(history).toHaveLength(2);

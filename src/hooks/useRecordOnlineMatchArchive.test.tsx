@@ -24,6 +24,14 @@ const VANISH_WIN: Move[] = [
   { from: null, to: 2 },
 ];
 
+const VANISH_COLUMN_WIN: Move[] = [
+  { from: null, to: 0 },
+  { from: null, to: 8 },
+  { from: null, to: 3 },
+  { from: null, to: 5 },
+  { from: null, to: 6 },
+];
+
 const replayedState = (moves: readonly Move[]): GameState => {
   const states = projectReplayStates(GameVariants.VANISH, moves);
   if (states === null) throw new Error("fixture moves must replay cleanly");
@@ -61,9 +69,12 @@ const setup = (initialProps: HookProps, reactStrictMode = false) =>
     { initialProps, reactStrictMode },
   );
 
-const terminalProps = (roomId: string): HookProps => ({
-  state: finishedRound(),
-  moves: VANISH_WIN,
+const terminalProps = (
+  roomId: string,
+  moves: readonly Move[] = VANISH_WIN,
+): HookProps => ({
+  state: finishedRound(moves),
+  moves,
   roomId,
 });
 
@@ -196,7 +207,7 @@ describe("useRecordOnlineMatchArchive", () => {
     view.rerender(terminalProps("room-quota"));
     expect(loadMatchHistory()).toHaveLength(1);
     view.rerender({ state: freshRound(), moves: [], roomId: "room-quota" });
-    view.rerender(terminalProps("room-quota"));
+    view.rerender(terminalProps("room-quota", VANISH_COLUMN_WIN));
     expect(loadMatchHistory()).toHaveLength(2);
   });
 
@@ -205,8 +216,8 @@ describe("useRecordOnlineMatchArchive", () => {
     expect(loadMatchHistory()).toHaveLength(1);
     view.rerender({ state: freshRound(), moves: [], roomId: "room-rematch" });
     expect(loadMatchHistory()).toHaveLength(1);
-    view.rerender(terminalProps("room-rematch"));
-    view.rerender(terminalProps("room-rematch"));
+    view.rerender(terminalProps("room-rematch", VANISH_COLUMN_WIN));
+    view.rerender(terminalProps("room-rematch", VANISH_COLUMN_WIN));
     const history = loadMatchHistory();
     expect(history).toHaveLength(2);
     expect(new Set(history.map((match) => match.id)).size).toBe(2);

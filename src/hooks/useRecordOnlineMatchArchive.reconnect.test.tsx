@@ -203,4 +203,28 @@ describe("useRecordOnlineMatchArchive reconnect recovery", () => {
 
     expect(loadMatchHistory()).toEqual(archived);
   });
+
+  it("keeps a single archive entry when session storage is lost before the terminal resync", () => {
+    const finished = setup(
+      guestRoom(replayedOnlineState(FULL_HISTORY), FULL_HISTORY),
+    );
+    const archived = loadMatchHistory();
+    expect(archived).toHaveLength(1);
+
+    window.sessionStorage.clear();
+    finished.unmount();
+
+    const resumed = setup(freshReloadedRoom());
+    act(() => {
+      resumed.result.current.armSync();
+      resumed.result.current.receive({
+        type: "state_snapshot",
+        gameState: replayedOnlineState(FULL_HISTORY),
+        roundMoves: FULL_HISTORY,
+        symbol: PlayerSymbol.O,
+      });
+    });
+
+    expect(loadMatchHistory()).toEqual(archived);
+  });
 });
