@@ -52,7 +52,7 @@ export function LanguageSwitcher({
                 ? "bg-[rgb(var(--player-color)/0.15)] text-foreground shadow-sm ring-1 ring-[rgb(var(--player-color)/0.35)]"
                 : cn(
                     "text-muted-foreground hover:text-foreground",
-                    flagOnly && "opacity-75 saturate-90 hover:opacity-100 hover:saturate-100",
+                    flagOnly && "opacity-75 saturate-90 hover:opacity-100 hover:saturate-100 active:opacity-60",
                   ),
             )}
           >

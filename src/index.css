@@ -394,6 +394,12 @@ a {
   -webkit-tap-highlight-color: transparent;
 }
 
+@layer base {
+  :where(button, [role="button"], summary, a[href]):active:not(:disabled, [aria-disabled="true"]) {
+    opacity: 0.7;
+  }
+}
+
 /* Long-press on the board or a chip should not open the text-selection
    loupe or the iOS callout mid-game. Inputs keep normal selection. */
 .no-touch-select {
