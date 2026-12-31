@@ -4,6 +4,7 @@ import type { GameState, Move } from "@/game/logic";
 import {
   archiveEntryForFinishedRound,
   loadMatchHistory,
+  onlineArchiveEntryId,
   saveMatch,
 } from "@/lib/matchHistory";
 import {
@@ -38,7 +39,10 @@ export function useRecordOnlineMatchArchive(
 
     const entry = archiveEntryForFinishedRound(gameState, gameMode, moves);
     if (!entry) return;
-    const [saved] = saveMatch(entry);
+    const [saved] = saveMatch({
+      ...entry,
+      id: onlineArchiveEntryId(roomId, entry),
+    });
     if (saved && loadMatchHistory().some((match) => match.id === saved.id)) {
       recordedRoom.current = roomId;
       setOnlineArchiveRecorded(roomId, true);

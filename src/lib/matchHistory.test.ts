@@ -9,11 +9,16 @@ import {
   deleteMatch,
   filterMatches,
   loadMatchHistory,
+  onlineArchiveEntryId,
   replayForArchivedMatch,
   saveMatch,
   type ArchivedMatch,
 } from "./matchHistory";
-import { PEER_MAX_ID_LENGTH, PEER_MAX_NAME_LENGTH } from "./peer.wire";
+import {
+  isBoundedIdentifier,
+  PEER_MAX_ID_LENGTH,
+  PEER_MAX_NAME_LENGTH,
+} from "./peer.wire";
 import { decodeReplayCode, encodeReplayCode } from "./replayCode";
 import { projectReplayStates } from "./replayLink";
 import {
@@ -179,6 +184,30 @@ describe("match history archive", () => {
     expect(replaced.map((match) => match.id)).toEqual(["a", "b"]);
     expect(replaced[0].winner).toBe(PlayerSymbol.O);
     expect(loadMatchHistory(storage)).toEqual(replaced);
+  });
+
+  it("keeps the first playedAt when an id is saved again without one", () => {
+    const { storage } = fakeStorage();
+    const first = saveMatch(
+      sampleMatch({
+        id: "dup",
+        playedAt: "2026-01-01T00:00:00.000Z",
+      }),
+      storage,
+    );
+    const second = saveMatch(
+      sampleMatch({ id: "dup", winner: PlayerSymbol.O }),
+      storage,
+    );
+    expect(second).toHaveLength(1);
+    expect(second[0]!.id).toBe("dup");
+    expect(second[0]!.playedAt).toBe(first[0]!.playedAt);
+    expect(second[0]!.winner).toBe(PlayerSymbol.O);
+    const third = saveMatch(
+      sampleMatch({ id: "dup", playedAt: "2026-03-03T03:03:03.000Z" }),
+      storage,
+    );
+    expect(third[0]!.playedAt).toBe("2026-03-03T03:03:03.000Z");
   });
 
   it("caps the archive at the limit, dropping the oldest", () => {
@@ -756,6 +785,47 @@ describe("archiveEntryForFinishedRound", () => {
     expect(
       archiveEntryForFinishedRound(tampered, GameModes.VS_FRIEND, VANISH_WIN),
     ).toBeNull();
+  });
+});
+
+describe("onlineArchiveEntryId", () => {
+  const onlineEntry = (
+    overrides: Partial<Omit<ArchivedMatch, "id" | "playedAt">> = {},
+  ): Omit<ArchivedMatch, "id" | "playedAt"> => ({
+    variant: GameVariants.VANISH,
+    mode: GameModes.ONLINE,
+    players: { X: "Ada", O: "Bob" },
+    winner: PlayerSymbol.X,
+    moves: VANISH_WIN,
+    ...overrides,
+  });
+
+  it("is deterministic and stays a bounded identifier for a max-length room id", () => {
+    const roomId = "r".repeat(PEER_MAX_ID_LENGTH);
+    const entry = onlineEntry();
+    const id = onlineArchiveEntryId(roomId, entry);
+    expect(id).toBe(onlineArchiveEntryId(roomId, onlineEntry()));
+    expect(id.length).toBeLessThanOrEqual(PEER_MAX_ID_LENGTH);
+    expect(isBoundedIdentifier(id)).toBe(true);
+  });
+
+  it("changes when the room or any canonical round field changes", () => {
+    const entry = onlineEntry();
+    const base = onlineArchiveEntryId("room-1", entry);
+    const variants: Array<Omit<ArchivedMatch, "id" | "playedAt">> = [
+      onlineEntry({ variant: GameVariants.MOVE }),
+      onlineEntry({ mode: GameModes.VS_FRIEND }),
+      onlineEntry({ winner: PlayerSymbol.O }),
+      onlineEntry({ winner: null }),
+      onlineEntry({ forfeited: true }),
+      onlineEntry({ players: { X: "Ada", O: "Cy" } }),
+      onlineEntry({ moves: VANISH_WIN.slice(0, 4) }),
+      onlineEntry({ moves: [...VANISH_WIN].reverse() }),
+    ];
+    for (const candidate of variants) {
+      expect(onlineArchiveEntryId("room-1", candidate)).not.toBe(base);
+    }
+    expect(onlineArchiveEntryId("room-2", entry)).not.toBe(base);
   });
 });
 

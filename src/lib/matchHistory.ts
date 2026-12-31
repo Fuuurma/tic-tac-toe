@@ -166,6 +166,21 @@ const generateId = (): string => {
   throw new Error("Secure random number generation is unavailable");
 };
 
+const cyrb53 = (input: string): number => {
+  let h1 = 0xdeadbeef;
+  let h2 = 0x41c6ce57;
+  for (let index = 0; index < input.length; index += 1) {
+    const ch = input.charCodeAt(index);
+    h1 = Math.imul(h1 ^ ch, 2654435761);
+    h2 = Math.imul(h2 ^ ch, 1597334677);
+  }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507);
+  h1 ^= Math.imul(h2 ^ (h2 >>> 16), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507);
+  h2 ^= Math.imul(h1 ^ (h1 >>> 16), 3266489909);
+  return 4294967296 * (2097151 & h2) + (h1 >>> 0);
+};
+
 const buildEntry = (
   match: Omit<ArchivedMatch, "id" | "playedAt"> &
     Partial<Pick<ArchivedMatch, "id" | "playedAt">>,
@@ -244,8 +259,13 @@ export function saveMatch(
   const existing = loadMatchHistory(storage);
   const entry = buildEntry(match);
   if (entry === null) return existing;
+  const prior = existing.find((candidate) => candidate.id === entry.id);
+  const resolved =
+    prior !== undefined && !(match.playedAt && match.playedAt.length > 0)
+      ? { ...entry, playedAt: prior.playedAt }
+      : entry;
   const matches = [
-    entry,
+    resolved,
     ...existing.filter((candidate) => candidate.id !== entry.id),
   ].slice(0, MATCH_HISTORY_LIMIT);
   persistMatches(matches, storage);
@@ -337,6 +357,23 @@ export function replayForArchivedMatch(
     gameState: final,
     transcriptDate: localIsoDate(new Date(match.playedAt)),
   };
+}
+
+export function onlineArchiveEntryId(
+  roomId: string,
+  entry: Omit<ArchivedMatch, "id" | "playedAt">,
+): string {
+  const canonical = JSON.stringify([
+    roomId,
+    entry.variant,
+    entry.mode,
+    entry.winner,
+    entry.forfeited ?? null,
+    entry.players[PlayerSymbol.X],
+    entry.players[PlayerSymbol.O],
+    entry.moves.map((move) => [move.from, move.to]),
+  ]);
+  return `online:${cyrb53(canonical).toString(16)}`;
 }
 
 export function archiveEntryForFinishedRound(
