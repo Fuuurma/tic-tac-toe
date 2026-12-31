@@ -4,7 +4,10 @@ import tailwindcss from "@tailwindcss/vite";
 import { createHash } from "node:crypto";
 import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { isPrecacheShellUrl } from "./scripts/precache-policy.mjs";
+import {
+  isPrecacheShellUrl,
+  requiredShellAssetUrls,
+} from "./scripts/precache-policy.mjs";
 
 const VENDOR_CHUNKS: Record<string, string> = {
   react: "react-vendor",
@@ -20,17 +23,24 @@ const SW_PRECACHE_MARKER =
 // Pages consumes these as config; they are not app resources to precache.
 const SW_IGNORED_FILES = new Set(["_headers", "_redirects", "sw.js"]);
 
-function walkStaticFiles(root: string, prefix: string, out: Map<string, number>): void {
+function walkStaticFiles(
+  root: string,
+  prefix: string,
+  out: Map<string, number>,
+  requiredAssetUrls: ReadonlySet<string>,
+): void {
   for (const entry of readdirSync(root, { withFileTypes: true }).sort((a, b) =>
     a.name.localeCompare(b.name),
   )) {
     const full = path.join(root, entry.name);
     if (entry.isDirectory()) {
-      walkStaticFiles(full, `${prefix}${entry.name}/`, out);
+      walkStaticFiles(full, `${prefix}${entry.name}/`, out, requiredAssetUrls);
     } else if (!SW_IGNORED_FILES.has(entry.name)) {
       const resource = entry.name === "index.html" ? "" : entry.name;
       const urlPath = `/${prefix}${resource}`;
-      if (isPrecacheShellUrl(urlPath)) out.set(urlPath, statSync(full).size);
+      if (isPrecacheShellUrl(urlPath, requiredAssetUrls)) {
+        out.set(urlPath, statSync(full).size);
+      }
     }
   }
 }
@@ -41,9 +51,28 @@ function pwaServiceWorker(): Plugin {
     apply: "build",
     closeBundle() {
       const distDir = path.resolve(__dirname, "dist");
+      const assetsDir = path.join(distDir, "assets");
+      const chunkSources = new Map<string, string>();
+      for (const name of readdirSync(assetsDir)) {
+        if (name.endsWith(".js")) {
+          chunkSources.set(
+            name,
+            readFileSync(path.join(assetsDir, name), "utf8"),
+          );
+        }
+      }
+      const requiredAssets = requiredShellAssetUrls(
+        readFileSync(path.join(distDir, "index.html"), "utf8"),
+        chunkSources,
+      );
       const files = new Map<string, number>();
-      walkStaticFiles(distDir, "", files);
-      walkStaticFiles(path.resolve(__dirname, "public"), "", files);
+      walkStaticFiles(distDir, "", files, requiredAssets);
+      walkStaticFiles(
+        path.resolve(__dirname, "public"),
+        "",
+        files,
+        requiredAssets,
+      );
 
       const version = createHash("sha256")
         .update([...files.entries()].map(([url, size]) => `${url}:${size}`).join("\n"))
