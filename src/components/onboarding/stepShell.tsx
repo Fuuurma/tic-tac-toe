@@ -11,6 +11,7 @@ interface StepShellProps {
   /** The step draws its own heading; no header row. */
   hero?: boolean;
   heroAction?: ReactNode;
+  aside?: ReactNode;
   progress?: { current: number; total: number };
   onSkip?: () => void;
   /** Move focus to the heading on arrival so the new step is announced. */
@@ -30,6 +31,7 @@ export function StepShell({
   title,
   hero = false,
   heroAction,
+  aside,
   progress,
   onSkip,
   focusTitle = false,
@@ -48,12 +50,19 @@ export function StepShell({
 
   return (
     <div
-      className="flex max-h-full w-full max-w-md flex-col max-sm:h-full max-sm:max-w-none sm:my-auto"
+      className={cn(
+        "flex max-h-full w-full max-w-md flex-col max-sm:h-full max-sm:max-w-none sm:my-auto",
+        aside && "lg:max-w-5xl",
+      )}
       style={{ "--player-color": COLOR_RGB[color] } as CSSProperties}
     >
       <Card
         variant="glass"
-        className="motion-safe:animate-step-in flex min-h-0 flex-1 flex-col gap-0 overflow-clip py-0 max-sm:rounded-none max-sm:border-0 max-sm:shadow-none"
+        className={cn(
+          "motion-safe:animate-step-in flex min-h-0 flex-1 flex-col gap-0 overflow-clip py-0 max-sm:rounded-none max-sm:border-0 max-sm:shadow-none",
+          aside &&
+            "lg:grid lg:grid-cols-2 lg:grid-rows-[auto_1fr_auto] lg:gap-x-12 lg:p-10",
+        )}
       >
         {!hero && (
           <header className="flex shrink-0 flex-col gap-3 px-4 pb-3 pt-[max(1rem,var(--inset-top))] sm:px-6 sm:pt-6">
@@ -98,7 +107,12 @@ export function StepShell({
           </header>
         )}
         {hero && heroAction && (
-          <div className="flex shrink-0 justify-end px-4 pt-[max(0.75rem,var(--inset-top))] sm:px-6 sm:pt-4">
+          <div
+            className={cn(
+              "flex shrink-0 justify-end px-4 pt-[max(0.75rem,var(--inset-top))] sm:px-6 sm:pt-4",
+              aside && "lg:col-start-2 lg:row-start-1 lg:p-0",
+            )}
+          >
             {heroAction}
           </div>
         )}
@@ -108,12 +122,23 @@ export function StepShell({
             hero && !heroAction && "pt-[max(1rem,var(--inset-top))] sm:pt-8",
             hero && heroAction && "pt-2 sm:pt-3",
             contentClassName,
+            aside && "lg:contents",
           )}
         >
+          {aside && (
+            <div className="shrink-0 lg:col-start-1 lg:row-span-3 lg:row-start-1 lg:self-center">
+              {aside}
+            </div>
+          )}
           {children}
         </div>
         {footer && (
-          <footer className="flex shrink-0 flex-col gap-2 px-4 pb-[max(1rem,var(--inset-bottom))] pt-2 sm:px-6 sm:pb-6 sm:pt-1">
+          <footer
+            className={cn(
+              "flex shrink-0 flex-col gap-2 px-4 pb-[max(1rem,var(--inset-bottom))] pt-2 sm:px-6 sm:pb-6 sm:pt-1",
+              aside && "lg:col-start-2 lg:row-start-3 lg:p-0",
+            )}
+          >
             {footer}
           </footer>
         )}

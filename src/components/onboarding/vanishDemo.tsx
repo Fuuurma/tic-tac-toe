@@ -110,15 +110,15 @@ export function VanishDemo() {
     <div
       aria-hidden="true"
       inert
-      className="pointer-events-none w-40 shrink-0 select-none sm:w-44"
+      className="pointer-events-none w-40 shrink-0 select-none sm:w-44 lg:w-full"
     >
-      <div className="glass-well no-touch-select aspect-square w-full rounded-2xl p-2 sm:p-2.5">
+      <div className="glass-well no-touch-select aspect-square w-full rounded-2xl p-2 sm:p-2.5 lg:p-4">
         <div
           data-vanish-demo
-          className="grid h-full w-full grid-rows-3 gap-1.5 sm:gap-2"
+          className="grid h-full w-full grid-rows-3 gap-1.5 sm:gap-2 lg:gap-3"
         >
           {[0, 1, 2].map((row) => (
-            <div key={row} className="grid grid-cols-3 gap-1.5 sm:gap-2">
+            <div key={row} className="grid grid-cols-3 gap-1.5 sm:gap-2 lg:gap-3">
               {[0, 1, 2].map((col) => {
                 const index = row * 3 + col;
                 const value = shown.board[index];

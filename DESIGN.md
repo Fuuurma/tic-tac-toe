@@ -187,6 +187,8 @@ with it). Craft move: the piece teaches, not the paragraph. The oldest mark
 blinks, then fades out as a ghost; each coach line only names what just
 happened, one idea at a time.
 
+- On a wide screen the welcome board fills the left half and the copy and action
+  sit beside it. The board is the hero there too, not a thumbnail in a card
 - The profile preview tile is the feedback loop: it remounts and pops on every
   pick. The mark meter shows the three-mark limit as three pips
 - Syne stays on the wordmark only. Step titles are Source Sans

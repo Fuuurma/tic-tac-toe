@@ -24,6 +24,7 @@ export function WelcomeStep({
           <LanguageSwitcher size="sm" variant="flags" />
         </>
       }
+      aside={<VanishDemo />}
       color={Color.BLUE}
       title={t("ob.welcome.title")}
       contentClassName="items-center justify-center gap-6 text-center"
@@ -50,12 +51,11 @@ export function WelcomeStep({
         </>
       }
     >
-      <VanishDemo />
-      <div className="flex flex-col gap-2.5">
-        <h1 className="text-balance text-3xl font-extrabold tracking-tight">
+      <div className="flex flex-col gap-2.5 lg:col-start-2 lg:row-start-2 lg:gap-4 lg:self-center lg:py-8 lg:text-left">
+        <h1 className="text-balance text-3xl font-extrabold tracking-tight lg:text-5xl">
           {t("ob.welcome.headline")}
         </h1>
-        <p className="text-pretty text-base leading-relaxed text-muted-foreground">
+        <p className="text-pretty text-base leading-relaxed text-muted-foreground lg:text-lg">
           {t("ob.welcome.body")}
         </p>
       </div>
