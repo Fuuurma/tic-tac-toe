@@ -9,8 +9,6 @@ describe("precache shell policy", () => {
     "/assets/react-vendor-jLPDi9bH.js",
     "/assets/language-CHzxtQrT.js",
     "/assets/rolldown-runtime-DN1TCW_I.js",
-    "/assets/icons-CSqEf2vZ.js",
-    "/assets/thinking-orbs-Cpf6J2EC.js",
     "/favicon.svg",
     "/apple-touch-icon.png",
     "/icon-192.png",
@@ -51,6 +49,8 @@ describe("precache shell policy", () => {
   });
 
   it.each([
+    "/assets/icons-CSqEf2vZ.js",
+    "/assets/thinking-orbs-Cpf6J2EC.js",
     "/assets/solver.worker-BKjK6QsJ.js",
     "/assets/onlineGameSurface-CrHooEze.js",
     "/assets/replayTheater-oEYl5BIV.js",

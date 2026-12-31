@@ -12,8 +12,6 @@ const BOOT_CHUNK_PREFIXES = [
   "react-vendor-",
   "language-",
   "rolldown-runtime-",
-  "icons-",
-  "thinking-orbs-",
 ];
 
 const LATIN_FONT_SUBSET = /-(?:latin|latin-ext)-wght-[^-]+-[^/]+\.woff2$/;
