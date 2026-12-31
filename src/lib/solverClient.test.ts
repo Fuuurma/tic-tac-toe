@@ -5,6 +5,7 @@ import { buildTables, installSolution, readySolution, solve } from "@/game/solve
 import {
   idlePrefetchVariants,
   installWorkerMessage,
+  mountRequestVariants,
   requestSolutions,
   subscribeSolverReady,
 } from "./solverClient";
@@ -57,6 +58,16 @@ describe("solverClient", () => {
 
   it("idlePrefetchVariants prefetches nothing while resuming online", () => {
     expect(idlePrefetchVariants({ resumingOnline: true })).toEqual([]);
+  });
+
+  it("mountRequestVariants requests VANISH when a challenge link arrived", () => {
+    expect(mountRequestVariants({ challengeArrived: true })).toEqual([
+      GameVariants.VANISH,
+    ]);
+  });
+
+  it("mountRequestVariants requests nothing without a challenge link", () => {
+    expect(mountRequestVariants({ challengeArrived: false })).toEqual([]);
   });
 
   it("requestSolutions is a no-op without Worker support", () => {

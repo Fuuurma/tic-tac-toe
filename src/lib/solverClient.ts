@@ -31,6 +31,10 @@ export const installWorkerMessage = (variant: GameVariant, tables: SolverTables)
 export const idlePrefetchVariants = (options: { resumingOnline: boolean }): GameVariant[] =>
   options.resumingOnline ? [] : [GameVariants.VANISH];
 
+export const mountRequestVariants = (options: {
+  challengeArrived: boolean;
+}): GameVariant[] => (options.challengeArrived ? [GameVariants.VANISH] : []);
+
 export const requestSolutions = (variants: readonly GameVariant[]): void => {
   if (typeof Worker === "undefined") return;
   const missing = variants.filter(

@@ -39,7 +39,11 @@ import type { OpponentSettings, SettingsTab } from "@/components/lobby/lobbyForm
 import type { PlayerSettings } from "@/game/constants";
 import { setUpdatePromptGameActive } from "@/components/updatePromptStore";
 import { useLocalGame } from "@/hooks/useLocalGame";
-import { idlePrefetchVariants, requestSolutions } from "@/lib/solverClient";
+import {
+  idlePrefetchVariants,
+  mountRequestVariants,
+  requestSolutions,
+} from "@/lib/solverClient";
 import { useSolverReady } from "@/hooks/useSolverReady";
 import { readChallengeBest, writeChallengeBest } from "@/lib/challengeBest";
 import {
@@ -211,7 +215,10 @@ export default function App() {
     readChallengeLink(challengeSearch),
   );
   const challengeArrived = challengeLink.kind !== "absent";
-  const solverReady = useSolverReady(GameVariants.VANISH);
+  const solverReady = useSolverReady(
+    GameVariants.VANISH,
+    mountRequestVariants({ challengeArrived }).includes(GameVariants.VANISH),
+  );
   const challengePending = challengeArrived && !solverReady;
   const [solverWasReady, setSolverWasReady] = useState(solverReady);
   if (solverReady !== solverWasReady) {

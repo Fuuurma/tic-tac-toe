@@ -3,10 +3,10 @@ import type { GameVariant } from "@/game/constants";
 import { readySolution } from "@/game/solver";
 import { requestSolutions, subscribeSolverReady } from "@/lib/solverClient";
 
-export function useSolverReady(variant: GameVariant): boolean {
+export function useSolverReady(variant: GameVariant, enabled = true): boolean {
   useEffect(() => {
-    requestSolutions([variant]);
-  }, [variant]);
+    if (enabled) requestSolutions([variant]);
+  }, [variant, enabled]);
   return useSyncExternalStore(
     subscribeSolverReady,
     () => readySolution(variant) !== null,
