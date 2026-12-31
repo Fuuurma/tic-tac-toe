@@ -96,3 +96,58 @@ describe("live switch", () => {
     expect(screen.getByText("Your oldest mark vanishes.")).toBeTruthy();
   });
 });
+
+describe("deferred dictionaries", () => {
+  const freshLocaleModules = async () => {
+    vi.resetModules();
+    const language = await import("./language");
+    const dictionary = await import("./dictionary");
+    return { language, dictionary };
+  };
+
+  it("boots Spanish on English templates, then publishes Spanish strings", async () => {
+    const { language, dictionary } = await freshLocaleModules();
+    window.localStorage.clear();
+    window.localStorage.setItem(language.LANGUAGE_STORAGE_KEY, "es");
+    let notifications = 0;
+    dictionary.subscribeLocale(() => {
+      notifications += 1;
+    });
+
+    expect(language.initLocale()).toBe("es");
+    expect(language.t("lobby.start")).toBe("Start Game");
+    expect(language.t("game.winsHeadline", { name: "Luz" })).toBe("Luz wins!");
+
+    await dictionary.loadDictionary("es");
+    expect(language.t("lobby.start")).toBe("Empezar");
+    expect(language.t("game.winsHeadline", { name: "Luz" })).toBe("¡Luz gana!");
+    expect(notifications).toBe(2);
+  });
+
+  it("never loads Spanish for an English boot", async () => {
+    const { language, dictionary } = await freshLocaleModules();
+    const esLoader = vi.spyOn(dictionary.dictionaryLoaders, "es");
+    window.localStorage.clear();
+    vi.stubGlobal("navigator", { language: "en-US" });
+
+    expect(language.initLocale()).toBe("en");
+    await dictionary.loadDictionary("en");
+    expect(esLoader).not.toHaveBeenCalled();
+    expect(dictionary.translate("es", "lobby.start")).toBe("Start Game");
+  });
+
+  it("loads the target dictionary when the language is switched", async () => {
+    const { language, dictionary } = await freshLocaleModules();
+    window.localStorage.clear();
+
+    language.setLocale("es");
+    expect(language.getLocale()).toBe("es");
+    expect(language.t("lobby.start")).toBe("Start Game");
+
+    await dictionary.loadDictionary("es");
+    expect(language.t("lobby.start")).toBe("Empezar");
+
+    language.setLocale("en");
+    expect(language.t("lobby.start")).toBe("Start Game");
+  });
+});

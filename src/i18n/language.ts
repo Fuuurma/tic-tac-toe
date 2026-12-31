@@ -10,7 +10,8 @@ import type { Locale } from "@/lib/preferences";
 import type { StringKey } from "./en";
 import { getBrowserStorage } from "@/lib/storage";
 import {
-  getLocale,
+  getLocaleSnapshot,
+  loadDictionary,
   publishLocale,
   subscribeLocale,
   t,
@@ -76,6 +77,7 @@ export function initLocale(): Locale {
   const locale = initialLocale();
   publishLocale(locale);
   applyLocale(locale);
+  void loadDictionary(locale);
   return locale;
 }
 
@@ -83,10 +85,11 @@ export function setLocale(locale: Locale): void {
   publishLocale(locale);
   applyLocale(locale);
   saveLanguage(locale);
+  void loadDictionary(locale);
 }
 
 export function useLocale(): Locale {
-  return useSyncExternalStore(subscribeLocale, getLocale, getLocale);
+  return useSyncExternalStore(subscribeLocale, getLocaleSnapshot, getLocaleSnapshot).locale;
 }
 
 /** Look up a key in the current language, English if somehow absent. */

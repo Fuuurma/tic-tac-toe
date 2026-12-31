@@ -1,6 +1,8 @@
 
 import { setSearchTimeBudgetMs } from "@/game/ai";
+import { loadDictionary } from "@/i18n/dictionary";
 setSearchTimeBudgetMs(Number.POSITIVE_INFINITY);
+await loadDictionary("es");
 // Node 26 exposes a localStorage global that is unavailable without a storage
 // file. Vitest's jsdom proxy can then expose that empty global as
 // window.localStorage, even though the JSDOM window has working storage.
