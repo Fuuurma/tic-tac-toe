@@ -141,4 +141,48 @@ describe("LobbyForm daily loop", () => {
       "Today's puzzle isn't available right now.",
     );
   });
+
+  it("returns silently when native share is dismissed", async () => {
+    const today = localIsoDate();
+    recordDailySolve(today);
+
+    const share = vi.fn().mockRejectedValue(
+      Object.assign(new Error("dismissed"), { name: "AbortError" }),
+    );
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    stubShare(share);
+    stubClipboard(writeText);
+
+    render(<LobbyForm onStart={vi.fn()} />);
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Share today's puzzle" }),
+    );
+
+    await waitFor(() => expect(share).toHaveBeenCalledTimes(1));
+    expect(writeText).not.toHaveBeenCalled();
+    expect(screen.queryByText("Couldn't copy the link.")).toBeNull();
+    expect(screen.queryByText("Copied")).toBeNull();
+  });
+
+  it("shows copy failure when native share fails", async () => {
+    const today = localIsoDate();
+    recordDailySolve(today);
+
+    const share = vi.fn().mockRejectedValue(new Error("boom"));
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    stubShare(share);
+    stubClipboard(writeText);
+
+    render(<LobbyForm onStart={vi.fn()} />);
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Share today's puzzle" }),
+    );
+
+    await waitFor(() =>
+      expect(screen.getByText("Couldn't copy the link.")).toBeTruthy(),
+    );
+    expect(writeText).not.toHaveBeenCalled();
+  });
 });
