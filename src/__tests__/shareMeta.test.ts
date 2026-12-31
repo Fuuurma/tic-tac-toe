@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 const repoRoot = resolve(dirname(new URL(import.meta.url).pathname), "..", "..");
 const indexHtml = readFileSync(join(repoRoot, "index.html"), "utf8");
 const publicDir = join(repoRoot, "public");
+const SHARE_IMAGE_URL = "https://tic-tac-toe-1ou.pages.dev/og-image.png";
 
 type Attrs = Record<string, string>;
 
@@ -41,13 +42,13 @@ describe("share metadata", () => {
   });
 
   it("declares an og image with alt text", () => {
-    expect(metaBy("property", "og:image")?.content).toBe("/og-image.png");
+    expect(metaBy("property", "og:image")?.content).toBe(SHARE_IMAGE_URL);
     expect(metaBy("property", "og:image:alt")?.content).toBeTruthy();
   });
 
   it("declares a twitter large-image card with the board image", () => {
     expect(metaBy("name", "twitter:card")?.content).toBe("summary_large_image");
-    expect(metaBy("name", "twitter:image")?.content).toBe("/og-image.png");
+    expect(metaBy("name", "twitter:image")?.content).toBe(SHARE_IMAGE_URL);
   });
 
   it("ships the og image as a 1200x630 PNG", () => {
