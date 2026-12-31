@@ -35,6 +35,7 @@ import {
   CardHeader,
 } from "@/components/ui/card";
 import { ctaStyle } from "@/lib/ctaStyle";
+import { nativeShare, nativeShareSupported } from "@/lib/nativeShare";
 import { GameModeSelector } from "./gameModeSelector";
 import { GameMark } from "./gameMark";
 import { modeRowClass } from "./modeRowClass";
@@ -718,20 +719,17 @@ export function LobbyForm({ roomInvite, initialOnlineSetup, expiredOnlineResume,
       return;
     }
 
-    if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
-      try {
-        await navigator.share({
-          title: t("daily.shareTitle"),
-          text: t("daily.shareInviteText", { date: isoDate }),
-          url,
-        });
-      } catch (error) {
-        if (isShareAbort(error)) {
-          return;
-        }
+    if (nativeShareSupported()) {
+      const result = await nativeShare({
+        title: t("daily.shareTitle"),
+        text: t("daily.shareInviteText", { date: isoDate }),
+        url,
+      });
+      if (result === "dismissed" || result === "shared") return;
+      if (result === "failed") {
         setDailyShareFailed(true);
+        return;
       }
-      return;
     }
 
     if (typeof navigator === "undefined" || !navigator.clipboard?.writeText) {
