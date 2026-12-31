@@ -442,7 +442,7 @@ export const es: Record<StringKey, string> = {
   "online.creating": "Creando tu sala…",
   "online.joining": "Uniéndose a la sala…",
   "online.reconnecting": "Reconectando…",
-  "online.roomOpen": "La sala sigue abierta ~30 s mientras se restablece la conexión.",
+  "online.seatHeld": "Tu sitio se mantiene durante unos 30 segundos mientras se restablece la conexión. El tablero y el reloj están en pausa.",
   "online.retry": "Reintentar ahora",
   "online.connectFail": "No se pudo conectar con esta sala.",
   "online.tryAgain": "Intentarlo de nuevo",

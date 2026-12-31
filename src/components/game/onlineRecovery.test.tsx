@@ -133,15 +133,30 @@ describe("OnlineGameSurface recovery when the device goes offline", () => {
     expect(retry.getAttribute("aria-disabled")).toBe("true");
   });
 
-  it("keeps the room-open detail while offline", () => {
+  it("keeps the seat-held detail while offline", () => {
     onLine = false;
     mocks.usePeerRoom.mockReturnValue(makePeer({ status: "reconnecting" }));
 
     const view = render(<OnlineGameSurface config={config} onExit={vi.fn()} />);
 
     expect(
-      view.getByText("Room stays open ~30s while the connection restores."),
+      view.getByText("Your seat is held for about 30 seconds while the connection restores. The board and clock are paused."),
     ).toBeTruthy();
+    expect(view.queryByText("Room stays open ~30s while the connection restores.")).toBeNull();
+  });
+
+  it("shows the seat-held detail to a quick-match reconnecting player", () => {
+    onLine = false;
+    mocks.usePeerRoom.mockReturnValue(makePeer({ status: "reconnecting" }));
+
+    const view = render(
+      <OnlineGameSurface config={{ ...config, onlineAction: "quick" }} onExit={vi.fn()} />,
+    );
+
+    expect(
+      view.getByText("Your seat is held for about 30 seconds while the connection restores. The board and clock are paused."),
+    ).toBeTruthy();
+    expect(view.queryByText("Room stays open ~30s while the connection restores.")).toBeNull();
   });
 
   it("never retries while the device stays online", () => {

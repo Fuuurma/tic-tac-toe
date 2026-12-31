@@ -441,7 +441,7 @@ export const en = {
   "online.creating": "Creating your room…",
   "online.joining": "Joining room…",
   "online.reconnecting": "Reconnecting…",
-  "online.roomOpen": "Room stays open ~30s while the connection restores.",
+  "online.seatHeld": "Your seat is held for about 30 seconds while the connection restores. The board and clock are paused.",
   "online.retry": "Retry now",
   "online.connectFail": "We could not connect to this room.",
   "online.tryAgain": "Try again",

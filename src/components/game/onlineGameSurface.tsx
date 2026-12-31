@@ -458,7 +458,7 @@ export function OnlineGameSurface({ config, onExit }: OnlineGameSurfaceProps) {
           peer={peer}
           deviceOnline={deviceOnline}
           preGame={preGameRoom}
-          detail={isQuick ? undefined : t("online.roomOpen")}
+          detail={t("online.seatHeld")}
           warmupVisible={warmupVisible}
           onExit={leaveAndExit}
         />
