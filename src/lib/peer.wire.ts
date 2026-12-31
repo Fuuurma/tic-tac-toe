@@ -400,7 +400,7 @@ const isFreshGameStart = (state: GameState): boolean =>
   state.nextToRemove[PlayerSymbol.O] === null &&
   state.currentPlayer === PlayerSymbol.X;
 
-const isGameState = (value: unknown): value is GameState => {
+export const isGameState = (value: unknown): value is GameState => {
   if (!value || typeof value !== "object") return false;
   const state = value as Record<string, unknown>;
 

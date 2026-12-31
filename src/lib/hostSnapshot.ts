@@ -1,5 +1,5 @@
-import { GAME_RULES, GameStatus, PlayerSymbol } from "@/game/constants";
-import { isPlayerConfig, validRoundMoves } from "@/lib/peer.wire";
+import { PlayerSymbol } from "@/game/constants";
+import { isGameState, validRoundMoves } from "@/lib/peer.wire";
 import type { GameState, Move } from "@/game/logic";
 import { ROOM_ID_PATTERN } from "@/lib/roomId";
 import { getBrowserStorage } from "@/lib/storage";
@@ -27,23 +27,6 @@ export const HOST_SNAPSHOT_RESUME_MS = ONLINE_RESUME_WINDOW_MS;
 const isPlayerSymbol = (value: unknown): value is PlayerSymbol =>
   value === PlayerSymbol.X || value === PlayerSymbol.O;
 
-const isBoardCell = (value: unknown): boolean =>
-  value === null || isPlayerSymbol(value);
-
-const isGameStatusValue = (value: unknown): value is GameStatus =>
-  value === GameStatus.WAITING ||
-  value === GameStatus.ACTIVE ||
-  value === GameStatus.COMPLETED;
-
-const hasValidPlayers = (value: unknown): boolean => {
-  if (!value || typeof value !== "object") return false;
-  const players = value as Record<string, unknown>;
-  return (
-    isPlayerConfig(players[PlayerSymbol.X], PlayerSymbol.X) &&
-    isPlayerConfig(players[PlayerSymbol.O], PlayerSymbol.O)
-  );
-};
-
 const isHostSnapshot = (value: unknown): value is StoredHostSnapshot => {
   if (!value || typeof value !== "object") return false;
   const snapshot = value as Record<string, unknown>;
@@ -62,17 +45,8 @@ const isHostSnapshot = (value: unknown): value is StoredHostSnapshot => {
   }
   if (!isPlayerSymbol(snapshot.hostSymbol)) return false;
   const gameState = snapshot.gameState;
-  if (!gameState || typeof gameState !== "object") return false;
-  const state = gameState as Record<string, unknown>;
-  if (
-    !Array.isArray(state.board) ||
-    state.board.length !== GAME_RULES.BOARD_SIZE ||
-    !state.board.every(isBoardCell)
-  ) {
-    return false;
-  }
-  if (!isGameStatusValue(state.gameStatus)) return false;
-  return hasValidPlayers(state.players) && validRoundMoves(snapshot.roundMoves, state.moveCount);
+  if (!isGameState(gameState)) return false;
+  return validRoundMoves(snapshot.roundMoves, gameState.moveCount);
 };
 
 export function saveHostSnapshot(

@@ -10,7 +10,12 @@ import {
   PlayerSymbol,
   SymbolShape,
 } from "@/game/constants";
-import { freshGameState, type GameState } from "@/game/logic";
+import {
+  createInitialGameState,
+  freshGameState,
+  makeMove,
+  type GameState,
+} from "@/game/logic";
 import type { PeerRoomState } from "@/hooks/usePeerRoom";
 import {
   HOST_SNAPSHOT_STORAGE_KEY,
@@ -134,13 +139,30 @@ function makePeer(
   };
 }
 
-const withPlayerNames = (state: GameState): GameState => ({
-  ...state,
-  players: {
-    [PlayerSymbol.X]: { ...state.players[PlayerSymbol.X], username: "Host" },
-    [PlayerSymbol.O]: { ...state.players[PlayerSymbol.O], username: "Guest" },
-  },
-});
+const activeOnlineGame = () =>
+  createInitialGameState({
+    gameMode: GameModes.ONLINE,
+    playerXName: "Host",
+    playerOName: "Guest",
+    playerColor: Color.BLUE,
+    opponentColor: Color.RED,
+    initialMoves: [
+      { from: null, to: 0 },
+      { from: null, to: 3 },
+      { from: null, to: 1 },
+    ],
+  });
+
+const mustMove = (state: GameState, index: number): GameState => {
+  const next = makeMove(state, index);
+  if (!next) throw new Error(`move ${index} must be legal`);
+  return next;
+};
+
+const completedOnlineGame = () => {
+  const fourth = mustMove(activeOnlineGame(), 4);
+  return mustMove(fourth, 2);
+};
 
 const guestSession: OnlineSession = {
   version: ONLINE_SESSION_VERSION,
@@ -205,12 +227,7 @@ describe("reloading into an online room", () => {
     const peer = makePeer("host", {
       hostSymbol: PlayerSymbol.X,
       roomId: "QMATCH1",
-      gameState: {
-        ...freshGameState(),
-        gameMode: GameModes.ONLINE,
-        gameStatus: GameStatus.ACTIVE,
-        moveCount: 3,
-      },
+      gameState: activeOnlineGame(),
     });
     mocks.usePeerRoom.mockReturnValue(peer);
     store({
@@ -226,12 +243,7 @@ describe("reloading into an online room", () => {
         roomId: "QMATCH1",
         hostSymbol: PlayerSymbol.X,
         savedAt: Date.now(),
-        gameState: withPlayerNames({
-          ...freshGameState(),
-          gameMode: GameModes.ONLINE,
-          gameStatus: GameStatus.ACTIVE,
-          moveCount: 3,
-        }),
+        gameState: activeOnlineGame(),
       }),
     );
 
@@ -393,17 +405,12 @@ describe("reloading into an online room", () => {
 });
 
 const hostSnapshotFixture = (
-  gameStatus: GameStatus = GameStatus.ACTIVE,
+  gameState: GameState = activeOnlineGame(),
 ): HostSnapshot => ({
   version: 1,
   roomId: "ROOM42",
   hostSymbol: PlayerSymbol.X,
-  gameState: withPlayerNames({
-    ...freshGameState(),
-    gameMode: GameModes.ONLINE,
-    gameStatus,
-    moveCount: 3,
-  }),
+  gameState,
 });
 
 describe("host snapshot resume", () => {
@@ -468,7 +475,7 @@ describe("host snapshot resume", () => {
   });
 
   it("boots to the lobby when the stored game already finished", async () => {
-    saveHostSnapshot(hostSnapshotFixture(GameStatus.COMPLETED));
+    saveHostSnapshot(hostSnapshotFixture(completedOnlineGame()));
 
     render(<App />);
 
