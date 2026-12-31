@@ -1,7 +1,12 @@
 "@vitest-environment jsdom";
 
 import { describe, expect, it, vi } from "vitest";
-import { Color, GameModes, PlayerSymbol } from "@/game/constants";
+import {
+  Color,
+  GameModes,
+  PlayerSymbol,
+  TURN_DURATION_MS,
+} from "@/game/constants";
 import { createInitialGameState, makeMove, type GameState } from "@/game/logic";
 import {
   HOST_SNAPSHOT_RESUME_MS,
@@ -111,6 +116,22 @@ describe("hostSnapshot", () => {
     expect(loaded?.hostSymbol).toBe(PlayerSymbol.X);
     expect(loaded?.gameState.board).toEqual(snapshot.gameState.board);
     expect(loaded?.gameState.board).not.toEqual(Array(9).fill(null));
+  });
+
+  it("rejects wire-invalid game-state scalars and removes the key", () => {
+    const { storage } = fakeStorage();
+    const snapshot = snapshotFixture();
+    const invalidGameStates = [
+      { ...snapshot.gameState, turnTimeRemaining: TURN_DURATION_MS + 1 },
+      { ...snapshot.gameState, moveCount: 1 },
+      { ...snapshot.gameState, maxMoves: snapshot.gameState.maxMoves + 1 },
+    ];
+
+    for (const gameState of invalidGameStates) {
+      seedRaw(storage, storedFixture({ gameState }));
+      expect(loadHostSnapshot(storage)).toBeNull();
+      expect(storage.getItem(HOST_SNAPSHOT_STORAGE_KEY)).toBeNull();
+    }
   });
 
   it("returns null when nothing was saved", () => {
@@ -412,6 +433,20 @@ describe("isExpiredHostSnapshotStored", () => {
       storedFixture({
         version: 2,
         savedAt: Date.now() - HOST_SNAPSHOT_RESUME_MS - 1_000,
+      }),
+    );
+    expect(isExpiredHostSnapshotStored(storage)).toBe(false);
+    expect(storage.getItem(HOST_SNAPSHOT_STORAGE_KEY)).not.toBeNull();
+  });
+
+  it("reports false for a stale record whose game state fails wire validation", () => {
+    const { storage } = fakeStorage();
+    const snapshot = snapshotFixture();
+    seedRaw(
+      storage,
+      storedFixture({
+        savedAt: Date.now() - HOST_SNAPSHOT_RESUME_MS - 1_000,
+        gameState: { ...snapshot.gameState, moveCount: 1 },
       }),
     );
     expect(isExpiredHostSnapshotStored(storage)).toBe(false);

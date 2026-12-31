@@ -3,7 +3,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { OnlineGameSurface } from "./onlineGameSurface";
-import { freshGameState, type GameState } from "@/game/logic";
+import {
+  createInitialGameState,
+  freshGameState,
+  type GameState,
+} from "@/game/logic";
 import {
   COLOR_RGB,
   Color,
@@ -78,14 +82,6 @@ class ResizeObserverStub {
 }
 vi.stubGlobal("ResizeObserver", ResizeObserverStub);
 
-const withPlayerNames = (state: GameState): GameState => ({
-  ...state,
-  players: {
-    [PlayerSymbol.X]: { ...state.players[PlayerSymbol.X], username: "Host" },
-    [PlayerSymbol.O]: { ...state.players[PlayerSymbol.O], username: "Guest" },
-  },
-});
-
 function winningGame(): GameState {
   return {
     ...freshGameState(),
@@ -110,7 +106,18 @@ function waitingOnlineGame(): GameState {
 }
 
 function hostGame(): GameState {
-  return withPlayerNames(liveGame());
+  return createInitialGameState({
+    gameMode: GameModes.ONLINE,
+    playerXName: "Host",
+    playerOName: "Guest",
+    playerColor: Color.BLUE,
+    opponentColor: Color.RED,
+    initialMoves: [
+      { from: null, to: 0 },
+      { from: null, to: 3 },
+      { from: null, to: 1 },
+    ],
+  });
 }
 
 function makePeer(
