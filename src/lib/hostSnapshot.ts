@@ -3,6 +3,10 @@ import { isPlayerConfig, validRoundMoves } from "@/lib/peer.wire";
 import type { GameState, Move } from "@/game/logic";
 import { ROOM_ID_PATTERN } from "@/lib/roomId";
 import { getBrowserStorage } from "@/lib/storage";
+import {
+  ONLINE_RESUME_WINDOW_MS,
+  isWithinResumeWindow,
+} from "@/lib/onlineResumeWindow";
 
 export interface HostSnapshot {
   version: 1;
@@ -18,7 +22,7 @@ interface StoredHostSnapshot extends HostSnapshot {
 }
 
 export const HOST_SNAPSHOT_STORAGE_KEY = "tic-tac-toe:host-snapshot";
-export const HOST_SNAPSHOT_RESUME_MS = 30_000;
+export const HOST_SNAPSHOT_RESUME_MS = ONLINE_RESUME_WINDOW_MS;
 
 const isPlayerSymbol = (value: unknown): value is PlayerSymbol =>
   value === PlayerSymbol.X || value === PlayerSymbol.O;
@@ -108,7 +112,7 @@ export function loadHostSnapshot(
     clearHostSnapshot(storage);
     return null;
   }
-  if (Math.abs(Date.now() - raw.savedAt) > HOST_SNAPSHOT_RESUME_MS) {
+  if (!isWithinResumeWindow(raw.savedAt, Date.now())) {
     clearHostSnapshot(storage);
     return null;
   }
@@ -135,7 +139,7 @@ export function isExpiredHostSnapshotStored(
     return false;
   }
   if (!isHostSnapshot(raw)) return false;
-  return Math.abs(Date.now() - raw.savedAt) > HOST_SNAPSHOT_RESUME_MS;
+  return !isWithinResumeWindow(raw.savedAt, Date.now());
 }
 
 export function clearHostSnapshot(

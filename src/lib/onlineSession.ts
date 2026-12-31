@@ -7,10 +7,14 @@ import {
 import { sanitizeDisplayName } from "@/lib/identity";
 import { ROOM_ID_PATTERN } from "@/lib/roomId";
 import { getBrowserStorage } from "@/lib/storage";
+import {
+  ONLINE_RESUME_WINDOW_MS,
+  isWithinResumeWindow,
+} from "@/lib/onlineResumeWindow";
 
 export const ONLINE_SESSION_KEY = "tic-tac-toe:online-session";
 export const ONLINE_SESSION_VERSION = 1;
-export const ONLINE_SESSION_RESUME_MS = 30_000;
+export const ONLINE_SESSION_RESUME_MS = ONLINE_RESUME_WINDOW_MS;
 
 export interface OnlineSession {
   version: typeof ONLINE_SESSION_VERSION;
@@ -96,11 +100,7 @@ export function readOnlineSession(
     removeStoredOnlineSession(storage);
     return null;
   }
-  if (typeof savedAt !== "number" || !Number.isFinite(savedAt)) {
-    removeStoredOnlineSession(storage);
-    return null;
-  }
-  if (Math.abs(Date.now() - savedAt) > ONLINE_SESSION_RESUME_MS) {
+  if (typeof savedAt !== "number" || !isWithinResumeWindow(savedAt, Date.now())) {
     removeStoredOnlineSession(storage);
     return null;
   }
@@ -142,7 +142,7 @@ export function isExpiredOnlineSessionStored(
   const savedAt = isRecord(raw) ? raw.savedAt : undefined;
   if (!isOnlineSession(raw)) return false;
   if (typeof savedAt !== "number" || !Number.isFinite(savedAt)) return false;
-  return Math.abs(Date.now() - savedAt) > ONLINE_SESSION_RESUME_MS;
+  return !isWithinResumeWindow(savedAt, Date.now());
 }
 
 const storedRecord = (session: OnlineSession, savedAt: number) => ({
