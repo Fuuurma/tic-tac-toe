@@ -31,6 +31,7 @@ import {
 import type { LobbyFormPayload } from "@/components/lobby/lobbyForm";
 import { ChallengeLinkOffer } from "@/components/lobby/challengeLinkOffer";
 import { LocalBoard } from "@/components/game/localBoard";
+import { InstallHint } from "@/components/installHint";
 import { PlayersPanel } from "@/components/game/playersPanel";
 import { ShareBoardButton } from "@/components/shareBoardButton";
 import type { OpponentSettings, SettingsTab } from "@/components/lobby/lobbyForm";
@@ -804,6 +805,11 @@ function LocalGameSurface({
     }
   }
 
+  const localRoundFinished =
+    !sharedPuzzle &&
+    config.challenge !== true &&
+    gameState.gameStatus === GameStatus.COMPLETED;
+
   const [panelPaused, setPanelPaused] = useState(false);
   const hidden = useDocumentHidden();
 
@@ -849,6 +855,7 @@ function LocalGameSurface({
           }}
           paused={paused}
         />
+        <InstallHint roundFinished={localRoundFinished} />
         {config.seeded !== undefined && config.gameMode === GameModes.VS_COMPUTER && (
           <div className="max-sm:order-4 max-sm:px-4 sm:mt-3">
             <Suspense fallback={null}>

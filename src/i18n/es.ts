@@ -16,6 +16,10 @@ export const es: Record<StringKey, string> = {
   "update.reload": "Recargar",
   "update.dismiss": "Descartar",
 
+  "install.hint.body":
+    "Añade Tic Tac Toe Disappear a tu pantalla de inicio y juega sin conexión.",
+  "install.hint.dismiss": "Ahora no",
+
   "board.name": "Tablero de tres en raya",
   "board.emptyCell": "Fila {row}, columna {col}, vacía",
   "board.emptyCellReason": "Fila {row}, columna {col}, vacía, {reason}",

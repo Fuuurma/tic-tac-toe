@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { getBrowserStorage } from "./storage";
 
 /**
  * The browser's install offer, kept until our UI asks for it.
@@ -103,6 +104,12 @@ export function createInstallPromptController(
 const controller =
   typeof window === "undefined" ? null : createInstallPromptController(window);
 
+if (controller !== null) {
+  controller.subscribe(() => {
+    if (controller.getState() === "installed") markInstallOfferHandled();
+  });
+}
+
 const inert: InstallPromptController = {
   getState: () => "unavailable",
   subscribe: () => () => {},
@@ -135,6 +142,30 @@ export function useInstallPrompt(): {
 /** Returns the window-bound controller to "unavailable" between tests. */
 export function resetInstallPromptForTests(): void {
   active.reset();
+}
+
+export const INSTALL_OFFER_STORAGE_KEY = "tic-tac-toe:install-offer";
+
+export function installOfferHandled(
+  storage: Storage | null = getBrowserStorage(),
+): boolean {
+  if (!storage) return true;
+  try {
+    return storage.getItem(INSTALL_OFFER_STORAGE_KEY) !== null;
+  } catch {
+    return true;
+  }
+}
+
+export function markInstallOfferHandled(
+  storage: Storage | null = getBrowserStorage(),
+): void {
+  if (!storage) return;
+  try {
+    storage.setItem(INSTALL_OFFER_STORAGE_KEY, "1");
+  } catch {
+    return;
+  }
 }
 
 export function isIosPlatform(): boolean {

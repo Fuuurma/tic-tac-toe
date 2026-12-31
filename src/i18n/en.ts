@@ -18,6 +18,10 @@ export const en = {
   "update.reload": "Reload",
   "update.dismiss": "Dismiss",
 
+  "install.hint.body":
+    "Add Tic Tac Toe Disappear to your home screen and play offline.",
+  "install.hint.dismiss": "Not now",
+
   "board.name": "Tic Tac Toe game board",
   "board.emptyCell": "Row {row} column {col}, empty",
   "board.emptyCellReason": "Row {row} column {col}, empty, {reason}",
