@@ -10,6 +10,7 @@ import { decodeMoveLink, replayLinkState } from "./moveLink";
 import { decodeAnalysisPosition } from "./positionLink";
 import { normalizeRoomId } from "./roomId";
 import { decodeReplayCode } from "./replayCode";
+import { parseVariantParam } from "./variantLanding";
 import { OG_WIN_BITS_0 } from "../../functions/_og/winBits0";
 import { OG_WIN_BITS_1 } from "../../functions/_og/winBits1";
 import { OG_WIN_BITS_2 } from "../../functions/_og/winBits2";
@@ -240,10 +241,8 @@ const previewRoom = (raw: string): SharePreview | null => {
 };
 
 const previewVariant = (raw: string): SharePreview | null => {
-  const variant = (Object.values(GameVariants) as GameVariant[]).find(
-    (candidate) => candidate === raw,
-  );
-  if (variant === undefined) return null;
+  const variant = parseVariantParam(raw);
+  if (variant === null) return null;
   const label = VARIANT_LABEL[variant];
   return {
     title: `${label} variant — Tic Tac Toe Disappear`,

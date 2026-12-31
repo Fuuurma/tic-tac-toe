@@ -8,6 +8,15 @@ const FOCUSED_SHARE_PARAMS = [
   "replay",
 ] as const;
 
+export function parseVariantParam(raw: string | null): GameVariant | null {
+  if (raw === null) return null;
+  return (
+    (Object.values(GameVariants) as GameVariant[]).find(
+      (variant) => variant === raw,
+    ) ?? null
+  );
+}
+
 export function landingVariantFromSearch(search: string): GameVariant | null {
   if (typeof search !== "string" || search.length === 0) return null;
   let params: URLSearchParams;
@@ -19,11 +28,5 @@ export function landingVariantFromSearch(search: string): GameVariant | null {
   for (const key of FOCUSED_SHARE_PARAMS) {
     if (params.get(key) !== null) return null;
   }
-  const raw = params.get("variant");
-  if (raw === null) return null;
-  return (
-    (Object.values(GameVariants) as GameVariant[]).find(
-      (variant) => variant === raw,
-    ) ?? null
-  );
+  return parseVariantParam(params.get("variant"));
 }
