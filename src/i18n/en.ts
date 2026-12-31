@@ -188,6 +188,7 @@ export const en = {
   "replay.copyFallbackLabel": "Copy this text",
   "replay.watch": "Watch replay",
   "replay.backToGame": "Back to game",
+  "replay.playVsComputer": "Play vs Computer",
 
   "duel.won": "You won in {count} moves.",
   "duel.won_one": "You won in {count} move.",

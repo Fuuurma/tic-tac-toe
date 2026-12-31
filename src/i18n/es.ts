@@ -189,6 +189,7 @@ export const es: Record<StringKey, string> = {
   "replay.copyFallbackLabel": "Copia este texto",
   "replay.watch": "Ver repetición",
   "replay.backToGame": "Volver a la partida",
+  "replay.playVsComputer": "Jugar contra el ordenador",
 
   "duel.won": "Has ganado en {count} jugadas.",
   "duel.won_one": "Has ganado en {count} jugada.",

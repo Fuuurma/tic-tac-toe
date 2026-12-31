@@ -4,7 +4,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { GameStatus, GameVariants } from "@/game/constants";
 import type { GameState, Move } from "@/game/logic";
-import { projectReplayStates } from "@/lib/replayLink";
+import { encodeReplayCode } from "@/lib/replayCode";
+import { projectReplayStates, readReplayLink } from "@/lib/replayLink";
 import { ReplayTheater } from "./replayTheater";
 
 afterEach(cleanup);
@@ -263,5 +264,45 @@ describe("ReplayTheater", () => {
     const title = screen.getByText("Replay");
     expect(title.classList.contains("uppercase")).toBe(false);
     expect(title.classList.contains("tracking-wide")).toBe(false);
+  });
+});
+
+describe("ReplayTheater play action", () => {
+  const readyReplayLink = () => {
+    const link = readReplayLink(
+      `?replay=${encodeReplayCode({
+        variant: GameVariants.VANISH,
+        moves: VANISH_EVICTION,
+      })}`,
+    );
+    if (link.kind !== "ready") throw new Error("expected a ready replay link");
+    return link;
+  };
+
+  it("offers one Play vs Computer action that reports the tap", () => {
+    const link = readyReplayLink();
+    const onExit = vi.fn();
+    const onPlayVsComputer = vi.fn();
+    render(
+      <ReplayTheater
+        variant={link.variant}
+        states={link.states}
+        onExit={onExit}
+        onPlayVsComputer={onPlayVsComputer}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Play vs Computer" }));
+
+    expect(onPlayVsComputer).toHaveBeenCalledTimes(1);
+    expect(onExit).not.toHaveBeenCalled();
+  });
+
+  it("shows no play action when the caller does not offer one", () => {
+    setup();
+
+    expect(
+      screen.queryByRole("button", { name: "Play vs Computer" }),
+    ).toBeNull();
   });
 });

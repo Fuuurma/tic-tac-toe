@@ -9,6 +9,7 @@ import {
   PLAYER_CONFIG,
   PlayerSymbol,
   PlayerTypes,
+  TURN_DURATION_MS,
   localIsoDate,
   oppositeColor,
   type GameSetup,
@@ -403,6 +404,36 @@ export default function App() {
     setView("replay");
   }, []);
 
+  const handlePlayReplayLink = useCallback(() => {
+    if (replayLink.kind !== "ready") return;
+    setFocusLobbyStart(false);
+    setResumedLocal(null);
+    const identity = prefsIdentity();
+    const prefs = loadPreferences();
+    setConfig({
+      displayName: identity.displayName,
+      color: identity.color,
+      opponentColor: identity.opponentColor,
+      playerShape: identity.playerShape,
+      opponentShape: identity.opponentShape,
+      gameMode: GameModes.VS_COMPUTER,
+      variant: replayLink.variant,
+      aiDifficulty: identity.aiDifficulty,
+      opponentName: identity.opponentName,
+      opponentType: PlayerTypes.COMPUTER,
+      onlineRoomId: "",
+      onlineAction: "create",
+      turnDurationMs:
+        prefs.turnDurationMs === undefined
+          ? TURN_DURATION_MS
+          : prefs.turnDurationMs,
+    });
+    setView("game");
+    if (typeof window !== "undefined") {
+      window.history.replaceState({}, "", window.location.pathname);
+    }
+  }, [replayLink]);
+
   const handleExit = () => {
     clearOnlineSession();
     clearHostSnapshot();
@@ -500,6 +531,7 @@ export default function App() {
                   <ReplayTheater
                     variant={replayLink.variant}
                     states={replayLink.states}
+                    onPlayVsComputer={handlePlayReplayLink}
                     onExit={() => {
                       setView("lobby");
                       if (typeof window !== "undefined") {

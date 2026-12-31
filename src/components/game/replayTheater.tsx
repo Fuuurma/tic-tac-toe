@@ -24,6 +24,7 @@ interface ReplayTheaterProps {
   states: readonly GameState[];
   onExit: () => void;
   exitLabel?: StringKey;
+  onPlayVsComputer?: () => void;
 }
 
 const replayResult = (state: GameState): { text: string; color: Color | null } | null => {
@@ -41,7 +42,7 @@ const replayResult = (state: GameState): { text: string; color: Color | null } |
   return null;
 };
 
-export function ReplayTheater({ variant, states, onExit, exitLabel }: ReplayTheaterProps) {
+export function ReplayTheater({ variant, states, onExit, exitLabel, onPlayVsComputer }: ReplayTheaterProps) {
   useStrings();
   const [ply, setPly] = useState(0);
   const total = states.length - 1;
@@ -128,6 +129,19 @@ export function ReplayTheater({ variant, states, onExit, exitLabel }: ReplayThea
         >
           {result.text}
         </p>
+      )}
+
+      {onPlayVsComputer !== undefined && (
+        <div className="px-1">
+          <Button
+            type="button"
+            size="lg"
+            className="w-full"
+            onClick={onPlayVsComputer}
+          >
+            {t("replay.playVsComputer")}
+          </Button>
+        </div>
       )}
 
       <div className="flex items-center gap-2 px-1">
