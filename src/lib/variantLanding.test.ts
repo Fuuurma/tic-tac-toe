@@ -14,7 +14,7 @@ import { encodeMoveLink } from "@/lib/moveLink";
 import { encodeAnalysisPosition } from "@/lib/positionLink";
 import { encodeReplayCode } from "@/lib/replayCode";
 import { sharePreviewFor } from "@/lib/sharePreview";
-import { landingVariantFromSearch } from "@/lib/variantLanding";
+import { landingVariantFromSearch, parseVariantParam } from "@/lib/variantLanding";
 
 const MOVE_PREVIEW_TITLE = "Move variant — Tic Tac Toe Disappear";
 
@@ -67,6 +67,21 @@ const FOCUSED_PARAMS: readonly (readonly [string, string])[] = [
   ["play", playCode],
   ["replay", replayCode],
 ];
+
+describe("parseVariantParam", () => {
+  it("returns the exact variant id for VANISH, MOVE and SLIDE", () => {
+    expect(parseVariantParam(GameVariants.VANISH)).toBe(GameVariants.VANISH);
+    expect(parseVariantParam(GameVariants.MOVE)).toBe(GameVariants.MOVE);
+    expect(parseVariantParam(GameVariants.SLIDE)).toBe(GameVariants.SLIDE);
+  });
+
+  it("returns null for null, empty, lower-case and unknown values", () => {
+    expect(parseVariantParam(null)).toBeNull();
+    expect(parseVariantParam("")).toBeNull();
+    expect(parseVariantParam("move")).toBeNull();
+    expect(parseVariantParam("chess")).toBeNull();
+  });
+});
 
 describe("landingVariantFromSearch", () => {
   it("returns the variant each accepted id names", () => {
