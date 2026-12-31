@@ -9,10 +9,12 @@ import { buildReplayUrl, projectReplayStates } from "@/lib/replayLink";
 import { roundTranscript } from "@/lib/replayTranscript";
 import { t, useStrings } from "@/i18n/language";
 import { cn } from "@/lib/utils";
-import { BackgroundPattern } from "../backgroundPattern";
 import { copyLink } from "../challengeShareButton";
 import { Button } from "../ui/button";
 
+const BackgroundPattern = lazy(() =>
+  import("../backgroundPattern").then((m) => ({ default: m.BackgroundPattern })),
+);
 const ReplayTheater = lazy(() =>
   import("./replayTheater").then((m) => ({ default: m.ReplayTheater })),
 );
@@ -228,7 +230,6 @@ export function ReplayShareActions({ variant, moves, gameState, transcriptDate, 
             tabIndex={-1}
             className="fixed inset-0 z-50 overflow-y-auto overscroll-contain bg-[image:var(--gradient-light)] outline-none dark:bg-[image:var(--gradient-dark)]"
           >
-            <BackgroundPattern />
             <div
               aria-hidden="true"
               className="pointer-events-none fixed inset-0 z-[1] dark:bg-[image:var(--bg-mask-dark)] dark:max-sm:bg-[image:var(--bg-mask-dark-phone)]"
@@ -246,6 +247,7 @@ export function ReplayShareActions({ variant, moves, gameState, transcriptDate, 
                     </div>
                   }
                 >
+                  <BackgroundPattern />
                   <ReplayTheater
                     variant={variant}
                     states={theaterStates}
