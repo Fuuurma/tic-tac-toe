@@ -336,17 +336,178 @@ describe("handleGuestMessage snapshot solicitation (F618)", () => {
   });
 });
 
+describe("handleGuestMessage stale snapshots", () => {
+  it("ignores a gameUpdate whose moveCount rewinds the live board", () => {
+    const live = liveGame();
+    const stalePending = baseGame({ moveCount: 0 });
+    const { deps, getRoom } = makeDeps(live, { guestSymbol: PlayerSymbol.O });
+    deps.guestSymbolRef.current = PlayerSymbol.O;
+    deps.pendingGuestStateRef.current = stalePending;
+
+    handleGuestMessage(deps, {
+      type: "gameUpdate",
+      gameState: wireGame({
+        gameStatus: GameStatus.ACTIVE,
+        board: [PlayerSymbol.X, null, null, null, null, null, null, null, null],
+        moves: { X: [0], O: [] },
+        moveCount: 1,
+      }),
+    });
+
+    expect(deps.stateRef.current).toBe(live);
+    expect(getRoom().gameState).toBe(live);
+    expect(deps.guestSymbolRef.current).toBe(PlayerSymbol.O);
+    expect(getRoom().guestSymbol).toBe(PlayerSymbol.O);
+    expect(deps.pendingGuestStateRef.current).toBe(stalePending);
+  });
+
+  it("ignores a joined frame whose moveCount rewinds the live board", () => {
+    const live = liveGame();
+    const { deps, getRoom } = makeDeps(live);
+
+    handleGuestMessage(deps, {
+      type: "joined",
+      symbol: PlayerSymbol.X,
+      color: Color.BLUE,
+      gameState: wireGame({ moveCount: 1 }),
+    });
+
+    expect(deps.stateRef.current).toBe(live);
+    expect(getRoom().gameState).toBe(live);
+    expect(deps.guestSymbolRef.current).toBe(PlayerSymbol.O);
+  });
+
+  it("ignores a stale solicited snapshot without consuming the sync request", () => {
+    const live = liveGame();
+    const { deps, getRoom } = makeDeps(live);
+    armSync(deps);
+
+    handleGuestMessage(deps, {
+      type: "state_snapshot",
+      gameState: wireGame({ moveCount: 1 }),
+    });
+
+    expect(deps.stateRef.current).toBe(live);
+    expect(getRoom().gameState).toBe(live);
+    expect(deps.syncPendingRef.current).toBe(true);
+
+    handleGuestMessage(deps, {
+      type: "state_snapshot",
+      gameState: wireGame({
+        gameStatus: GameStatus.ACTIVE,
+        board: [PlayerSymbol.X, null, null, null, PlayerSymbol.O, null, null, null, null],
+        moves: { X: [0], O: [4] },
+        moveCount: 3,
+      }),
+    });
+
+    expect(deps.stateRef.current.moveCount).toBe(3);
+    expect(getRoom().gameState).toBe(deps.stateRef.current);
+    expect(deps.syncPendingRef.current).toBe(false);
+  });
+
+  it("still applies a host rejection of the guest's optimistic move", () => {
+    const optimistic = liveGame({
+      board: [
+        PlayerSymbol.X,
+        null,
+        PlayerSymbol.X,
+        null,
+        PlayerSymbol.O,
+        null,
+        null,
+        null,
+        null,
+      ],
+      moves: { X: [0, 2], O: [4] },
+      moveCount: 3,
+    });
+    const pending = liveGame({
+      board: [PlayerSymbol.X, null, null, null, PlayerSymbol.O, null, null, null, null],
+      moves: { X: [0], O: [4] },
+      moveCount: 2,
+    });
+    const { deps, getRoom } = makeDeps(optimistic);
+    deps.pendingGuestStateRef.current = pending;
+
+    handleGuestMessage(deps, {
+      type: "gameUpdate",
+      gameState: wireGame({
+        gameStatus: GameStatus.ACTIVE,
+        board: pending.board,
+        moves: pending.moves,
+        moveCount: 2,
+      }),
+    });
+
+    expect(deps.stateRef.current.moveCount).toBe(2);
+    expect(deps.stateRef.current.board).toEqual(pending.board);
+    expect(getRoom().gameState).toBe(deps.stateRef.current);
+    expect(getRoom().messageKey).toBe("peer.moveRejected");
+    expect(deps.pendingGuestStateRef.current).toBeNull();
+  });
+
+  it("applies a rematch reset and a joined gameStart after the game finished", () => {
+    const finished = liveGame({
+      gameStatus: GameStatus.COMPLETED,
+      winner: PlayerSymbol.X,
+      winningCombination: [0, 1, 2],
+      board: [
+        PlayerSymbol.X,
+        PlayerSymbol.X,
+        PlayerSymbol.X,
+        PlayerSymbol.O,
+        PlayerSymbol.O,
+        null,
+        null,
+        null,
+        null,
+      ],
+      moves: { X: [0, 1, 2], O: [3, 4] },
+      moveCount: 5,
+      lastMoveIndex: 2,
+    });
+    const { deps, getRoom } = makeDeps(finished);
+
+    handleGuestMessage(deps, {
+      type: "gameStart",
+      symbol: PlayerSymbol.X,
+      gameState: wireGame({ moveCount: 0 }),
+    });
+
+    expect(deps.stateRef.current.moveCount).toBe(0);
+    expect(deps.stateRef.current.gameStatus).toBe(GameStatus.ACTIVE);
+    expect(getRoom().gameState).toBe(deps.stateRef.current);
+  });
+
+  it("applies a joined frame arriving from a waiting room", () => {
+    const waiting = baseGame({ gameStatus: GameStatus.WAITING });
+    const { deps, getRoom } = makeDeps(waiting);
+
+    handleGuestMessage(deps, {
+      type: "joined",
+      symbol: PlayerSymbol.X,
+      color: Color.BLUE,
+      gameState: wireGame({ moveCount: 0 }),
+    });
+
+    expect(deps.stateRef.current.gameStatus).toBe(GameStatus.ACTIVE);
+    expect(getRoom().gameState).toBe(deps.stateRef.current);
+    expect(deps.guestSymbolRef.current).toBe(PlayerSymbol.X);
+  });
+});
+
 describe("handleGuestMessage reconnect fan-in (double-apply)", () => {
   it("applies snapshot → joined → gameUpdate in wire order and converges", () => {
     // The combined welcome path puts sync_request BEFORE the auto-join on
     // the wire, so the host's replies arrive state_snapshot first, then
     // joined/gameUpdate. Each frame is an authoritative replace — the
     // sequence must converge to the same state, not tear.
-    const diverged = baseGame({ moveCount: 9 });
+    const diverged = baseGame({ moveCount: 2 });
     const { deps, getRoom } = makeDeps(diverged, { guestSymbol: null });
     armSync(deps);
     deps.guestSymbolRef.current = null;
-    deps.pendingGuestStateRef.current = baseGame({ moveCount: 8 });
+    deps.pendingGuestStateRef.current = baseGame({ moveCount: 1 });
     const authoritative = wireGame({ moveCount: 4 });
 
     handleGuestMessage(deps, { type: "state_snapshot", gameState: authoritative });

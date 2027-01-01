@@ -77,10 +77,7 @@ export function handleGuestMessage(deps: GuestProtocolDeps, message: PeerMessage
       // (reconnect resync). An unsolicited snapshot must not overwrite a
       // live board. A solicited one is consumed here, so a duplicate or
       // late second snapshot is ignored.
-      if (message.type === "state_snapshot") {
-        if (!syncPendingRef.current) return;
-        syncPendingRef.current = false;
-      }
+      if (message.type === "state_snapshot" && !syncPendingRef.current) return;
       // F610: a gameStart mid-play (ACTIVE with moves already made) is a
       // stale or hostile frame; applying it would wipe the live game. Join
       // gameStarts arrive from WAITING, and rematch gameStarts arrive after
@@ -91,6 +88,20 @@ export function handleGuestMessage(deps: GuestProtocolDeps, message: PeerMessage
         stateRef.current.moveCount > 0
       ) {
         return;
+      }
+      const pending = pendingGuestStateRef.current;
+      const moveRejected =
+        pending !== null && pending.moveCount === message.gameState.moveCount;
+      if (
+        message.type !== "gameStart" &&
+        isGameActive(stateRef.current) &&
+        message.gameState.moveCount < stateRef.current.moveCount &&
+        !moveRejected
+      ) {
+        return;
+      }
+      if (message.type === "state_snapshot") {
+        syncPendingRef.current = false;
       }
       // Anchor the deadline to THIS clock: the wire state carries only
       // `turnTimeRemaining` (toWireGameState strips the host's absolute
@@ -116,9 +127,6 @@ export function handleGuestMessage(deps: GuestProtocolDeps, message: PeerMessage
       const previousGameStatus = stateRef.current.gameStatus;
       const previousWinner = stateRef.current.winner;
       const previousGuestSymbol = guestSymbolRef.current;
-      const pending = pendingGuestStateRef.current;
-      const moveRejected =
-        pending !== null && pending.moveCount === message.gameState.moveCount;
       const startsNextRound =
         previousGameStatus === GameStatus.COMPLETED &&
         isGameActive(message.gameState) &&
