@@ -1,4 +1,10 @@
 import {
+  SUPPORTER_ACTIVE_PACK_STORAGE_KEY,
+  SUPPORTER_STORAGE_KEY,
+  SUPPORTER_THEME_STORAGE_KEY,
+} from "./supporterPacks";
+import {
+  USAGE_BATCH_SEQ_STORAGE_KEY,
   USAGE_CONSENT_STORAGE_KEY,
   USAGE_QUEUE_STORAGE_KEY,
 } from "./usageCounter";
@@ -13,6 +19,13 @@ export const TRANSIENT_PROGRESS_KEYS: readonly string[] = [
   "tic-tac-toe:local-game-snapshot",
   USAGE_QUEUE_STORAGE_KEY,
 ];
+
+const NON_TRANSFERABLE_PROGRESS_KEYS: ReadonlySet<string> = new Set([
+  SUPPORTER_STORAGE_KEY,
+  SUPPORTER_THEME_STORAGE_KEY,
+  SUPPORTER_ACTIVE_PACK_STORAGE_KEY,
+  USAGE_BATCH_SEQ_STORAGE_KEY,
+]);
 
 export type ProgressBackup = {
   v: 1;
@@ -98,6 +111,7 @@ export function createProgressBackup(storage: Storage): string {
         if (!key.startsWith(PROGRESS_KEY_PREFIX)) continue;
         if (TRANSIENT_PROGRESS_KEYS.includes(key)) continue;
         if (key === USAGE_CONSENT_STORAGE_KEY) continue;
+        if (NON_TRANSFERABLE_PROGRESS_KEYS.has(key)) continue;
         const value = safeGetItem(storage, key);
         if (typeof value === "string") entries[key] = value;
       }
@@ -142,6 +156,7 @@ export function parseProgressBackup(code: string): ProgressBackup | null {
     for (const [key, value] of Object.entries(rawEntries as Record<string, unknown>)) {
       if (!key.startsWith(PROGRESS_KEY_PREFIX)) return null;
       if (key === USAGE_CONSENT_STORAGE_KEY) continue;
+      if (NON_TRANSFERABLE_PROGRESS_KEYS.has(key)) continue;
       if (TRANSIENT_PROGRESS_KEYS.includes(key)) return null;
       if (typeof value !== "string") return null;
       entries[key] = value;
@@ -169,7 +184,8 @@ export function planProgressRestore(
     if (
       key === GUEST_ID_KEY ||
       key === DISPLAY_NAME_KEY ||
-      key === USAGE_CONSENT_STORAGE_KEY
+      key === USAGE_CONSENT_STORAGE_KEY ||
+      NON_TRANSFERABLE_PROGRESS_KEYS.has(key)
     ) {
       skipped.push(key);
       continue;

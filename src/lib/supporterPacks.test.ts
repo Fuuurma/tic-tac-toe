@@ -95,7 +95,7 @@ describe("supporter pack model", () => {
     expect(isPackUnlocked(entitlement, "premium-themes")).toBe(false);
   });
 
-  it("stores entitlement inside the progress namespace so transfer codes carry it", () => {
+  it("keeps entitlement inside the progress namespace but out of transfer codes", () => {
     expect(SUPPORTER_STORAGE_KEY.startsWith(PROGRESS_KEY_PREFIX)).toBe(true);
     expect(SUPPORTER_THEME_STORAGE_KEY.startsWith(PROGRESS_KEY_PREFIX)).toBe(true);
     expect(SUPPORTER_ACTIVE_PACK_STORAGE_KEY.startsWith(PROGRESS_KEY_PREFIX)).toBe(true);
@@ -111,8 +111,9 @@ describe("supporter pack model", () => {
 
     const parsed = parseProgressBackup(createProgressBackup(storage));
     expect(parsed).not.toBeNull();
-    expect(parsed?.entries[SUPPORTER_STORAGE_KEY]).toBeTruthy();
-    expect(parsed?.entries[SUPPORTER_THEME_STORAGE_KEY]).toBe("sunset");
+    expect(parsed?.entries[SUPPORTER_STORAGE_KEY]).toBeUndefined();
+    expect(parsed?.entries[SUPPORTER_THEME_STORAGE_KEY]).toBeUndefined();
+    expect(parsed?.entries[SUPPORTER_ACTIVE_PACK_STORAGE_KEY]).toBeUndefined();
   });
 
   it("lists only the visible theme pack while retired mark entitlements stay parseable", () => {

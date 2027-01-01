@@ -168,13 +168,13 @@ describe("redeemSupporterCode", () => {
     expect(data.get("tic-tac-toe:guestId")).toBe("guest:1");
   });
 
-  it("carries the redeemed entitlement inside a progress transfer backup", () => {
+  it("keeps the redeemed entitlement out of progress transfer backups", () => {
     const { storage } = memoryStorage();
     const code = encodeSupporterRedemptionCode("premium-marks") as string;
     redeemSupporterCode(code, storage);
     const backup = parseProgressBackup(createProgressBackup(storage));
     expect(backup).not.toBeNull();
-    expect(backup?.entries[SUPPORTER_STORAGE_KEY]).toBeTruthy();
+    expect(backup?.entries[SUPPORTER_STORAGE_KEY]).toBeUndefined();
     expect(SUPPORTER_STORAGE_KEY.startsWith(PROGRESS_KEY_PREFIX)).toBe(true);
     expect(TRANSIENT_PROGRESS_KEYS).not.toContain(SUPPORTER_STORAGE_KEY);
   });

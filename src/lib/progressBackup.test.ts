@@ -10,6 +10,12 @@ import {
   type ProgressBackup,
 } from "./progressBackup";
 import {
+  SUPPORTER_ACTIVE_PACK_STORAGE_KEY,
+  SUPPORTER_STORAGE_KEY,
+  SUPPORTER_THEME_STORAGE_KEY,
+} from "./supporterPacks";
+import {
+  USAGE_BATCH_SEQ_STORAGE_KEY,
   USAGE_CONSENT_STORAGE_KEY,
   USAGE_QUEUE_STORAGE_KEY,
 } from "./usageCounter";
@@ -154,6 +160,29 @@ describe("createProgressBackup and parseProgressBackup", () => {
     }
   });
 
+  it("omits supporter entitlement and usage batch-sequence keys from new exports", () => {
+    const { storage } = memoryStorage({
+      "tic-tac-toe:guestId": "guest:old-1",
+      [SUPPORTER_STORAGE_KEY]: '{"v":1,"packs":["premium-themes"]}',
+      [SUPPORTER_THEME_STORAGE_KEY]: "ocean",
+      [SUPPORTER_ACTIVE_PACK_STORAGE_KEY]: "premium-themes",
+      [USAGE_BATCH_SEQ_STORAGE_KEY]: "7",
+      "tic-tac-toe:language": "es",
+    });
+    const code = createProgressBackup(storage);
+    const raw = decodePayload(code.split(".")[1]) as ProgressBackup;
+    expect(raw.entries).not.toHaveProperty(SUPPORTER_STORAGE_KEY);
+    expect(raw.entries).not.toHaveProperty(SUPPORTER_THEME_STORAGE_KEY);
+    expect(raw.entries).not.toHaveProperty(SUPPORTER_ACTIVE_PACK_STORAGE_KEY);
+    expect(raw.entries).not.toHaveProperty(USAGE_BATCH_SEQ_STORAGE_KEY);
+    const parsed = parseProgressBackup(code);
+    expect(parsed?.entries).not.toHaveProperty(SUPPORTER_STORAGE_KEY);
+    expect(parsed?.entries).not.toHaveProperty(SUPPORTER_THEME_STORAGE_KEY);
+    expect(parsed?.entries).not.toHaveProperty(SUPPORTER_ACTIVE_PACK_STORAGE_KEY);
+    expect(parsed?.entries).not.toHaveProperty(USAGE_BATCH_SEQ_STORAGE_KEY);
+    expect(parsed?.entries["tic-tac-toe:language"]).toBe("es");
+  });
+
   it("drops a consent entry from an otherwise valid legacy code but keeps legitimate records", () => {
     for (const consent of ["usage_opted_in", "usage_opted_out"]) {
       const parsed = parseProgressBackup(
@@ -174,6 +203,29 @@ describe("createProgressBackup and parseProgressBackup", () => {
         "tic-tac-toe:language": "es",
       });
     }
+  });
+
+  it("drops supporter and batch-sequence entries from a crafted code but keeps legitimate records", () => {
+    const parsed = parseProgressBackup(
+      craftCode({
+        v: 1,
+        guestId: "guest:old-1",
+        savedAt: 1700000000000,
+        entries: {
+          [SUPPORTER_STORAGE_KEY]: '{"v":1,"packs":["premium-themes"]}',
+          [SUPPORTER_THEME_STORAGE_KEY]: "ocean",
+          [SUPPORTER_ACTIVE_PACK_STORAGE_KEY]: "premium-themes",
+          [USAGE_BATCH_SEQ_STORAGE_KEY]: "7",
+          "tic-tac-toe:stats:guest:old-1": '{"wins":3}',
+          "tic-tac-toe:language": "es",
+        },
+      }),
+    );
+    expect(parsed).not.toBeNull();
+    expect(parsed?.entries).toEqual({
+      "tic-tac-toe:stats:guest:old-1": '{"wins":3}',
+      "tic-tac-toe:language": "es",
+    });
   });
 
   it("still rejects a legacy code that also carries transient session state", () => {
@@ -417,6 +469,33 @@ describe("planProgressRestore and applyProgressRestore", () => {
       { key: "tic-tac-toe:language", value: "es" },
     ]);
     expect(plan.skipped).toContain(USAGE_CONSENT_STORAGE_KEY);
+  });
+
+  it("never plans writes for supporter entitlement or batch-sequence keys even when a supplied backup carries them", () => {
+    const plan = planProgressRestore(
+      {
+        v: 1,
+        guestId: "guest:old-1",
+        savedAt: 1700000000000,
+        entries: {
+          [SUPPORTER_STORAGE_KEY]: '{"v":1,"packs":["premium-themes"]}',
+          [SUPPORTER_THEME_STORAGE_KEY]: "ocean",
+          [SUPPORTER_ACTIVE_PACK_STORAGE_KEY]: "premium-themes",
+          [USAGE_BATCH_SEQ_STORAGE_KEY]: "7",
+          "tic-tac-toe:stats:guest:old-1": '{"wins":9}',
+          "tic-tac-toe:language": "es",
+        },
+      },
+      "guest:new-2",
+    );
+    expect(plan.writes).toEqual([
+      { key: "tic-tac-toe:stats:guest:new-2", value: '{"wins":9}' },
+      { key: "tic-tac-toe:language", value: "es" },
+    ]);
+    expect(plan.skipped).toContain(SUPPORTER_STORAGE_KEY);
+    expect(plan.skipped).toContain(SUPPORTER_THEME_STORAGE_KEY);
+    expect(plan.skipped).toContain(SUPPORTER_ACTIVE_PACK_STORAGE_KEY);
+    expect(plan.skipped).toContain(USAGE_BATCH_SEQ_STORAGE_KEY);
   });
 
   it.each([
