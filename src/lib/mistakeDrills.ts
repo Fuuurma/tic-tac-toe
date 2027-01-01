@@ -8,6 +8,7 @@ import {
 } from "@/game/logic";
 import { decodePuzzle, encodePuzzle } from "@/game/puzzleCode";
 import { reviewGame } from "@/game/review";
+import { isRecord } from "./guards";
 import { getOrCreateGuestIdentity } from "./identity";
 import { getBrowserStorage } from "./storage";
 
@@ -22,9 +23,6 @@ export const MISTAKE_DRILLS_STORAGE_PREFIX = "tic-tac-toe:mistake-drills:";
 
 const storageKey = (storage: Storage | null): string =>
   `${MISTAKE_DRILLS_STORAGE_PREFIX}${getOrCreateGuestIdentity(storage).guestId}`;
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
 
 const isValidDate = (value: string): boolean => !Number.isNaN(Date.parse(value));
 

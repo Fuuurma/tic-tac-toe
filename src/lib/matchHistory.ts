@@ -12,6 +12,7 @@ import {
   type GameVariant,
 } from "@/game/constants";
 import type { GameState, Move } from "@/game/logic";
+import { isRecord } from "@/lib/guards";
 import { getBrowserStorage } from "@/lib/storage";
 import { isBoundedDisplayName, isBoundedIdentifier } from "./peer.wire";
 import { MAX_REPLAY_MOVES } from "./replayCode";
@@ -38,9 +39,6 @@ export interface ArchivedMatch {
 
 export const MATCH_HISTORY_LIMIT = 40;
 export const MATCH_HISTORY_STORAGE_KEY = "tic-tac-toe:match-history:v1";
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
 
 const isOneOf = <T extends string>(
   values: Record<string, T>,

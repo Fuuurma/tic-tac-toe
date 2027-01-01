@@ -1,5 +1,6 @@
 import { type PeerSide } from "@/game/constants";
 import { t } from "@/i18n/language";
+import { isRecord } from "@/lib/guards";
 import { isPeerMessage } from "@/lib/peer.wire";
 import { ROOM_ID_PATTERN } from "@/lib/roomId";
 
@@ -28,10 +29,6 @@ type Match = {
 export type MatchmakingResponse =
   | { status: "waiting"; ticket: string; roomId: string }
   | { status: "matched"; match: Match; slotToken?: string };
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null;
-}
 
 function isNonNegativeInteger(value: unknown): value is number {
   return typeof value === "number" && Number.isInteger(value) && value >= 0;

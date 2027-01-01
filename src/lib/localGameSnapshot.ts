@@ -18,6 +18,7 @@ import { turnDurationOf, type GameState } from "@/game/logic";
 import { isRivalLevel } from "@/game/rival";
 import { freezeRemaining, rebuildDeadline } from "@/game/turnClock";
 import { subscribeTurnTimeRemainingForDisplay } from "@/hooks/localTurnTimer";
+import { isRecord } from "@/lib/guards";
 import { getBrowserSessionStorage } from "@/lib/storage";
 
 export interface LocalGameSnapshot {
@@ -32,9 +33,6 @@ export const LOCAL_GAME_SNAPSHOT_STORAGE_KEY = "tic-tac-toe:local-game-snapshot"
 export const LOCAL_GAME_SNAPSHOT_VERSION = 1;
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
 
 const isFiniteNumber = (value: unknown): value is number =>
   typeof value === "number" && Number.isFinite(value);
