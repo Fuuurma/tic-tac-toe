@@ -46,44 +46,137 @@ export interface UsageCounter {
   flush(transport: UsageFlushTransport): Promise<void>;
 }
 
+type UsageOutboxPending = {
+  counts: UsageEventCounts;
+};
+
+type UsageOutbox = {
+  v: 1;
+  batchSeq: number;
+  queue: UsageEvent[];
+  pending: UsageOutboxPending | null;
+};
+
 const USAGE_EVENT_SET: ReadonlySet<string> = new Set(USAGE_EVENTS);
 
 const isUsageEvent = (value: unknown): value is UsageEvent =>
   typeof value === "string" && USAGE_EVENT_SET.has(value);
 
-const readQueue = (storage: Storage | null): UsageEvent[] => {
-  if (!storage) return [];
-  let raw: string | null;
-  try {
-    raw = storage.getItem(USAGE_QUEUE_STORAGE_KEY);
-  } catch {
-    return [];
-  }
-  if (raw === null) return [];
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(raw);
-  } catch {
-    return [];
-  }
-  if (!Array.isArray(parsed)) return [];
+const emptyOutbox = (): UsageOutbox => ({
+  v: 1,
+  batchSeq: 0,
+  queue: [],
+  pending: null,
+});
+
+const parseQueue = (value: unknown): UsageEvent[] | null => {
+  if (!Array.isArray(value)) return null;
   const queue: UsageEvent[] = [];
-  for (const value of parsed) {
-    if (!isUsageEvent(value)) return [];
-    queue.push(value);
+  for (const entry of value) {
+    if (!isUsageEvent(entry)) return null;
+    queue.push(entry);
   }
   return queue.slice(-USAGE_QUEUE_LIMIT);
 };
 
-const writeQueue = (
-  storage: Storage | null,
-  queue: readonly UsageEvent[],
-): void => {
-  if (!storage) return;
+const isValidBatchSeq = (value: unknown): value is number =>
+  typeof value === "number" &&
+  Number.isInteger(value) &&
+  value >= 0 &&
+  Number.isSafeInteger(value);
+
+const parseStoredCounts = (value: unknown): UsageEventCounts | null => {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    return null;
+  }
+  const counts: Partial<Record<UsageEvent, number>> = {};
+  let total = 0;
+  for (const [name, count] of Object.entries(value)) {
+    if (!isUsageEvent(name)) return null;
+    if (
+      typeof count !== "number" ||
+      !Number.isInteger(count) ||
+      count <= 0 ||
+      count > USAGE_QUEUE_LIMIT
+    ) {
+      return null;
+    }
+    counts[name] = count;
+    total += count;
+    if (total > USAGE_QUEUE_LIMIT) return null;
+  }
+  return total === 0 ? null : counts;
+};
+
+const parseOutbox = (value: unknown): UsageOutbox | null => {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    return null;
+  }
+  const record = value as Record<string, unknown>;
+  if (record.v !== 1 || !isValidBatchSeq(record.batchSeq)) return null;
+  const queue = parseQueue(record.queue);
+  if (queue === null) return null;
+  let pending: UsageOutboxPending | null = null;
+  if (record.pending !== null) {
+    if (typeof record.pending !== "object" || Array.isArray(record.pending)) {
+      return null;
+    }
+    const counts = parseStoredCounts(
+      (record.pending as Record<string, unknown>).counts,
+    );
+    if (counts === null) return null;
+    pending = { counts };
+  }
+  return { v: 1, batchSeq: record.batchSeq, queue, pending };
+};
+
+const readBatchSeq = (storage: Storage | null): number | null => {
+  if (!storage) return null;
   try {
-    storage.setItem(USAGE_QUEUE_STORAGE_KEY, JSON.stringify(queue));
+    const raw = storage.getItem(USAGE_BATCH_SEQ_STORAGE_KEY);
+    if (raw === null) return 0;
+    const value = Number(raw);
+    if (!isValidBatchSeq(value)) return 0;
+    return value;
   } catch {
-    return;
+    return null;
+  }
+};
+
+const readOutbox = (storage: Storage | null): UsageOutbox => {
+  if (!storage) return emptyOutbox();
+  let raw: string | null;
+  try {
+    raw = storage.getItem(USAGE_QUEUE_STORAGE_KEY);
+  } catch {
+    return emptyOutbox();
+  }
+  const legacyBatchSeq = readBatchSeq(storage) ?? 0;
+  if (raw === null) {
+    return { ...emptyOutbox(), batchSeq: legacyBatchSeq };
+  }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return { ...emptyOutbox(), batchSeq: legacyBatchSeq };
+  }
+  const outbox = parseOutbox(parsed);
+  if (outbox !== null) return outbox;
+  const legacyQueue = parseQueue(parsed) ?? [];
+  return { v: 1, batchSeq: legacyBatchSeq, queue: legacyQueue, pending: null };
+};
+
+const writeOutbox = (
+  storage: Storage | null,
+  outbox: UsageOutbox,
+): boolean => {
+  if (!storage) return false;
+  try {
+    storage.setItem(USAGE_QUEUE_STORAGE_KEY, JSON.stringify(outbox));
+    return true;
+  } catch {
+    return false;
   }
 };
 
@@ -95,26 +188,14 @@ const countEvents = (queue: readonly UsageEvent[]): UsageEventCounts => {
   return counts;
 };
 
-const dropAcknowledged = (
-  queue: readonly UsageEvent[],
-  sent: UsageEventCounts,
-): UsageEvent[] => {
-  const budgets = new Map<UsageEvent, number>();
+const sameCounts = (
+  left: UsageEventCounts,
+  right: UsageEventCounts,
+): boolean => {
   for (const name of USAGE_EVENTS) {
-    const count = sent[name];
-    if (count !== undefined && count > 0) budgets.set(name, count);
+    if ((left[name] ?? 0) !== (right[name] ?? 0)) return false;
   }
-  if (budgets.size === 0) return [...queue];
-  const remaining: UsageEvent[] = [];
-  for (const name of queue) {
-    const budget = budgets.get(name);
-    if (budget !== undefined && budget > 0) {
-      budgets.set(name, budget - 1);
-    } else {
-      remaining.push(name);
-    }
-  }
-  return remaining;
+  return true;
 };
 
 const serializeCounts = (counts: UsageEventCounts): string => {
@@ -136,33 +217,8 @@ const hashCounts = (counts: UsageEventCounts): string => {
   return hash.toString(16).padStart(8, "0");
 };
 
-const readBatchSeq = (storage: Storage | null): number | null => {
-  if (!storage) return null;
-  try {
-    const raw = storage.getItem(USAGE_BATCH_SEQ_STORAGE_KEY);
-    if (raw === null) return 0;
-    const value = Number(raw);
-    if (!Number.isInteger(value) || value < 0 || !Number.isSafeInteger(value))
-      return 0;
-    return value;
-  } catch {
-    return null;
-  }
-};
-
-const writeBatchSeq = (storage: Storage | null, value: number): void => {
-  if (!storage) return;
-  try {
-    storage.setItem(USAGE_BATCH_SEQ_STORAGE_KEY, String(value));
-  } catch {
-    return;
-  }
-};
-
-const buildBatchId = (counts: UsageEventCounts, seq: number | null): string => {
-  const hash = hashCounts(counts);
-  return seq === null ? hash : `${seq}:${hash}`;
-};
+const buildBatchId = (counts: UsageEventCounts, seq: number): string =>
+  `${seq}:${hashCounts(counts)}`;
 
 export function createUsageCounter(
   options: UsageCounterOptions = {},
@@ -174,29 +230,49 @@ export function createUsageCounter(
   return {
     record(name: UsageEvent): void {
       if (!isEnabled() || !isUsageEvent(name)) return;
-      const queue = readQueue(storage);
-      queue.push(name);
-      if (queue.length > USAGE_QUEUE_LIMIT) {
-        queue.splice(0, queue.length - USAGE_QUEUE_LIMIT);
+      const outbox = readOutbox(storage);
+      outbox.queue.push(name);
+      if (outbox.queue.length > USAGE_QUEUE_LIMIT) {
+        outbox.queue.splice(0, outbox.queue.length - USAGE_QUEUE_LIMIT);
       }
-      writeQueue(storage, queue);
+      writeOutbox(storage, outbox);
     },
     flush(transport: UsageFlushTransport): Promise<void> {
       if (inFlight !== null) return inFlight;
-      const snapshot = readQueue(storage);
-      if (snapshot.length === 0) return Promise.resolve();
-      const counts = countEvents(snapshot);
-      const seq = readBatchSeq(storage);
-      const batchId = buildBatchId(counts, seq);
+      const initial = readOutbox(storage);
+      let pendingCounts: UsageEventCounts;
+      const batchSeq = initial.batchSeq;
+      if (initial.pending === null) {
+        if (initial.queue.length === 0) return Promise.resolve();
+        pendingCounts = countEvents(initial.queue);
+        const staged = writeOutbox(storage, {
+          v: 1,
+          batchSeq,
+          queue: [],
+          pending: { counts: pendingCounts },
+        });
+        if (!staged) return Promise.resolve();
+      } else {
+        pendingCounts = initial.pending.counts;
+      }
+      const batchId = buildBatchId(pendingCounts, batchSeq);
       const delivery = (async () => {
         await Promise.resolve();
         try {
-          await transport({ ...counts }, { batchId });
+          await transport({ ...pendingCounts }, { batchId });
         } catch {
           return;
         }
-        writeQueue(storage, dropAcknowledged(readQueue(storage), counts));
-        if (seq !== null) writeBatchSeq(storage, seq + 1);
+        const current = readOutbox(storage);
+        if (current.pending === null) return;
+        if (current.batchSeq !== batchSeq) return;
+        if (!sameCounts(current.pending.counts, pendingCounts)) return;
+        writeOutbox(storage, {
+          v: 1,
+          batchSeq: batchSeq + 1,
+          queue: current.queue,
+          pending: null,
+        });
       })();
       inFlight = delivery.finally(() => {
         inFlight = null;
