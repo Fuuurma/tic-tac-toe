@@ -6,7 +6,7 @@ import { cleanup, render } from "@testing-library/react";
 import { BackgroundPattern } from "./backgroundPattern";
 
 /**
- * F312: the component registered its `resize` listener only inside the
+ * The component registered its `resize` listener only inside the
  * !prefers-reduced-motion branch, so a reduced-motion user who rotated or
  * resized the window kept a canvas frozen at the initial viewport size.
  * The fix gates only pointer-driven animation on the media query — the
@@ -55,7 +55,7 @@ const innerWidthDescriptor = Object.getOwnPropertyDescriptor(
   "innerWidth",
 );
 
-describe("BackgroundPattern reduced-motion resize (F312)", () => {
+describe("BackgroundPattern reduced-motion resize", () => {
   afterEach(() => {
     cleanup();
     vi.unstubAllGlobals();
@@ -209,13 +209,10 @@ describe("BackgroundPattern pointer repaint", () => {
 });
 
 /**
- * work:246 — resize used to rebuild the grid synchronously on every event
- * and reseed it from Math.random() each time: dragging a window edge
- * repainted ~1900 symbols per event AND shuffled the whole field under
- * the cursor. The contract is: rebuild at most once per frame, keep the
- * same seeded field, and skip events that changed nothing.
+ * Resize rebuilds at most once per frame, keeps the same seeded field, and skips
+ * events that changed nothing.
  */
-describe("BackgroundPattern resize coalescing (work:246)", () => {
+describe("BackgroundPattern resize coalescing", () => {
   afterEach(() => {
     cleanup();
     vi.unstubAllGlobals();
@@ -701,12 +698,9 @@ describe("BackgroundPattern touch", () => {
 });
 
 /**
- * Fresh-load spotlight regression: the same-size early return in `resize`
- * used to skip the resting-layer build when the effect re-ran on an
- * already-sized canvas (StrictMode double effects in dev, HMR remounts),
- * leaving the live closure with no symbols and no spotlight gradient — the
- * pointer moved with no visible effect until a forced rebuild (theme
- * toggle). The guard may only skip rebuilds once the run has built.
+ * The same-size early return in `resize` may only skip rebuilds once this run has
+ * built. The effect re-runs on an already-sized canvas (StrictMode, HMR remounts), and
+ * skipping then leaves no symbols and no spotlight.
  */
 describe("BackgroundPattern remount init", () => {
   afterEach(() => {

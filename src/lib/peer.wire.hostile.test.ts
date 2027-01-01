@@ -129,10 +129,10 @@ describe("isPeerMessage hostile frames", () => {
     ).toBe(true);
   });
 
-  // F469: the producers now truncate at code-point boundaries, but the wire
+  // The producers now truncate at code-point boundaries, but the wire
   // check is the trust boundary — a stale or hostile peer can still send a
   // name ending in a lone surrogate, which renders as U+FFFD.
-  it("rejects display names containing lone surrogates (F469)", () => {
+  it("rejects display names containing lone surrogates", () => {
     const splitPair = `${"a".repeat(19)}\uD83E`;
     expect(
       isPeerMessage({
@@ -158,7 +158,7 @@ describe("isPeerMessage hostile frames", () => {
     ).toBe(true);
   });
 
-  it("rejects gameState usernames containing lone surrogates (F469)", () => {
+  it("rejects gameState usernames containing lone surrogates", () => {
     const frame = validMessage();
     (
       frame.gameState.players[PlayerSymbol.X] as unknown as { username: string }
@@ -166,11 +166,11 @@ describe("isPeerMessage hostile frames", () => {
     expect(isPeerMessage(frame)).toBe(false);
   });
 
-  // F813: F795's character gate lives in identity.ts on the typed/saved-name
+  // character gate lives in identity.ts on the typed/saved-name
   // path — wire frames never pass through it, so a hostile peer could carry
   // C0/C1 controls into the opponent's UI verbatim. The wire rejects (never
-  // sanitizes, per F469) the same blocks: <0x20 and DEL+C1 0x7F–0x9F.
-  it("rejects join display names containing C0/C1 control characters (F813)", () => {
+  // sanitizes) the same blocks: <0x20 and DEL+C1 0x7F–0x9F.
+  it("rejects join display names containing C0/C1 control characters", () => {
     for (const displayName of [
       "Al\u0000ice",
       "Al\u001fice",
@@ -209,7 +209,7 @@ describe("isPeerMessage hostile frames", () => {
     }
   });
 
-  it("rejects gameState usernames containing C0/C1 control characters (F813)", () => {
+  it("rejects gameState usernames containing C0/C1 control characters", () => {
     for (const username of ["Al\u0007ice", "Al\u0085ice", "Al\u009fice"]) {
       const frame = validMessage();
       (
@@ -301,7 +301,7 @@ describe("isPeerMessage hostile frames", () => {
     expect(isPeerMessage({ type: "welcome", role: "host" })).toBe(false);
   });
 
-  it("rejects payload-less frames that smuggle extra fields (F85)", () => {
+  it("rejects payload-less frames that smuggle extra fields", () => {
     // These frames define no payload: anything but the type is a field the
     // protocol does not have, and a gate that accepts it lets a peer carry
     // state the handlers never read.
@@ -402,7 +402,7 @@ describe("isPeerMessage hostile game-state frames", () => {
     expect(isPeerMessage({ type: "gameUpdate", gameState: state })).toBe(true);
   });
 
-  it("rejects a winner + winningCombination the board does not contain (F192)", () => {
+  it("rejects a winner + winningCombination the board does not contain", () => {
     const frame = validMessage();
     // All-O board but a claimed X win — individually valid fields,
     // collectively impossible.
@@ -412,10 +412,8 @@ describe("isPeerMessage hostile game-state frames", () => {
     expect(isPeerMessage(frame)).toBe(false);
   });
 
-  it("rejects a winner with a null winningCombination on every state frame (F404)", () => {
-    // The F192 cross-check used to fire only when BOTH fields were set, so
-    // winner:X + winningCombination:null minted a phantom win — reachable
-    // through the state_snapshot branch added for reconnect sync.
+  it("rejects a winner with a null winningCombination on every state frame", () => {
+    // A winner with a null winningCombination and no forfeit flag is a phantom win.
     const state = {
       ...baselineState(),
       gameStatus: GameStatus.COMPLETED,
@@ -522,10 +520,10 @@ describe("isPeerMessage hostile game-state frames", () => {
     expect(isPeerMessage(frame)).toBe(false);
   });
 
-  // F347: moveCount was the only wire scalar with no upper bound — every
+  // MoveCount was the only wire scalar with no upper bound — every
   // sibling (maxMoves, moves arrays, timer fields) is capped. The ceiling
   // is an absurdity bound, far past any game a live room could reach.
-  it("rejects gameState with moveCount above the wire ceiling (F347)", () => {
+  it("rejects gameState with moveCount above the wire ceiling", () => {
     const frame = validMessage();
     frame.gameState.moveCount = PEER_MAX_MOVE_COUNT + 1;
     expect(isPeerMessage(frame)).toBe(false);
@@ -551,11 +549,11 @@ describe("isPeerMessage hostile game-state frames", () => {
     expect(isPeerMessage({ type: "gameUpdate", gameState: survivor })).toBe(true);
   });
 
-  // F347: turnNotice is the one wire-reachable GameState string field that
+  // TurnNotice is the one wire-reachable GameState string field that
   // had no bound at all — a hostile gameUpdate could store an arbitrarily
   // long string into guest state on every frame. It is UX copy like the
   // error-message field, so it shares that bound.
-  it("rejects gameState with an oversized or malformed turnNotice (F347)", () => {
+  it("rejects gameState with an oversized or malformed turnNotice", () => {
     const frame = validMessage();
     (
       frame.gameState as unknown as { turnNotice: unknown }
@@ -578,11 +576,11 @@ describe("isPeerMessage hostile game-state frames", () => {
     expect(isPeerMessage(frame)).toBe(true);
   });
 
-  // F471: isPlayerConfig validated that p.symbol was a PlayerSymbol but not
+  // IsPlayerConfig validated that p.symbol was a PlayerSymbol but not
   // that it matched the map key, so players.X.symbol === "O" passed — a
   // state the engine cannot produce (freshGameState always writes the key
-  // into symbol). Same impossible-state family as F192/F404.
-  it("rejects gameState whose player symbol disagrees with its map key (F471)", () => {
+  // into symbol).
+  it("rejects gameState whose player symbol disagrees with its map key", () => {
     const frame = validMessage();
     // Swap the two player configs: every field stays individually valid,
     // only the key↔symbol pairing becomes impossible.
@@ -736,13 +734,9 @@ describe("isPeerMessage joined payload", () => {
 });
 
 // A forfeit ends a game without a completed line, so `winner` is set while
-// `winningCombination` stays null. That is precisely the shape F404 rejects
-// as a phantom win — so `applyForfeitIfActive` used to mint a state that the
-// receiving peer's own validator dropped. The flag is what separates the
-// legitimate forfeit from a peer claiming a win it never made; without it,
-// every resync of a finished game (a rejoining peer's `joined`, a sync
-// snapshot, a rejected move's correction) was silently discarded and the
-// joiner waited forever on a frame that could never validate.
+// `winningCombination` stays null. The flag separates that from a peer claiming a win
+// it never made; without it every resync of a forfeited game is discarded and the
+// joiner waits forever.
 describe("forfeit state survives the wire validator", () => {
   const forfeited = () =>
     applyForfeitIfActive(baselineState(), PlayerSymbol.X);
@@ -776,10 +770,9 @@ describe("forfeit state survives the wire validator", () => {
     ).toBe(false);
   });
 
-  // F787: the forfeit flag used to skip the winner/board consistency check
-  // for EVERY line, so a flagged state could highlight a winning line whose
-  // cells do not hold the winner. The flag only excuses a missing line.
-  describe("F787: the forfeit flag does not excuse a winning line", () => {
+  // The flag only excuses a missing line, never a line whose cells do not hold the
+  // winner.
+  describe("the forfeit flag does not excuse a winning line", () => {
     const line = [...WINNING_COMBINATIONS[0]] as never;
     const frame = (gameState: unknown) =>
       [

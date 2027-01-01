@@ -137,13 +137,10 @@ describe("useGameStats breakdown recording", () => {
   });
 });
 
-// F791 — the hook used to load one aggregate snapshot per mount, update
-// it in React state, and write the whole object back. A second tab
-// (same guest identity — it lives in localStorage) did the same, so
-// whichever tab recorded last overwrote the other's games. The contract
-// now: every record merges into the FRESH stored snapshot, and a newer
-// snapshot from another tab is adopted via the storage event.
-describe("useGameStats cross-tab integrity (F791)", () => {
+// Two tabs share one guest identity in localStorage. Every record merges into the
+// FRESH stored snapshot, and a newer snapshot from another tab is adopted via the
+// storage event, so neither tab overwrites the other.
+describe("useGameStats cross-tab integrity", () => {
   const rivalSnapshot = {
     totalGames: 3,
     wins: 2,

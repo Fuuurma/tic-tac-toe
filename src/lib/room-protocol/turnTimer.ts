@@ -7,8 +7,7 @@ import type { PeerRole } from "./state";
 import { appendHostMove, type PeerRoomState, type RoomGameRef } from "./state";
 
 /**
- * Turn-clock controller for online play, extracted from usePeerRoom
- * (god-hook decomposition, slice 1).
+ * Turn-clock controller for online play.
  *
  * The deadline lives on the authoritative game state; this interval
  * only maintains the LOCAL `turnTimeRemaining` display and — on the

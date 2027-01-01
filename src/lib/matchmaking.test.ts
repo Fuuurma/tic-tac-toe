@@ -205,12 +205,9 @@ describe("parseMatchmakingResponse", () => {
   });
 });
 
-// The module used to `throw` at import scope when VITE_MATCHMAKING_URL was
-// unset. That throw shipped inside the lazily-loaded online chunk, so it
-// escalated to the app-wide ErrorBoundary: one missing build variable
-// replaced the WHOLE app — including the single-player games already in
-// progress — with a developer-facing error screen. The blast radius is now
-// confined to the online call that needs the URL.
+// Resolve VITE_MATCHMAKING_URL per call, never at import scope: a throw in the
+// lazily-loaded online chunk reaches the app-wide ErrorBoundary and replaces
+// single-player games already in progress.
 describe("module import safety without VITE_MATCHMAKING_URL", () => {
   it("imports without throwing in a build with no backend configured", async () => {
     // This spec file already imports the module at the top, so simply
@@ -258,9 +255,8 @@ describe("module import safety without VITE_MATCHMAKING_URL", () => {
   });
 });
 
-// Create/Join build their socket URL from the same base as the HTTP calls.
-// buildRoomWsUrl used to fall back to the 127.0.0.1 dev default on its own, so
-// a production build with no backend dialled the visitor's own machine.
+// Create and Join build their socket URL from the same base as the HTTP calls. A
+// production build with no backend must refuse, not dial the visitor's own 127.0.0.1.
 describe("buildRoomWsUrl backend resolution", () => {
   afterEach(() => {
     vi.unstubAllEnvs();

@@ -110,7 +110,7 @@ describe("isValidMove", () => {
     expect(isValidMove(state, 4, PlayerSymbol.O)).toBe(false);
   });
 
-  it("rejects non-integer indices — a float must not write an out-of-band cell (F218)", () => {
+  it("rejects non-integer indices — a float must not write an out-of-band cell", () => {
     const state = activeState();
     // X is currentPlayer in an active fresh game.
     expect(isValidMove(state, 1.5, PlayerSymbol.X)).toBe(false);
@@ -219,12 +219,9 @@ describe("makeMove (3-piece cap rule)", () => {
     expect(s.gameStatus).toBe("ACTIVE");
   });
 
-  // F401 asked for a draw counter in the stats record, on the premise that
-  // "every drawn game vanishes". The premise does not hold for this variant:
-  // a player's fourth mark erases their oldest, so each side is capped at
-  // MAX_MOVES_PER_PLAYER and the board can never fill. This pins the reason,
-  // so the premise is not re-derived from memory later.
-  it("can never reach a full board, so a draw is unreachable (F401)", () => {
+  // Why there is no draw counter: a player's fourth mark erases their oldest, so each
+  // side is capped at MAX_MOVES_PER_PLAYER and the board can never fill.
+  it("can never reach a full board, so a draw is unreachable", () => {
     let s = createInitialGameState({
       gameMode: GameModes.VS_FRIEND,
       playerXName: "A",
@@ -252,7 +249,7 @@ describe("makeMove (3-piece cap rule)", () => {
       const occupied = s.board.filter((cell) => cell !== null).length;
       expect(occupied).toBeLessThanOrEqual(2 * s.maxMoves);
       expect(occupied).toBeLessThan(9);
-      // No winner and a full board would be a draw — the state F401 assumed.
+      // No winner and a full board would be a draw.
       expect(s.winner === null && occupied === 9).toBe(false);
     }
 
@@ -263,12 +260,12 @@ describe("makeMove (3-piece cap rule)", () => {
   });
 });
 
-// F135: a finished game must not carry a live turn clock. The completing
+// A finished game must not carry a live turn clock. The completing
 // move stamped a fresh TURN_DURATION_MS deadline unconditionally; every
 // current consumer gates on isGameActive, but the state itself claimed a
 // running 10s turn on game-over — a lie any future reader would render.
 describe("makeMove turn clock", () => {
-  it("leaves no live deadline on the completing move (F135)", () => {
+  it("leaves no live deadline on the completing move", () => {
     let s = activeState();
     const t0 = 1_000;
     for (const move of [0, 3, 1, 4]) s = makeMove(s, move, t0)!;
@@ -349,7 +346,7 @@ describe("3-piece removal and winning line interaction", () => {
   });
 
   it("does not detect a win that depends on the removed piece", () => {
-    // F477: checking the winner before eviction would invent a top-row win.
+    // Checking the winner before eviction would invent a top-row win.
     // X has [0, 1, 4] (oldest → newest); O has [3, 5, 7].
     let s = createInitialGameState({
       gameMode: GameModes.VS_FRIEND,
@@ -386,11 +383,11 @@ describe("3-piece removal and winning line interaction", () => {
   });
 });
 
-// F789 — Stryker killed 130/153 mutants but 21 survived: move-validation
+// Stryker killed 130/153 mutants but 21 survived: move-validation
 // bounds, the init-state mappings, winner-transition details and the
 // random picker had no test that changed when they did. Each test below
 // is named for the mutant family it kills.
-describe("mutant-cluster pins (F789)", () => {
+describe("mutant-cluster pins", () => {
   it("isValidMove rejects out-of-range indices on BOTH bounds", () => {
     const state = activeState();
     // `index < 0` and `index >= BOARD_SIZE` are separate guards; each

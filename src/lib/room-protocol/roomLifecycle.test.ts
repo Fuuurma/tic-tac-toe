@@ -135,11 +135,10 @@ function lifecycleDeps(
 }
 
 describe("joinAsGuest rematch-flag reset", () => {
-  // needs-work 2026-09-10 P2: rematchPendingRef was never reset by the
-  // room-entry paths — a stray rematchAccept landing just after a room swap
+  // Room entry resets rematchPendingRef: a stray rematchAccept landing just after a room swap
   // would be honored against a game that never asked for one.
 
-  it("F241: clears stale pending identity settings on room entry", () => {
+  it("clears stale pending identity settings on room entry", () => {
     const rematchPendingRef = { current: false };
     const hostPendingSettingsRef = {
       current: { displayName: "OldHost" } as PlayerSettings,
@@ -152,7 +151,7 @@ describe("joinAsGuest rematch-flag reset", () => {
     expect(hostPendingSettingsRef.current).toBeNull();
   });
 
-  it("F252: guest resends join when the host reconnects and the game is still WAITING", () => {
+  it("guest resends join when the host reconnects and the game is still WAITING", () => {
     const { deps } = lifecycleDeps({ current: false });
     const captured: { handler?: (msg: { type: string }) => void } = {};
     vi.spyOn(RoomClient.prototype, "setMessageHandler").mockImplementation(
@@ -164,7 +163,7 @@ describe("joinAsGuest rematch-flag reset", () => {
       .spyOn(RoomClient.prototype, "send")
       .mockReturnValue(true);
     buildRoomClient(deps, "ws://relay.test/room", "guest");
-    // The F252 window: guest joined while the host was down — join fanned
+    // The window: guest joined while the host was down — join fanned
     // out to zero peers, so the game never left WAITING.
     deps.stateRef.current = {
       ...deps.stateRef.current,
@@ -190,7 +189,7 @@ describe("joinAsGuest rematch-flag reset", () => {
       .spyOn(RoomClient.prototype, "send")
       .mockReturnValue(true);
     buildRoomClient(deps, "ws://relay.test/room", "guest");
-    // Same lost-join window as F252, first-seat shape: the matchmaking
+    // Same lost-join window, first-seat shape: the matchmaking
     // allocation can leave the waiting host with no seat while the guest's
     // one-shot join fanned out to zero sockets. When the host then seats,
     // peer-joined is the signal the handshake can finally run.
@@ -224,7 +223,7 @@ describe("joinAsGuest rematch-flag reset", () => {
     expect(send).not.toHaveBeenCalled();
   });
 
-  it("F252: an ACTIVE game does not resend join on peer-reconnected", () => {
+  it("an ACTIVE game does not resend join on peer-reconnected", () => {
     const { deps } = lifecycleDeps({ current: false });
     const captured: { handler?: (msg: { type: string }) => void } = {};
     vi.spyOn(RoomClient.prototype, "setMessageHandler").mockImplementation(
@@ -258,8 +257,7 @@ describe("joinAsGuest rematch-flag reset", () => {
     // Wire the real relay-event path the composition root uses:
     // welcome → handleRelayEvent → requestSync → roomRef.send. The
     // message handler runs handleWsEvent BEFORE the auto-join send, so
-    // the pull lands on the wire first — pin that order (review
-    // 2026-10-03 P2).
+    // the pull lands on the wire first — pin that order.
     deps.handleWsEvent = (event) =>
       handleRelayEvent(
         {
@@ -365,7 +363,7 @@ describe("joinAsGuest rematch-flag reset", () => {
     expect(deps.quickMatchHostRef.current).toBe(false);
   });
 
-  it("F362: room entry re-arms the reconnect-reset budget alongside the other room-scoped refs", () => {
+  it("room entry re-arms the reconnect-reset budget alongside the other room-scoped refs", () => {
     // Same leak class as guestJoinedRef/lastSyncReplyAtRef: the budget is
     // keyed on moveCount which restarts each game — a budget consumed in
     // the old room's last round must not carry into the new room.
@@ -411,7 +409,7 @@ describe("joinAsGuest rematch-flag reset", () => {
     expect(guestSymbolRef.current).toBeNull();
   });
 
-  it("F275: resets the carried-over game state on room entry so a dead room's status cannot gate the new room", () => {
+  it("resets the carried-over game state on room entry so a dead room's status cannot gate the new room", () => {
     const { deps } = lifecycleDeps({ current: false });
     deps.stateRef.roundMoves = [{ from: null, to: 0 }];
     deps.stateRef.current = {
@@ -429,7 +427,7 @@ describe("joinAsGuest rematch-flag reset", () => {
     );
   });
 
-  it("F275: drops the carried-over optimistic snapshot on room entry — it could resurrect the same stale state via a stray Invalid move", () => {
+  it("drops the carried-over optimistic snapshot on room entry — it could resurrect the same stale state via a stray Invalid move", () => {
     const { deps } = lifecycleDeps({ current: false });
     deps.pendingGuestStateRef.current = {
       ...deps.stateRef.current,
@@ -442,7 +440,7 @@ describe("joinAsGuest rematch-flag reset", () => {
     expect(deps.pendingGuestStateRef.current).toBeNull();
   });
 
-  it("F618: an unanswered sync_request from the last room does not arm the next room's snapshot gate", () => {
+  it("an unanswered sync_request from the last room does not arm the next room's snapshot gate", () => {
     const { deps } = lifecycleDeps({ current: false });
     deps.syncPendingRef.current = true;
 

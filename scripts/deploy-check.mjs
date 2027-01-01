@@ -26,7 +26,7 @@ if (/peerjs|0\.peerjs\.com/i.test(headers)) {
   process.exit(1);
 }
 
-// F10: the matchmaking Worker URL is baked into the bundle at build time
+// The matchmaking Worker URL is baked into the bundle at build time
 // (import.meta.env.VITE_MATCHMAKING_URL, fallback http://127.0.0.1:8787).
 // A production dist built without the env var silently phones localhost.
 // When the caller declares a non-local URL, the bundle must contain it;

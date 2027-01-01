@@ -120,7 +120,7 @@ export function Sheet({
 
   const { isVisible, isExiting, finishExitAnimation } = useSheetPresence(open);
   const isPhone = useIsPhone();
-  // F793: mirrors Tailwind's sm boundary. A phone inline sheet is a
+  // Mirrors Tailwind's sm boundary. A phone inline sheet is a
   // full-screen overlay, so it gets the modal path (top layer, Esc,
   // background inert); the desktop inline sheet stays an embedded,
   // non-modal panel.

@@ -60,7 +60,7 @@ export interface PeerRoomState extends PeerRoomMessage {
   hostSymbol: PlayerSymbol | null;
   guestSymbol: PlayerSymbol | null;
   /**
-   * F590: the message a host pause replaced. The pause frame shows
+   * The message a host pause replaced. The pause frame shows
    * "Your host paused the game" so a stopped clock is legible, but a live
    * notice (rematch prompt, error text) is stashed here and restored on
    * resume instead of being destroyed. `null` when nothing is stashed.
@@ -80,14 +80,10 @@ export interface PeerRoomState extends PeerRoomMessage {
   rematchOutgoing: boolean;
   canRetryReconnect: boolean;
   /**
-   * True once THIS client left the room, until the next room entry.
-   *
-   * The disconnect handler lets a terminal relay reason (the peer-left line)
-   * outrank the transport's generic message, and it needs a durable way to
-   * tell "we disconnected because we left" from "the relay told us why". It
-   * used to compare `message` against the English literal "You left", which
-   * silently stopped matching under any other locale — the message is display
-   * copy and translated, so it cannot carry behaviour.
+   * True once THIS client left the room, until the next room entry. The disconnect
+   * handler lets a terminal relay reason outrank the transport's generic message, and
+   * needs a durable way to tell "we left" from "the relay told us why". `message` is
+   * translated display copy, so it cannot carry behaviour.
    */
   leftBySelf: boolean;
   series?: SeriesTally;

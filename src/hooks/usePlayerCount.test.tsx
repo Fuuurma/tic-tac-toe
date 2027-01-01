@@ -19,7 +19,7 @@ function setVisibility(state: DocumentVisibilityState) {
   document.dispatchEvent(new Event("visibilitychange"));
 }
 
-describe("usePlayerCount lifecycle (F608)", () => {
+describe("usePlayerCount lifecycle", () => {
   beforeEach(() => {
     vi.useFakeTimers();
     vi.mocked(fetchMatchmakingHealth).mockClear();

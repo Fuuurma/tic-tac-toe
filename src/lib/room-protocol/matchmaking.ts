@@ -14,17 +14,13 @@ import { keyedMessage } from "./messageI18n";
 import type { PeerRoomState } from "./state";
 
 /**
- * Quick-match controller, extracted from usePeerRoom (god-hook
- * decomposition, slice 3).
+ * Quick-match controller. Owns the ticket lifecycle: join → poll until paired (bounded
+ * at 2 minutes) → `startAsHost` binds the room only after the service reports
+ * `matched`, or direct join on an instant match. The late bind is the invariant, not
+ * an oversight.
  *
- * Owns the matchmaking ticket lifecycle: join → poll the ticket until
- * paired (bounded at 2 minutes) → `startAsHost` binds the room only after
- * the service reports `matched`, or direct join when the service returns
- * an instant match. Binding before pairing is what 89ba965 removed; the
- * late bind is the invariant, not an oversight. `abandonTicket` is the
- * shared cleanup for user-leave and unmount; it also retires the live
- * attempt so that any continuation still awaiting a network call sees it
- * is no longer current and writes nothing.
+ * `abandonTicket` is the shared cleanup for user-leave and unmount; it also retires
+ * the live attempt, so a continuation still awaiting a network call writes nothing.
  */
 export interface MatchmakingDeps {
   matchmakingTicketRef: { current: string | null };
@@ -37,11 +33,11 @@ export interface MatchmakingDeps {
   hostDisplayName: string;
   startAsHost: (roomId?: string, wsUrl?: string, slotToken?: string) => void;
   joinAsGuest: (roomId: string, wsUrl?: string, slotToken?: string) => void;
-  /** F738 follow-up: the mode flag must come from the caller — a matched
-   *  response whose slotToken is absent (older Worker, race) would
-   *  otherwise derive quickMatchHostRef=false from Boolean(undefined) and
-   *  silently disarm the absent-peer deadline for a real quick-match
-   *  host. */
+  /**
+   * The mode flag must come from the caller: a matched response without a slotToken
+   * (older Worker, race) would otherwise read as "not a quick match" and disarm the
+   * absent-peer deadline for a real quick-match host.
+   */
   markQuickMatchHost: () => void;
   /** Test seam: shrink the 2-minute quick-match poll ceiling. */
   maxPollMs?: number;
@@ -226,7 +222,7 @@ export async function runQuickMatch(deps: MatchmakingDeps) {
               break;
             }
             startAsHost(match.roomId, buildRoomWsUrl(match.roomId), slotToken);
-            // F744: startAsHost rewrites quickMatchHostRef from the token it
+            // StartAsHost rewrites quickMatchHostRef from the token it
             // is given, so the caller's mark must land after it.
             markQuickMatchHost();
             break;
@@ -242,7 +238,7 @@ export async function runQuickMatch(deps: MatchmakingDeps) {
             break;
           }
           // A transient network error must not abort the whole
-          // quick-match attempt (fleet 2026-09-06): count consecutive
+          // quick-match attempt: count consecutive
           // failures and keep backing off; bail only when the service
           // is persistently unreachable.
           consecutiveFailures += 1;
@@ -278,7 +274,7 @@ export async function runQuickMatch(deps: MatchmakingDeps) {
       if (matched) {
         // The poll consumed the ticket — the guest is on their way to
         // our host room. Firing leaveMatch for a consumed ticket either
-        // 404s or risks tearing down the pairing (fleet 2026-09-07),
+        // 404s or risks tearing down the pairing,
         // so just drop the ref and retire the attempt.
         liveAttempts.delete(matchmakingTicketRef);
         matchmakingTicketRef.current = null;

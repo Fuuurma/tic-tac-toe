@@ -15,7 +15,7 @@ import type { RoomClient } from "@/lib/roomClient";
 import type { RoomLifecycleDeps } from "@/lib/room-protocol/roomLifecycle";
 import { usePeerRoom } from "./usePeerRoom";
 
-// Regression coverage for the host-side rematch deadline (fleet 09-13):
+// Regression coverage for the host-side rematch deadline:
 // an unanswered request must expire — rematchCancel on the wire plus
 // "Rematch request expired" + rematchOutgoing=false locally — instead of
 // hanging on "Waiting for opponent to accept rematch" forever. Every

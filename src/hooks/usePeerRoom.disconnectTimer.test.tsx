@@ -9,32 +9,14 @@ import type { RoomClient } from "@/lib/roomClient";
 import type { RoomLifecycleDeps } from "@/lib/room-protocol/roomLifecycle";
 import { usePeerRoom } from "./usePeerRoom";
 
-// TTT-TIMER-TRANSITION-01 (tic-tac-toe F217).
+// A transient relay `peer-left` with reason "disconnect" must stop the turn timer AT
+// THE MOMENT THE TRANSITION IS ACCEPTED. React runs a setState updater during the
+// following render, so a flag set inside it is still false on the next line.
 //
-// A transient relay `peer-left` with reason "disconnect" must stop the turn
-// timer AT THE MOMENT THE TRANSITION IS ACCEPTED. The old code decided that
-// by setting a `transitioned` flag inside the setState updater and reading it
-// on the next line:
-//
-//     let transitioned = false;
-//     setState((prev) => { ...; transitioned = true; return next; });
-//     if (transitioned) stopTimer();
-//
-// React does not run an updater synchronously — it runs during the following
-// render — so the flag is still false when it is read and stopTimer() never
-// fires. Nothing else stopped it until the status effect re-ran on the next
-// commit, which left a window in which the turn interval could tick with
-// stateRef still reading "connected".
-//
-// That window is a data-integrity problem, not a cosmetic one: the tick is
-// the host's clock, and at the deadline the host plays a random move and
-// broadcasts it. While the socket is down, RoomClient.send silently drops the
-// frame, so the peer never sees the move and the two boards diverge for good
-// — the exact failure the start-timer effect's own comment warns about ("a
-// forced-move broadcast is silently dropped ... permanent host/guest
-// divergence"). This test drives the handler with the React update left
-// PENDING, advances past the turn deadline, and asserts nothing went on the
-// wire.
+// The tick is the host's clock: at the deadline the host plays a random move and
+// broadcasts it. While the socket is down RoomClient.send drops the frame silently, so
+// the two boards diverge for good. This test leaves the React update PENDING, advances
+// past the deadline, and asserts nothing went on the wire.
 
 const harness = vi.hoisted(() => ({
   send: vi.fn(),
@@ -156,7 +138,7 @@ describe("usePeerRoom transient-disconnect turn timer", () => {
     // A deliberate leave/forfeit sets "disconnected" + winner BEFORE the
     // relay's transient event arrives. Without the guard the disconnect
     // flips it back to "reconnecting" for the 30s grace and hides the
-    // forfeit result (fleet audit 2026-09-06 P2-1). The fix must not trade
+    // forfeit result. The fix must not trade
     // one bug for the other.
     const { result } = renderHostRoom();
 

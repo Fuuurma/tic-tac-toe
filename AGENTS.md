@@ -31,7 +31,8 @@ There is no backend here: rooms and quick match use the shared
 
 - `pnpm dev`: http://127.0.0.1:3110
 - `pnpm lint && pnpm exec tsc -b && pnpm test`: the merge gate. Lint includes a
-  comment ratchet, so do not add code comments.
+  comment ratchet, so do not add code comments. Comments and docs describe the
+  present: no history, dates or task ids.
 - `pnpm test:e2e`: browser checks on the built app. Needs the matchmaking Worker
   on `127.0.0.1:8787`. Run it when online play changes, and say so if you could
   not.

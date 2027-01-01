@@ -199,10 +199,8 @@ test("the computer plays on its own turn, including the opening one", async ({ p
   await page.getByRole("button", { name: "Start Game" }).click();
   await expect(page.getByRole("group", { name: "Tic Tac Toe game board" })).toBeVisible();
 
-  // Whoever was dealt the first move, the game must advance by itself.
-  // The computer's opening move is the regression this pins: its setTimeout
-  // lands in the same batch as the turn clock's first tick, and the commit
-  // used to be dropped, leaving the AI to sit there until the 10s timeout.
+  // The computer's opening setTimeout lands in the same batch as the turn clock's
+  // first tick; a dropped commit would leave the AI idle until the 10s timeout.
   const computerOpens = await page.evaluate(() =>
     [...document.querySelectorAll("[role=group]")].some((group) =>
       /^AI,/.test(group.getAttribute("aria-label") ?? "") &&
@@ -733,9 +731,8 @@ test("exiting before the first move exits instead of freezing the board", async 
   ).toHaveCount(0);
 });
 
-// Pausing must freeze BOTH the numeric countdown and the CSS ring. The ring
-// is an animation keyed to the turn, so it used to keep draining while the
-// number stood still — the two disagreed for the rest of the turn.
+// Pausing must freeze BOTH the numeric countdown and the CSS ring, which is an
+// animation keyed to the turn.
 test("pausing freezes the countdown and the ring", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("radio", { name: "vs Friend", exact: true }).click();
@@ -975,8 +972,7 @@ test("two online sessions sync through the waiting-room UI, play, and rematch", 
   await expect(guestPage.getByRole("button", { name: "Play again" })).toBeVisible();
   await expect(hostPage.getByRole("button", { name: "Play again" })).toBeVisible();
 
-  // Rematch: the guest asks, and the host is the one prompted. Reversing
-  // the direction used to be impossible.
+  // Rematch: the guest asks, and the host is the one prompted.
   await guestPage.getByRole("button", { name: "Rematch", exact: true }).click();
   await expect(hostPage.getByText(/Guest.*wants a rematch/i)).toBeVisible();
   await expect(guestPage.getByText(/Waiting for opponent/i)).toBeVisible();

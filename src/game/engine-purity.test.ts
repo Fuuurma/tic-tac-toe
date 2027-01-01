@@ -1,28 +1,9 @@
 /// <reference types="node" />
 /**
- * Engine-purity structural pin (F-engine-purity, 2026-09-06).
- *
- * The audit found `Date.now()` called directly inside pure game
- * engine functions (`createInitialGameState`, `makeMove`). Engine
- * code is required to be deterministic and replayable — production
- * callers may read the wall clock, but the engine itself must
- * accept an injected `now` parameter so unit tests + replay can
- * pin the time without monkey-patching `Date`.
- *
- * The engine's signature uses `Date.now()` as the default value
- * for `now`, so existing production callers (that pass nothing)
- * still get the wall clock — that's intentional. The structural
- * guarantee is that no Date.now() call leaks into the body of
- * those functions, only into the default expression.
- *
- * This test reads the source and asserts:
- *   - `Date.now()` appears ONLY in the default-value position of
- *     a `now` parameter (line-start, no semicolon before it).
- *   - `createInitialGameState` and `makeMove` both accept a `now`
- *     parameter.
- *
- * If a future refactor re-introduces a wall-clock read inside
- * the function body of `logic.ts`, this pin fires.
+ * Engine code must be deterministic and replayable, so `createInitialGameState` and
+ * `makeMove` accept an injected `now`. This reads the source of `logic.ts` and allows
+ * `Date.now()` only as the default value of a `now` parameter, never in a function
+ * body.
  */
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";

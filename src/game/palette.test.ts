@@ -118,7 +118,6 @@ describe("palette", () => {
 
 describe("oppositeColor", () => {
   it.each(AVAILABLE_COLORS)("%s gets an opponent you can tell apart at a glance", (color) => {
-    // Orange used to face yellow: the two nearest hues in the set.
     const opposite = oppositeColor(color);
     expect(opposite).not.toBe(color);
     expect(distance(PALETTE[color].markLight, PALETTE[opposite].markLight)).toBeGreaterThanOrEqual(25);

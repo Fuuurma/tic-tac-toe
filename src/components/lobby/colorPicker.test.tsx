@@ -6,13 +6,13 @@ import { ColorPicker } from "./colorPicker";
 import { AVAILABLE_COLORS, Color } from "@/game/constants";
 
 /**
- * F516: the swatch grid rendered eight aria-pressed toggles — every one in
+ * The swatch grid rendered eight aria-pressed toggles — every one in
  * the Tab order, arrow/Home/End keys inert — while every sibling
  * single-select in the app follows the ARIA radiogroup contract
  * (role="radiogroup" + role="radio" + aria-checked + roving tabIndex +
  * the shared handleRadioGroupKeyDown). These tests pin the contract.
  */
-describe("ColorPicker radiogroup contract (F516)", () => {
+describe("ColorPicker radiogroup contract", () => {
   afterEach(cleanup);
 
   const renderPicker = (onChange = vi.fn(), value: Color = Color.BLUE) =>

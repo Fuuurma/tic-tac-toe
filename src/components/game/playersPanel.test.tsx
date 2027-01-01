@@ -406,7 +406,7 @@ describe("PlayersPanel room-code chip", () => {
 
     await vi.waitFor(() => expect(writeText).toHaveBeenCalledWith("AB3XK9"));
 
-    // F785 — the copy result reaches assistive technology: a polite status
+    // The copy result reaches assistive technology: a polite status
     // announces the success (the button's accessible name never changes, so
     // the icon swap alone was silent).
     expect(
@@ -414,7 +414,7 @@ describe("PlayersPanel room-code chip", () => {
     ).toBeTruthy();
   });
 
-  it("announces the copy to assistive technology (F785)", async () => {
+  it("announces the copy to assistive technology", async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, "clipboard", {
       value: { writeText },

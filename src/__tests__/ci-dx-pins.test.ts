@@ -2,12 +2,12 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 /**
- * F799 / F797 — package metadata and CI wiring that silently rotted
+ * Package metadata and CI wiring that silently rotted
  * because nothing read them. These are source pins: they fail when the
  * file drifts from the documented contract, not when behavior does.
  */
 
-describe("package engines (F799)", () => {
+describe("package engines", () => {
   it("declares only Node versions the locked tools support", () => {
     const pkg = JSON.parse(readFileSync("package.json", "utf8")) as {
       engines: { node: string };
@@ -31,7 +31,7 @@ describe("package engines (F799)", () => {
   });
 });
 
-describe("CI concurrency (F797)", () => {
+describe("CI concurrency", () => {
   it("keys the cancel group on the checkout target, not just the dispatch site", () => {
     const wf = readFileSync(".github/workflows/ci.yml", "utf8");
     expect(wf).toContain(

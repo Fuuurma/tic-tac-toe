@@ -181,10 +181,9 @@ export function PlayersPanel({
   // The panel owns only the pause caused by these confirmation sheets. When
   // round state invalidates one, release that pause in the parent as well.
   const onPauseChangeRef = useRef(onPauseChange);
-  // The latest handler is assigned in the commit phase, not in the render body
-  // (the same fix as board.tsx / F760): a parent that passes a fresh inline
-  // callback every render must not make this effect re-run, or its cleanup
-  // releases the pause the confirmation is holding.
+  // The latest handler is assigned in the commit phase, not in the render body: a
+  // parent that passes a fresh inline callback every render must not make this effect
+  // re-run, or its cleanup releases the pause the confirmation is holding.
   useEffect(() => {
     onPauseChangeRef.current = onPauseChange;
   }, [onPauseChange]);
@@ -707,9 +706,7 @@ function RoomCodeButton({ roomCode }: { roomCode?: string }) {
       setCopiedRoom(true);
       window.setTimeout(() => setCopiedRoom(false), COPY_FLASH_MS);
     } catch {
-      // The other two copy affordances on this screen both say when the
-      // clipboard refused; this one used to fail silently, leaving the reader
-      // pressing a button that appeared to work.
+      // The clipboard can refuse; say so, or the button only appears to work.
       setCopyError(true);
     }
   };

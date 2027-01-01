@@ -52,7 +52,7 @@ export function handleRadioGroupKeyDown(event: KeyboardEvent<HTMLElement>) {
  * tab AND select it (the click reuses the existing onTabChange path).
  * Attach on the role="tablist" element and give each role="tab" child
  * tabIndex={active ? 0 : -1} so the tablist is a single tab stop.
- * Shares radioGroupKeyTarget with the radiogroup handler (F236).
+ * Shares radioGroupKeyTarget with the radiogroup handler.
  */
 export function handleTabListKeyDown(event: KeyboardEvent<HTMLElement>) {
   const tabs = Array.from(

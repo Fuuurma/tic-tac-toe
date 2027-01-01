@@ -5,7 +5,6 @@ import { describe, expect, it } from "vitest";
 const repoRoot = resolve(dirname(new URL(import.meta.url).pathname), "..", "..");
 const specPath = join(repoRoot, "PRODUCT-SPEC.md");
 const spec = existsSync(specPath) ? readFileSync(specPath, "utf8") : null;
-const readme = readFileSync(join(repoRoot, "README.md"), "utf8");
 
 const REQUIRED_HEADINGS = [
   "## Players and product value",
@@ -67,11 +66,5 @@ describe("PRODUCT-SPEC.md", () => {
       }
     }
     expect(broken, "PRODUCT-SPEC.md has links that do not resolve").toEqual([]);
-  });
-});
-
-describe("README.md docs list", () => {
-  it("links to PRODUCT-SPEC.md", () => {
-    expect(readme).toContain("[PRODUCT-SPEC.md](PRODUCT-SPEC.md)");
   });
 });

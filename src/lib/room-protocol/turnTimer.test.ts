@@ -13,7 +13,7 @@ import {
   type TurnTimerDeps,
 } from "./turnTimer";
 
-// F313 — the peer-room turn clock owns the host's forced random move on
+// The peer-room turn clock owns the host's forced random move on
 // expiry and the guest's deadline-freeze display, with real wire traffic
 // (broadcastGameState) on the forced move. This file pins that contract.
 

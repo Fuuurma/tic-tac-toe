@@ -2,12 +2,8 @@ import { RoomSocket } from "@fuurma/online-client";
 import type { RoomSocketOptions } from "@fuurma/online-client";
 
 /**
- * S6: the forked `src/lib/room.ts` RoomClient replaced by the shared
- * Tier-1 SDK socket. Same connect/send/close/setMessageHandler/
- * setStatusHandler/reconnectNow surface (plus `closeForReconnect`,
- * `getStatus`, `getRole`, `isConnected`, `setSlotToken`); the only
- * game-specific wiring is the storage prefixes so persisted reconnect
- * and slot tokens survive the swap. No wire-frame changes.
+ * The shared SDK socket with this game's storage prefixes, so persisted reconnect and
+ * slot tokens keep their keys.
  */
 
 export const ROOM_TOKEN_PREFIX = "tictactoe:room-token:";

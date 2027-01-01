@@ -42,7 +42,7 @@ describe("sanitizeDisplayName", () => {
     expect(sanitizeDisplayName("x".repeat(50))).toHaveLength(20);
   });
 
-  // F795: the C1 block U+0080–U+009F is control characters too, but it sits
+  // The C1 block U+0080–U+009F is control characters too, but it sits
   // above the `> 31` codepoint check and none of it is `\s`, so a name built
   // from C1 controls survives the gate and the whitespace collapse both.
   it("strips C1 control characters (U+0080–U+009F)", () => {
@@ -59,7 +59,7 @@ describe("sanitizeDisplayName", () => {
     expect(sanitizeDisplayName("  Alice   Bob  ")).toBe("Alice Bob");
   });
 
-  // F121: U+200B/U+200C/U+200D are codepoints 8203-8205, so they clear a
+  // U+200B/U+200C/U+200D are codepoints 8203-8205, so they clear a
   // `> 31` filter, are not `<`/`>`, and are not \s — the whitespace collapse
   // does not catch them either. A name made only of them read as empty while
   // occupying bytes, and the length check counted them as real characters.
@@ -78,7 +78,7 @@ describe("sanitizeDisplayName", () => {
     expect(sanitizeDisplayName("Ma\u00ADrio")).toBe("Mario");
   });
 
-  // F469: the cap is a UTF-16 unit budget (the wire bound counts units), but
+  // The cap is a UTF-16 unit budget (the wire bound counts units), but
   // slicing the rejoined string at unit 20 splits an emoji's surrogate pair
   // and emits a lone high surrogate, which renders as U+FFFD opponent-side.
   // The cut must land on a code-point boundary: a pair that does not fit is
@@ -115,7 +115,7 @@ describe("filterDisplayNameInput", () => {
     expect(filterDisplayNameInput("x".repeat(50))).toHaveLength(20);
   });
 
-  // F795: the per-keystroke filter shares the gate, so the same C1 blind
+  // The per-keystroke filter shares the gate, so the same C1 blind
   // spot lets a pasted name carry U+0080–U+009F into the field and storage.
   it("strips every C1 control character as it is typed", () => {
     expect(filterDisplayNameInput("Al\u0080ice\u009F")).toBe("Alice");
@@ -126,7 +126,7 @@ describe("filterDisplayNameInput", () => {
     }
   });
 
-  // F121: the per-keystroke filter has the same blind spot as the sanitizer,
+  // The per-keystroke filter has the same blind spot as the sanitizer,
   // and it is the one the user actually types into. Leaving it out means a
   // pasted name carries the invisibles into the field and then into storage.
   it("strips invisible characters as they are typed", () => {
@@ -142,9 +142,8 @@ describe("filterDisplayNameInput", () => {
     expect(filterDisplayNameInput("\u200B\u200C\u200D\uFEFF\u2060")).toBe("");
   });
 
-  // F469: the per-keystroke cap shares the sanitizer's budget, so it splits
-  // the same surrogate pair — an emoji typed as the 20th code point used to
-  // leave a lone high surrogate sitting in the field.
+  // The per-keystroke cap shares the sanitizer's budget, so an emoji typed as the 20th
+  // code point must not leave a lone high surrogate in the field.
   it("caps at a code-point boundary — an emoji straddling the budget is dropped whole", () => {
     expect(filterDisplayNameInput(`${"a".repeat(19)}\u{1F600}bb`)).toBe(
       "a".repeat(19),

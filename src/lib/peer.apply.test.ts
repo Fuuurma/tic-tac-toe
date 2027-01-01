@@ -160,7 +160,7 @@ describe("applyForfeitIfActive", () => {
     expect(ended.gameStatus).toBe(GameStatus.COMPLETED);
   });
 
-  it("does not mint a winner while the room is still WAITING (F146)", () => {
+  it("does not mint a winner while the room is still WAITING", () => {
     const waiting = { ...onlineState(), gameStatus: GameStatus.WAITING };
     const ended = applyForfeitIfActive(waiting, PlayerSymbol.X);
     expect(ended).toBe(waiting);

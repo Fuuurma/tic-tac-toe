@@ -93,9 +93,9 @@ describe("Board accessibility semantics", () => {
   });
 });
 
-// An unplayable cell used to announce as plain "empty" — no reason, so a
-// screen-reader user was told the board looked interactive while every tap
-// did nothing. The reason travels Board → BoardCell → accessible name.
+// An unplayable cell says why, so a screen-reader user is not told the board is
+// interactive while every tap does nothing. The reason travels Board → BoardCell →
+// accessible name.
 describe("Board disabled reasons", () => {
   const base = {
     board: Array(9).fill(null),
@@ -143,7 +143,7 @@ describe("Board disabled reasons", () => {
   });
 });
 
-describe("Board digit-keyboard gate (F364)", () => {
+describe("Board digit-keyboard gate", () => {
   const base = {
     board: Array(9).fill(null),
     colors: { [PlayerSymbol.X]: Color.BLUE, [PlayerSymbol.O]: Color.RED },

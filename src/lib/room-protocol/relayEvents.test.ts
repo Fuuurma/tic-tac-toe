@@ -17,8 +17,8 @@ import { buildRoomClient } from "./roomLifecycle";
 
 vi.mock("@/lib/errorReporting", () => ({ reportError: vi.fn() }));
 
-// Regression pins for the peer-reconnected state machine — the fleet's
-// most-fixed surface (host deadline reset, guest resync, lobby stranding).
+// The peer-reconnected state machine: host deadline reset, guest resync, lobby
+// stranding.
 
 function activeGame(overrides: Partial<GameState> = {}): GameState {
   return {
@@ -99,7 +99,7 @@ describe("handleRelayEvent peer-reconnected", () => {
 
   it("guest peer-reconnected mid-game also pulls a snapshot (dropped host push)", () => {
     // peer-reconnected on the guest means the HOST came back — unlike a
-    // fresh welcome there is no join resend mid-game (F252 covers only
+    // fresh welcome there is no join resend mid-game (that covers only
     // WAITING), so the pull is the guest's catch-up if the host's
     // welcome broadcast was dropped.
     const game = activeGame();
@@ -111,10 +111,8 @@ describe("handleRelayEvent peer-reconnected", () => {
   });
 
   it("guest pulls on peer-reconnected when local is COMPLETED (missed rematch gameStart)", () => {
-    // Review 2026-10-03 repair P2: a guest that thinks the game ended
-    // but missed the host's rematch gameStart has no other catch-up —
-    // gating the pull on local ACTIVE left it diverged exactly when the
-    // COMPLETED-snapshot reply path exists to fix it.
+    // A guest that thinks the game ended but missed the host's rematch gameStart has
+    // no other catch-up, so the pull is not gated on local ACTIVE.
     const game = activeGame({
       gameStatus: GameStatus.COMPLETED,
       winner: PlayerSymbol.X,
@@ -130,11 +128,11 @@ describe("handleRelayEvent peer-reconnected", () => {
     expect(deps.startTimer).not.toHaveBeenCalled();
   });
 
-  it("F444: guest peer-reconnected while paused still resyncs + pulls, but the clock stays stopped", () => {
+  it("guest peer-reconnected while paused still resyncs + pulls, but the clock stays stopped", () => {
     // A guest with its own Settings/Help overlay open has the local
     // interval stopped and the display frozen — an ungated startTimer()
     // here drained the frozen remaining behind the overlay, the guest
-    // side of the F288 pause bypass.
+    // side of the pause bypass.
     const game = activeGame();
     const { deps } = makeDeps(game, "guest");
     deps.pausedRef.current = true;
@@ -225,7 +223,7 @@ describe("handleRelayEvent peer-reconnected", () => {
     },
   );
 
-  it("F288: host peer-reconnected while paused commits the frozen state unchanged, no reset or timer", () => {
+  it("host peer-reconnected while paused commits the frozen state unchanged, no reset or timer", () => {
     const game = activeGame();
     const { deps, calls } = makeDeps(game, "host");
     deps.pausedRef.current = true;
@@ -257,7 +255,7 @@ describe("handleRelayEvent peer-reconnected", () => {
     expect(calls.committed[0].turnTimeRemaining).toBe(TURN_DURATION_MS);
   });
 
-  it("F456: host welcome-with-opponent on a terminal game broadcasts but starts no timer", () => {
+  it("host welcome-with-opponent on a terminal game broadcasts but starts no timer", () => {
     // The gate at the top of this branch is `isGameActive(current) &&
     // !pausedRef.current`, so a terminal game takes the broadcast else-branch.
     // The `startTimer()` that followed sat *outside* that gate and only checked
@@ -309,7 +307,7 @@ describe("handleRelayEvent peer-reconnected", () => {
     expect(calls.committed).toHaveLength(1);
   });
 
-  it("F288: host welcome-with-opponent while paused commits the frozen state unchanged, no reset or timer", () => {
+  it("host welcome-with-opponent while paused commits the frozen state unchanged, no reset or timer", () => {
     const game = activeGame();
     const { deps, calls } = makeDeps(game, "host");
     deps.pausedRef.current = true;
@@ -372,8 +370,7 @@ describe("handleRelayEvent peer-reconnected", () => {
   it("peer-reconnected preserves a live rematch prompt (transient host blip)", () => {
     // The host's pending rematch request survives a socket drop, so the
     // guest's prompt must too — clearing it here made the guestProtocol
-    // terminal-snapshot preserve dead code in the real flow (review
-    // 2026-10-03 repair P2).
+    // terminal-snapshot preserve dead code in the real flow.
     const game = activeGame({
       gameStatus: GameStatus.COMPLETED,
       winner: PlayerSymbol.X,
@@ -511,11 +508,11 @@ describe("handleRelayEvent symbol fallbacks", () => {
     expect(deps.stateRef.current.winner).toBeNull();
   });
 
-  it("terminal peer-left message wins over close()'s synchronous 'You left' (needs-work 10-02 P1)", () => {
+  it("terminal peer-left message wins over close()'s synchronous 'You left' ()", () => {
     const game = activeGame();
     const { deps, getRoom } = makeDeps(game, "host", { status: "connected" });
     const setState = vi.spyOn(deps, "setState");
-    // F479: use the real lifecycle status handler and RoomClient.close().
+    // Use the real lifecycle status handler and RoomClient.close().
     // No connect() is needed: close synchronously emits "You left" even
     // without a socket. An inert close mock missed the ordering regression.
     const client = buildRoomClient({
@@ -542,7 +539,7 @@ describe("handleRelayEvent symbol fallbacks", () => {
       expect(getRoom().gameState.winner).toBe(PlayerSymbol.X);
       // The second state update is the real synchronous close callback.
       expect(setState).toHaveBeenCalledTimes(2);
-      // F234: preserve the socket-close assertion while consolidating its
+      // Preserve the socket-close assertion while consolidating its
       // former duplicate close-only test into this regression.
       expect(close).toHaveBeenCalledOnce();
     } finally {
@@ -551,7 +548,7 @@ describe("handleRelayEvent symbol fallbacks", () => {
     }
   });
 
-  it("peer-left during WAITING does not crown a phantom winner (F146)", () => {
+  it("peer-left during WAITING does not crown a phantom winner", () => {
     const game = {
       ...freshGameState(),
       gameStatus: GameStatus.WAITING,
@@ -582,7 +579,7 @@ describe("handleRelayEvent symbol fallbacks", () => {
 });
 
 describe("bounded absent-peer waits", () => {
-  // The 89ba965 order defers the host's room socket to post-match, so a
+  // Quick match defers the host's room socket to post-match, so a
   // host first-connect failure leaves the allocated guest seated in a room
   // whose expected host slot never fills — GameRoomDO only reaps slots
   // carrying disconnectedAt, so no peer-left/expired ever arrives. The
@@ -603,7 +600,7 @@ describe("bounded absent-peer waits", () => {
     expect(HOST_ABSENT_TIMEOUT_MS).toBeGreaterThan(30_000);
   });
 
-  it("F726: quick-match host with an absent guest settles disconnected at the deadline", () => {
+  it("quick-match host with an absent guest settles disconnected at the deadline", () => {
     vi.useFakeTimers();
     try {
       const game = activeGame({ gameStatus: GameStatus.WAITING });
@@ -653,7 +650,7 @@ describe("bounded absent-peer waits", () => {
     }
   });
 
-  it("F726: host reconnect with the opponent seated never arms the deadline", () => {
+  it("host reconnect with the opponent seated never arms the deadline", () => {
     vi.useFakeTimers();
     try {
       const game = activeGame({ gameStatus: GameStatus.ACTIVE });
@@ -777,7 +774,7 @@ describe("bounded absent-peer waits", () => {
   it("keeps the original deadline across empty welcomes and reconnects", () => {
     // A per-arm setTimeout would hand every reconnect's fresh welcome a new
     // full wait, so a flapping socket could sit in "Waiting for host…"
-    // forever — the exact stranding F712 bound. The deadline is absolute:
+    // forever — the stranding this bounds. The deadline is absolute:
     // fixed by the first opponent-less welcome, re-arms count down only
     // what is left.
     vi.useFakeTimers();

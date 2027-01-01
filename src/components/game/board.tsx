@@ -91,7 +91,7 @@ export const Board = memo(function Board({
   const onCellClickRef = useRef(onCellClick);
   // The latest handler is assigned in the commit phase, not in the render
   // body: a ref mutated during render can tear the handler identity
-  // mid-dispatch under a concurrent re-render (F760, the same fix as
+  // mid-dispatch under a concurrent re-render (the same fix as
   // playerSettingsSheet.tsx).
   useEffect(() => {
     onCellClickRef.current = onCellClick;
@@ -130,11 +130,11 @@ export const Board = memo(function Board({
         // Suppress only where digits are ENTRY — text fields and dialogs.
         // Plain buttons don't consume digit keys, so post-dialog focus
         // restoration to a panel button must keep the shortcut working
-        // (the "without hijacking dialogs" smoke; needs-work 10-02 P1-2).
+        // (the "without hijacking dialogs" smoke; -2).
         // `dialog` matches the NATIVE element too: Sheet renders one with an
         // implicit ARIA role and no role attribute, so [role="dialog"] alone
         // lets a digit aimed at the confirm sheet slip a move onto the board
-        // in the window before the pause flag lands (F364).
+        // in the window before the pause flag lands.
         const isFocusedControl = target.closest(
           'input, select, textarea, [contenteditable="true"], dialog, [role="dialog"]',
         );

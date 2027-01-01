@@ -18,8 +18,7 @@ import { clearedMessage, keyedMessage } from "./messageI18n";
 import { recordSeriesRound } from "./series";
 
 /**
- * Host-side game protocol, extracted from usePeerRoom (god-hook
- * decomposition, slice 2).
+ * Host-side game protocol.
  *
  * The host is the game's authority: it validates every guest move
  * (`applyAuthorizedMove`), assigns symbols, gates rematch acceptance
@@ -31,16 +30,14 @@ import { recordSeriesRound } from "./series";
 /** Minimum interval between state_snapshot replies to sync_request. A
  *  genuine reconnect produces at most one pull per relay event, so
  *  replies faster than this are a peer farming full GameState dumps —
- *  answer the first, drop the rest of the burst (review 2026-10-03
- *  repair P2). Cooldown rather than once-per-reconnect so a flapping
+ *  answer the first, drop the rest of the burst. Cooldown rather than once-per-reconnect so a flapping
  *  socket stays bounded too. */
 export const SYNC_REPLY_COOLDOWN_MS = 1_000;
 
 /** Disarm the sync-reply throttle — the next pull is treated as one full
  *  window after the last reply. A new game (room entry, join, rematch)
  *  must not inherit the previous game's cooldown or a legitimate
- *  catch-up pull inside that window is silently dropped (review
- *  2026-10-03 repair P2). */
+ *  catch-up pull inside that window is silently dropped. */
 export const disarmSyncReplyThrottle = (ref: { current: number }) => {
   ref.current = performance.now() - SYNC_REPLY_COOLDOWN_MS;
 };
@@ -70,8 +67,7 @@ export interface HostProtocolDeps {
   lastSyncReplyAtRef: { current: number };
   /** True once a peer `join` has been processed in this room. The
    *  sync_request gate keys off this — not game status — so a
-   *  never-joined peer cannot pull full GameState (review 2026-10-03
-   *  repair P2). */
+   *  never-joined peer cannot pull full GameState. */
   guestJoinedRef: { current: boolean };
   /** Once-per-move reconnect full-deadline-reset budget, consumed by
    *  relayEvents on welcome/peer-reconnected. Keyed on moveCount, which
@@ -137,7 +133,7 @@ export function applyHostMove(deps: HostProtocolDeps, index: number, actor: Play
       // already rejects an unassigned hostSymbol before dispatching here, and
       // a real actor symbol never equals a null ref anyway, so the resync
       // would still go out and the guest would roll back rather than diverge
-      // (F160 — the old `hostSymbol === null` early-return was unreachable
+      // (the old `hostSymbol === null` early-return was unreachable
       // dead code).
       if (actor !== hostSymbolRef.current) {
         resyncGuest(deps);
@@ -145,7 +141,7 @@ export function applyHostMove(deps: HostProtocolDeps, index: number, actor: Play
       return;
     }
     // makeMove already sets turnTimeRemaining to a full TURN_DURATION_MS
-    // for the next player — no override needed (devin 09-07 finding 5).
+    // for the next player — no override needed.
     appendHostMove(stateRef, { from: from ?? null, to: index });
     commitHostState(next);
   }
@@ -177,10 +173,9 @@ function resetForRematch(deps: HostProtocolDeps, closePrompt: boolean) {
   const newGuestSymbol = oppositeSymbol(newHostSymbol);
   // Read BOTH player configs from the OLD state BEFORE overwriting
   // hostSymbolRef — when symbols swap, indexing by the NEW symbol
-  // would give each side the other player's name/color/shape
-  // (fleet critic 2026-09-06 P1). A null ref means the room was never
+  // would give each side the other player's name/color/shape. A null ref means the room was never
   // initialized — resync the guest with the untouched state so it stops
-  // waiting on a rematch that will never come (F159). An `error` frame
+  // waiting on a rematch that will never come. An `error` frame
   // cannot do this: the relay reserves that type and bounces it back to
   // the sender.
   const oldHostSymbol = hostSymbolRef.current;
@@ -195,7 +190,7 @@ function resetForRematch(deps: HostProtocolDeps, closePrompt: boolean) {
   // If the host edited their identity mid-game via the edit button,
   // pull that into the next match instead of keeping the previous one.
   const pending = hostPendingSettingsRef.current;
-  // F582: the join path sanitizes this same field; an unusable edit
+  // The join path sanitizes this same field; an unusable edit
   // ("" after clearing) must fall back to the current name, not ship
   // an empty username to the guest.
   const hostName = pending
@@ -220,9 +215,9 @@ function resetForRematch(deps: HostProtocolDeps, closePrompt: boolean) {
   stateRef.roundMoves = [];
   // New game = new sync window: a guest catch-up pull arriving right
   // after the rematch gameStart must be answered, not throttled by
-  // the previous game's last reply (review 2026-10-03 repair P2).
+  // the previous game's last reply.
   disarmSyncReplyThrottle(lastSyncReplyAtRef);
-  // New game = fresh reconnect-reset budget too (F362): the once-per-
+  // New game = fresh reconnect-reset budget too: the once-per-
   // move full-deadline reset is keyed on moveCount, which just
   // restarted at 0 — the old game's consumed budget would deny the
   // reset at the same moveCount in this round.
@@ -245,7 +240,7 @@ function resetForRematch(deps: HostProtocolDeps, closePrompt: boolean) {
   // gameStart alone carries the reset + the swapped guest symbol —
   // a gameUpdate alongside it duplicated the same state on the wire
   // and was applied twice by the guest's shared handler branch
-  // (fleet brief 62c86d31).
+  //.
   roomRef.current?.send({ type: "gameStart", symbol: newGuestSymbol, gameState: toWireGameState(reset), roundMoves: [] });
 }
 
@@ -287,7 +282,7 @@ export function handleHostMessage(deps: HostProtocolDeps, message: PeerMessage) 
       // hostSymbolRef is assigned synchronously in startAsHost; a null
       // here means the room was never initialized — resync the guest with
       // the untouched state rather than leaving it waiting on `joined`
-      // forever (F159: a silent drop strands the guest on a spinner).
+      // forever (a silent drop strands the guest on a spinner).
       const hostSymbol = hostSymbolRef.current;
       if (hostSymbol === null) {
         resyncGuest(deps);
@@ -326,13 +321,11 @@ export function handleHostMessage(deps: HostProtocolDeps, message: PeerMessage) 
       stateRef.current = hostGameState;
       // A real join unlocks sync pulls and starts a fresh throttle
       // window — a (re)joining guest's catch-up pull must not inherit a
-      // cooldown still running from before the disconnect (review
-      // 2026-10-03 repair P2).
+      // cooldown still running from before the disconnect.
       guestJoinedRef.current = true;
       disarmSyncReplyThrottle(lastSyncReplyAtRef);
       // Send the WIRE payload (deadline stripped, fresh remaining) — the
-      // host state keeps its own deadline for turn expiry (fleet 09-08
-      // devin report: this send site had shipped the stale state).
+      // host state keeps its own deadline for turn expiry.
       roomRef.current?.send({
         type: "joined",
         symbol: result.guestSymbol,
@@ -365,23 +358,22 @@ export function handleHostMessage(deps: HostProtocolDeps, message: PeerMessage) 
       return;
     }
     if (message.type === "sync_request") {
-      // Reconnect pull (gambit-deck contract, DST-04): the guest asks for
+      // Reconnect pull: the guest asks for
       // an authoritative snapshot after reconnecting. The host answers
       // with the current wire state — deadline stripped so the guest
       // resynthesizes its own clock. Read-only: never mutates host
       // state, safe against a stray or replayed request.
-      // Gate on a join actually having landed — not on status alone
-      // (review 2026-10-03 repair P2): status only blocks WAITING, so a
+      // Gate on a join actually having landed — not on status alone: status only blocks WAITING, so a
       // peer that never sent `join` could pull full GameState
       // (names/colors) while the game sat ACTIVE or COMPLETED — the same
       // pre-join leak, one status later. The WAITING check stays as
       // defense-in-depth (a real join always leaves WAITING).
       if (!guestJoinedRef.current) return;
       if (stateRef.current.gameStatus === GameStatus.WAITING) return;
-      // Throttle (review 2026-10-03 repair P2): without a bound any peer
+      // Throttle: without a bound any peer
       // can spam full-state pulls and the host answers every one.
       // performance.now() is monotonic — wall-clock jumps can't lock the
-      // window out or farm it (review 2026-10-03 repair P3).
+      // window out or farm it.
       const now = performance.now();
       if (now - lastSyncReplyAtRef.current < SYNC_REPLY_COOLDOWN_MS) return;
       lastSyncReplyAtRef.current = now;
@@ -401,7 +393,7 @@ export function handleHostMessage(deps: HostProtocolDeps, message: PeerMessage) 
       const hostSymbol = hostSymbolRef.current;
       // A null ref means the room was never initialized — resync the guest
       // with the untouched state so its optimistic move is withdrawn instead
-      // of diverging on a silent drop (F159).
+      // of diverging on a silent drop.
       if (hostSymbol === null) {
         resyncGuest(deps);
         return;
@@ -467,7 +459,7 @@ export function handleHostMessage(deps: HostProtocolDeps, message: PeerMessage) 
       return;
     }
     if (message.type === "rematchDecline") {
-      // F254: mirror rematchAccept's pending gate — a stray decline with no
+      // Mirror rematchAccept's pending gate — a stray decline with no
       // outstanding request must not stamp "Rematch declined" over live UI.
       if (!rematchPendingRef.current) return;
       rematchPendingRef.current = false;

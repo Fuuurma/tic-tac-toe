@@ -153,11 +153,11 @@ describe("runQuickMatch", () => {
       mockedPollMatch.mock.invocationCallOrder[0],
     );
     expect(mockedPollMatch).toHaveBeenCalledWith(expect.any(String), "t1");
-    // The bug (fleet 2026-09-07): matched path must not fire leaveMatch
+    // The bug: matched path must not fire leaveMatch
     // for the just-consumed ticket.
     expect(mockedLeaveMatch).not.toHaveBeenCalled();
     expect(matchmakingTicketRef.current).toBeNull();
-    // F738 follow-up: the mode flag rides the caller, not the token.
+    // The mode flag rides the caller, not the token.
     expect(deps.markQuickMatchHost).toHaveBeenCalledTimes(1);
     expect(hasStartedRef.current).toBe(false);
     expect(deps.patchStatus).not.toHaveBeenCalled();
@@ -340,8 +340,7 @@ describe("runQuickMatch", () => {
     expect(mockedPollMatch).toHaveBeenCalledTimes(5);
     // The catch path fires a best-effort leave: when the failure is partial
     // (poll route down, service up) it frees the still-queued ticket; when
-    // the service is truly unreachable the leave fails harmlessly (fleet
-    // 2026-09-13 ticket-leak finding). The UI is told either way.
+    // the service is truly unreachable the leave fails harmlessly. The UI is told either way.
     expect(mockedLeaveMatch).toHaveBeenCalledWith("tictactoe", "t1");
     expect(deps.setStatus).toHaveBeenCalledWith(
       expect.objectContaining({ status: "error", message: expect.stringContaining("Matchmaking failed") }),
@@ -429,7 +428,7 @@ function cancelLikeLeave(deps: MatchmakingDeps, hasStartedRef: { current: boolea
   hasStartedRef.current = false;
 }
 
-describe("runQuickMatch cancellation and attempt identity (F86, F307)", () => {
+describe("runQuickMatch cancellation and attempt identity", () => {
   it("retires a pending findMatch on pagehide and releases its late waiting ticket", async () => {
     const { deps, matchmakingTicketRef, hasStartedRef } = makeDeps();
     const join = deferred<MatchmakingResponse>();
@@ -574,10 +573,10 @@ describe("runQuickMatch cancellation and attempt identity (F86, F307)", () => {
   it("marks the host quick-match even when the matched response carries no slotToken (F738 follow-up)", async () => {
     // An older Worker or a race can omit the slot token; deriving the mode
     // flag from Boolean(token) would silently disarm the absent-peer
-    // deadline for a real quick-match host — the F726 wait returns.
+    // deadline for a real quick-match host — the wait returns.
     // The two deps write the same ref exactly as the real ones do
     // (roomLifecycle.startAsHost derives it from the token it is given), so
-    // the pin fails if the mark runs before startAsHost (F744).
+    // the pin fails if the mark runs before startAsHost.
     const quickMatchHostRef = { current: false };
     const startAsHost = vi.fn((_roomId?: string, _wsUrl?: string, slotToken?: string) => {
       quickMatchHostRef.current = Boolean(slotToken);

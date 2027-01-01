@@ -336,9 +336,8 @@ export function mountBackgroundPattern(
     height = window.innerHeight;
     const deviceW = Math.round(width * dpr);
     const deviceH = Math.round(height * dpr);
-    // A same-size resize (scroll chrome, spurious event) must not pay
-    // the full-grid repaint it used to trigger — but only once this run
-    // has built the layer at least once (see `built` above).
+    // A same-size resize (scroll chrome, spurious event) must not pay a full-grid
+    // repaint, but only once this run has built the layer (see `built` above).
     if (!force && built && canvas.width === deviceW && canvas.height === deviceH) return;
     canvas.width = deviceW;
     canvas.height = deviceH;
@@ -525,7 +524,7 @@ export function mountBackgroundPattern(
       resize();
     });
   };
-  // F312: reduced motion gates the pointer-driven animation, never the
+  // Reduced motion gates the pointer-driven animation, never the
   // geometry — a reduced-motion user who rotates or resizes still needs
   // the canvas reflowed.
   window.addEventListener("resize", queueResize);

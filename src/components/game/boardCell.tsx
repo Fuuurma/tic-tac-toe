@@ -41,10 +41,8 @@ interface BoardCellProps {
  *  harmless only because the teardown lands after the animation ends. */
 const VANISH_MS = 550;
 
-// Marks use the palette's own tokens (`--color-mark-*` in index.css): darker
-// on the light well, the chip colour in dark. They used to be Tailwind's
-// default -600 shades, whose hues drifted from their chips (yellow read as
-// orange).
+// Marks use the palette's own tokens (`--color-mark-*` in index.css): darker on the
+// light well, the chip colour in dark.
 const SYMBOL_COLOR: Record<Color, string> = {
   [Color.BLUE]: "text-mark-blue",
   [Color.GREEN]: "text-mark-green",
@@ -294,9 +292,8 @@ const buildAriaLabel = (
       : t("board.occupiedCell", { row, col, mark });
   }
   if (moveTarget) return slideTarget ? t("board.emptyCellSlideHere", { row, col }) : t("board.emptyCellMoveHere", { row, col });
-  // An unplayable cell used to announce as plain "empty", which tells a
-  // screen-reader user nothing about why it cannot be played — the board
-  // looked interactive and behaved like a dead end. Say it outright.
+  // Say why a cell cannot be played: plain "empty" makes a screen-reader user think
+  // the board is interactive.
   if (disabledReason) return t("board.emptyCellReason", { row, col, reason: disabledReason });
   return t("board.emptyCell", { row, col });
 };

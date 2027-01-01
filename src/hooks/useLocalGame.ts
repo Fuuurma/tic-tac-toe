@@ -223,7 +223,7 @@ export function useLocalGame(input: LocalGameInput) {
   const handleCellClick = useCallback(
     (index: number) => {
       // Paused = game frozen (mid-game overlays); the board's disabled
-      // prop is the UI gate, this is the hook-side seam (F225).
+      // prop is the UI gate, this is the hook-side seam.
       if (pausedRef.current) return;
       const snapshot = gameStateRef.current;
       if (
@@ -379,7 +379,7 @@ export function useLocalGame(input: LocalGameInput) {
         // move for the wrong side.
         if (prev.currentPlayer !== scheduledSymbol) return;
         if (prev.players[prev.currentPlayer].type !== PlayerTypes.COMPUTER) return;
-        // F578: the running game plays the tier it was created at. The
+        // The running game plays the tier it was created at. The
         // committed state's aiDifficulty is immutable until a reset, so a
         // mid-game settings switch must not reach the engine — recording
         // (App.tsx statsContext) already reads this same field.

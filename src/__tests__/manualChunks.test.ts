@@ -4,12 +4,9 @@ import { resolve } from "node:path";
 import config from "../../vite.config";
 
 /**
- * work:246 — the manualChunks matcher tested `id.includes("react")`, and
- * "lucide-react" contains that substring, so every icon module landed in
- * react-vendor and the dedicated "icons" chunk was unreachable. The fix
- * resolves the real package name after the last node_modules segment
- * (pnpm nests packages under node_modules/.pnpm/.../node_modules/) and
- * compares it exactly.
+ * "lucide-react" contains "react", so a substring match sends every icon to
+ * react-vendor. The matcher resolves the real package name after the last node_modules
+ * segment (pnpm nests packages) and compares it exactly.
  */
 
 type ChunkFn = (id: string) => string | undefined;
@@ -23,7 +20,7 @@ const manualChunks = (
 const PNPM = "/app/node_modules/.pnpm";
 const FLAT = "/app/node_modules";
 
-describe("manualChunks package matching (work:246)", () => {
+describe("manualChunks package matching", () => {
   it("routes lucide-react to its own icons chunk, not react-vendor", () => {
     expect(
       manualChunks(

@@ -252,7 +252,7 @@ export function useGameStats() {
       // Only vs Computer splits by difficulty; a friend or online result
       // has no difficulty to attribute it to.
       const key = breakdownKey(context.gameMode, context.aiDifficulty, context.challenge);
-      // F791: merge into the FRESH stored snapshot, not React state —
+      // Merge into the FRESH stored snapshot, not React state —
       // another tab shares this guest identity (it lives in localStorage)
       // and may have recorded games since this hook last rendered. The
       // read-merge-write is synchronous against the shared store, so each
@@ -291,7 +291,7 @@ export function useGameStats() {
     [record],
   );
 
-  // F791: adopt a newer snapshot another tab wrote. Adoption happens
+  // Adopt a newer snapshot another tab wrote. Adoption happens
   // only on genuine difference — same-value storage events fire in some
   // browsers, and re-adopting identical stats would be a no-op anyway;
   // persistence is NOT on this path (record writes), so there is no

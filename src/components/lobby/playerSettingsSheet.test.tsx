@@ -72,9 +72,8 @@ const sheetElement = ({
 const renderSheet = (onClose = vi.fn(), options: SheetOptions = {}) =>
   render(sheetElement({ ...options, onClose }));
 
-// This sheet is the You/Opponent form. App preferences — theme, language and
-// the two learning rows — are a separate surface with their own test
-// (preferencesSheet.test.tsx); one dialog used to answer both questions.
+// This sheet is the You/Opponent form. App preferences (theme, language and the two
+// learning rows) are a separate surface, tested in preferencesSheet.test.tsx.
 describe("SettingsSheet (players)", () => {
   afterEach(cleanup);
 
@@ -205,7 +204,7 @@ describe("SettingsSheet opponent tab", () => {
   });
 });
 
-// F343: the opponent glyph chip carried a trailing text-white after the
+// The opponent glyph chip carried a trailing text-white after the
 // COLOR_MARK_TEXT lookup, so light chips (green/yellow/orange) rendered
 // white-on-light. The lookup is now the only text-color source, matching
 // the player card.

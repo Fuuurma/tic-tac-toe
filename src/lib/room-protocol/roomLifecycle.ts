@@ -33,8 +33,7 @@ import type { PlayerSettings } from "@/game/constants";
 import { clearedMessage, keyedMessage } from "./messageI18n";
 
 /**
- * Room lifecycle controller, extracted from usePeerRoom (god-hook
- * decomposition, slice 4): builds the relay RoomClient (routing
+ * Room lifecycle controller: builds the relay RoomClient (routing
  * messages by role), opens a room as host, joins as guest, and tears
  * down on leave.
  */
@@ -61,7 +60,7 @@ export interface RoomLifecycleDeps {
   rematchPendingRef: { current: boolean };
   /** Sync-reply throttle clock (hostProtocol) — disarmed on room entry
    *  so the first pull of a new room is never dropped by the previous
-   *  room's cooldown (review 2026-10-03 repair P2). */
+   *  room's cooldown. */
   lastSyncReplyAtRef: { current: number };
   /** Join gate for sync_request — cleared on room entry so a stale
    *  "guest joined" can never leak into the next room. */
@@ -70,21 +69,21 @@ export interface RoomLifecycleDeps {
   /** Once-per-move reconnect full-deadline-reset budget (relayEvents) —
    *  cleared on room entry like the other room-scoped refs: its
    *  moveCount key restarts each game, so a consumed budget must not
-   *  leak into the next room/round (F362). */
+   *  leak into the next room/round. */
   reconnectResetsRef: { current: { moveCount: number } };
   /** Guest optimistic-move rollback snapshot (guestProtocol) — room-scoped:
    *  a snapshot from a previous room can only resurrect that room's state,
    *  so it is cleared on entry with the rest of the carried-over state. */
   pendingGuestStateRef: { current: GameState | null };
-  /** Guest snapshot gate (guestProtocol, F618) — room-scoped: a sync_request
+  /** Guest snapshot gate (guestProtocol) — room-scoped: a sync_request
    *  left unanswered in the previous room must not admit a snapshot here. */
   syncPendingRef: { current: boolean };
-  /** Absent-peer deadline (relayEvents, F712/F726) — room-scoped: a timer
+  /** Absent-peer deadline (relayEvents) — room-scoped: a timer
    *  from a previous room's welcome must never fire into this one. */
   waitingForHostTimeoutRef: {
     current: ReturnType<typeof setTimeout> | null;
   };
-  /** The absolute deadline behind that timer (relayEvents, F712) —
+  /** The absolute deadline behind that timer (relayEvents) —
    *  room-scoped for the same reason. */
   waitingForHostDeadlineAtRef: { current: number | null };
 }
@@ -167,7 +166,7 @@ export function buildRoomClient(deps: RoomLifecycleDeps, wsUrl: string, role: Pe
           protocolVersion: 2,
         });
       }
-      // F252: the guest's one-shot join fanned out to zero peers if the
+      // The guest's one-shot join fanned out to zero peers if the
       // host socket was down (reconnect grace). When the host comes back
       // the guest gets peer-reconnected — if the game is still WAITING the
       // join was lost and the handshake never ran, so resend it.
@@ -215,7 +214,7 @@ export function buildRoomClient(deps: RoomLifecycleDeps, wsUrl: string, role: Pe
     if (status === "connected" && roleRef.current === null) {
       // initial room connect: status will be set in welcome handler
     } else if (status === "reconnecting") {
-      // needs-work 10-03 P2: guard the transient writes so transport-side
+      // guard the transient writes so transport-side
       // copies can't overwrite the relay's peer-specific grace message
       // ("Host disconnected. Reconnecting…" / peer-left reason lines).
       setState((prev) => {
@@ -226,7 +225,7 @@ export function buildRoomClient(deps: RoomLifecycleDeps, wsUrl: string, role: Pe
       setState((prev) => {
         // Terminal relay messages (peer-left reason lines) win over the
         // transport's generic "You left"/"Disconnected" — the relay frame
-        // is the authoritative reason (needs-work 10-03 P1).
+        // is the authoritative reason.
         //
         // `leftBySelf` is the test, not the message text: the generic "You
         // left" is translated, so comparing it against an English literal
@@ -284,20 +283,19 @@ export function startAsHost(
   deps.quickMatchHostRef.current = quickMatch ?? Boolean(slotToken);
   // A stale pending-rematch flag must not leak into the new room —
   // without this a stray rematchAccept arriving right after the room
-  // swap is honored against a game that never asked for one
-  // (needs-work 2026-09-10 P2).
+  // swap is honored against a game that never asked for one.
   deps.rematchPendingRef.current = false;
-  // F241: pending identity edits are room-scoped — a leftover from the
+  // Pending identity edits are room-scoped — a leftover from the
   // previous room would apply silently on the next room's rematch accept.
   deps.hostPendingSettingsRef.current = null;
-  // Sync state is room-scoped too (review 2026-10-03 repair P2): the
+  // Sync state is room-scoped too: the
   // joined gate must re-arm (no peer has joined THIS room yet) and the
   // reply throttle must not carry a cooldown over from the last room.
   deps.guestJoinedRef.current = false;
   disarmSyncReplyThrottle(deps.lastSyncReplyAtRef);
   deps.reconnectResetsRef.current.moveCount = -1;
   // Room-scoped like the rest: a snapshot taken in a previous room is
-  // never a valid rollback target in this one (F275).
+  // never a valid rollback target in this one.
   deps.pendingGuestStateRef.current = null;
   deps.syncPendingRef.current = false;
   clearWaitingForHostDeadline(deps);
@@ -397,8 +395,8 @@ export function joinAsGuest(deps: RoomLifecycleDeps, roomId: string, wsUrl?: str
   // any symbol carried over from a previous room so a peer leaving before
   // `joined` arrives crowns nobody instead of a stale recorded symbol.
   deps.guestSymbolRef.current = null;
-  // F275: the carried-over GameState belongs to the previous room — every
-  // gameStatus gate in this stack reads stateRef (the F252 join resend, the
+  // The carried-over GameState belongs to the previous room — every
+  // gameStatus gate in this stack reads stateRef (the join resend, the
   // welcome sync pull, the rematchRequested terminal gate), so a stale
   // COMPLETED/ACTIVE reports "game in progress" for a room that has not
   // started and suppresses the resend that unstrands the guest. Seed a

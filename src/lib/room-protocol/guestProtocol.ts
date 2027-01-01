@@ -8,14 +8,13 @@ import { clearedMessage, keyedMessage } from "./messageI18n";
 import type { PeerRoomMessage, PeerRoomState } from "./state";
 import { recordSeriesRound } from "./series";
 
-/** Guest-facing notice while the host's clock is frozen (5b76d7b). */
+/** Guest-facing notice while the host's clock is frozen. */
 // Localised at each use site (never stored): the pause notice must read
 // the same value everywhere it is compared and set. A language switch
 // mid-pause leaves the old notice up until the next frame — harmless.
 
 /**
- * Guest-side game protocol, extracted from usePeerRoom (god-hook
- * decomposition, slice 3).
+ * Guest-side game protocol.
  *
  * The guest treats the host as authoritative: `joined`/`gameStart`/
  * `gameUpdate` snapshots replace local state (and clear the optimistic
@@ -43,7 +42,7 @@ export interface GuestProtocolDeps {
    * local `setPaused` because a guest must never REBUILD its deadline from
    * the frozen value — its real deadline stayed truthful while the host's
    * clock was stopped, so rebuilding would overstate the remaining time by
-   * the whole pause (F226). Freezing only stops the display draining.
+   * the whole pause. Freezing only stops the display draining.
    */
   onHostPause: (paused: boolean) => void;
   setState: React.Dispatch<React.SetStateAction<PeerRoomState>>;
@@ -73,12 +72,12 @@ export function handleGuestMessage(deps: GuestProtocolDeps, message: PeerMessage
   } = deps;
   {
     if (message.type === "joined" || message.type === "gameStart" || message.type === "gameUpdate" || message.type === "state_snapshot") {
-      // F618: a snapshot is only applied when this guest asked for one
+      // A snapshot is only applied when this guest asked for one
       // (reconnect resync). An unsolicited snapshot must not overwrite a
       // live board. A solicited one is consumed here, so a duplicate or
       // late second snapshot is ignored.
       if (message.type === "state_snapshot" && !syncPendingRef.current) return;
-      // F610: a gameStart mid-play (ACTIVE with moves already made) is a
+      // A gameStart mid-play (ACTIVE with moves already made) is a
       // stale or hostile frame; applying it would wipe the live game. Join
       // gameStarts arrive from WAITING, and rematch gameStarts arrive after
       // a terminal game, so both still apply.
@@ -179,7 +178,7 @@ export function handleGuestMessage(deps: GuestProtocolDeps, message: PeerMessage
           rematchOutgoing: message.type === "gameStart" ? false : prev.rematchOutgoing,
           // A terminal frame (state_snapshot/joined resync on a finished
           // game) does not supersede a live rematch prompt — only a new
-          // ACTIVE game does (review 2026-10-03 P3).
+          // ACTIVE game does.
           rematchIncoming: isGameActive(gameState) ? false : prev.rematchIncoming,
         };
       });
@@ -187,7 +186,7 @@ export function handleGuestMessage(deps: GuestProtocolDeps, message: PeerMessage
     }
     if (message.type === "rematchRequested") {
       const state = stateRef.current;
-      // F191: mirror the host-side accept gate — a rematch prompt is only
+      // Mirror the host-side accept gate — a rematch prompt is only
       // meaningful on a terminal game. A mid-game request from a hostile
       // or buggy host must not pop the prompt over live play.
       if (state.winner === null || state.gameStatus !== GameStatus.COMPLETED) return;
@@ -243,7 +242,7 @@ export function handleGuestMessage(deps: GuestProtocolDeps, message: PeerMessage
       deps.onHostPause(message.paused);
       setState((prev) => {
         if (message.paused) {
-          // F590: stash a live notice instead of destroying it — a
+          // Stash a live notice instead of destroying it — a
           // rematch prompt or error text outlives the pause and comes
           // back on resume. An empty/already-paused message stashes
           // nothing (and a repeated pause frame keeps the stash).
@@ -254,7 +253,7 @@ export function handleGuestMessage(deps: GuestProtocolDeps, message: PeerMessage
             pausedStash: live ? messageSnapshot(prev) : prev.pausedStash,
           };
         }
-        // Resume clears only the pause notice (5b76d7b): restore the
+        // Resume clears only the pause notice: restore the
         // stash if the pause text is still on screen, else leave
         // whatever a mid-pause frame wrote alone.
         if (prev.messageKey !== "peer.hostPaused") {

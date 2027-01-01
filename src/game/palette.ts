@@ -1,15 +1,14 @@
 import type { Color } from "./constants";
 
 /**
- * The one definition of every player colour. `index.css` carries the same hex
- * values as tokens (`--color-<name>-500`, `--color-mark-<name>`); a test
- * parses the stylesheet and fails if the two drift, which is how the marks,
- * the HUD chips and the canvas background used to end up three shades apart.
+ * The one definition of every player colour. `index.css` carries the same hex values
+ * as tokens (`--color-<name>-500`, `--color-mark-<name>`); a test parses the
+ * stylesheet and fails if the two drift.
  *
- * - `chip` is the identity colour: HUD chips, tints, the canvas field, and the
- *   mark in dark mode, where every colour clears 3:1 on the dark well.
- * - `markLight` is the mark on the light well. Hue-matched to `chip` (yellow
- *   was hue 71 there, which read as orange) and no darker than it needs to be.
+ * - `chip` is the identity colour: HUD chips, tints, the canvas field, and the mark in
+ * dark mode, where every colour clears 3:1 on the dark well.
+ * - `markLight` is the mark on the light well. Hue-matched to `chip` and no darker
+ * than it needs to be.
  */
 interface PaletteEntry {
   chip: string;

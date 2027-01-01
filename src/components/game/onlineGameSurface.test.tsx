@@ -173,8 +173,8 @@ describe("OnlineGameSurface phone layout", () => {
   });
 });
 
-describe("OnlineGameSurface player-color scope (F344)", () => {
-  // F344: the status banners, queue strip and warm-up handoff read
+describe("OnlineGameSurface player-color scope", () => {
+  // The status banners, queue strip and warm-up handoff read
   // var(--player-color), but nothing in this surface scoped it — a
   // non-blue player saw the :root blue default on every accent. The
   // surface root now carries the configured player's colour; deeper
@@ -213,8 +213,6 @@ describe("OnlineGameSurface terminal rematch affordances", () => {
   });
 
   it("offers Play again to a guest too — either side may ask", () => {
-    // This used to be host-only: a guest's accept was dropped unless the
-    // host had asked first, so a guest could never start a rematch.
     mocks.usePeerRoom.mockReturnValue(makePeer("guest"));
     render(<OnlineGameSurface config={config} onExit={vi.fn()} />);
 
@@ -313,8 +311,8 @@ describe("OnlineGameSurface match archiving", () => {
   });
 });
 
-describe("OnlineGameSurface result recording (F474)", () => {
-  // F474: the result dedupe keyed on moveCount, which is host-controlled —
+describe("OnlineGameSurface result recording", () => {
+  // The result dedupe keyed on moveCount, which is host-controlled —
   // a host resending the same terminal frame with a different accepted
   // moveCount inflated the guest's local tally. The latch must hold one
   // result per terminal episode and re-arm only on a genuinely live frame.
@@ -365,10 +363,8 @@ describe("OnlineGameSurface result recording (F474)", () => {
 });
 
 describe("OnlineGameSurface room-code disclosure", () => {
-  // A room code is a join credential for a specific invited person. Quick
-  // Match is paired by the service, so it used to hand out the internal room
-  // id of a match nobody asked to share — both as a share banner while
-  // searching and as a copyable chip in the HUD once play started.
+  // A room code is a join credential for a specific invited person. Quick Match is
+  // paired by the service, so its internal room id is never shown.
   it("shows no room code while a quick match is searching", () => {
     mocks.usePeerRoom.mockReturnValue(
       makePeer("host", { status: "creating", queue: "searching", roomId: "QM-7731" }),
@@ -414,9 +410,7 @@ describe("OnlineGameSurface room-code disclosure", () => {
 describe("OnlineGameSurface quick-match queue copy", () => {
   const searching = (count: { players: number; waiting: number } | null) => {
     mocks.playerCount = count;
-    // The real search holds `creating`; only a PAIRED host sits in
-    // `waiting`. The queue copy used to hang off `waiting`, so it never
-    // appeared during an actual search.
+    // The real search holds `creating`; only a PAIRED host sits in `waiting`.
     mocks.usePeerRoom.mockReturnValue(
       makePeer("host", { status: "creating", queue: "searching", roomId: "QM-9001" }),
     );

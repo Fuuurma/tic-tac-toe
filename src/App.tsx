@@ -350,9 +350,7 @@ export default function App() {
   }, [resumingOnline]);
 
   const handleStart = (payload: LobbyFormPayload) => {
-    // `LobbyFormPayload` IS `GameSetup`, so there is nothing to copy across —
-    // the eleven-field copy that used to live here is what let the two
-    // declarations drift apart.
+    // `LobbyFormPayload` IS `GameSetup`, so there is nothing to copy across.
     setFocusLobbyStart(false);
     setResumedLocal(null);
     setLastOnlineSetup(
@@ -863,8 +861,8 @@ function LocalGameSurface({
           gameState={gameState}
           stats={stats}
           gameMode={config.gameMode}
-          // F578, same contract as the stats context above: the card shows
-          // the tier the running game was created at, not the live selection.
+          // Like the stats context above: the card shows the tier the running game was
+          // created at, not the live selection.
           aiDifficulty={
             config.gameMode === GameModes.VS_COMPUTER
               ? gameState.aiDifficulty

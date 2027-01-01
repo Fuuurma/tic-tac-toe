@@ -60,7 +60,7 @@ export interface GameState {
    * was completed. This is the ONE legitimate case of `winner !== null` with
    * no `winningCombination` — the wire validator requires this flag before
    * accepting such a state, so a peer claiming a win without a line is still
-   * rejected as a phantom win (F404). Absent on every non-forfeit state.
+   * rejected as a phantom win. Absent on every non-forfeit state.
    */
   forfeited?: boolean;
 }
@@ -218,7 +218,7 @@ export const getValidMoves = (board: Board): number[] => {
 export const isValidMove = (state: GameState, index: number, symbol: PlayerSymbol): boolean => {
   if (state.gameStatus !== GameStatus.ACTIVE || state.winner !== null) return false;
   if (state.currentPlayer !== symbol) return false;
-  // F218: reject non-integer indices — board[1.5] reads undefined, so a
+  // Reject non-integer indices — board[1.5] reads undefined, so a
   // float passed the range and occupancy guards and madeMove wrote an
   // out-of-band property invisible to checkWinner. Same guard as
   // applyAuthorizedMove (peer.apply.ts).
@@ -360,7 +360,7 @@ const finishTurn = (
     lastMoveIndex,
     moveCount: state.moveCount + 1,
     gameStatus: winner ? GameStatus.COMPLETED : GameStatus.ACTIVE,
-    // F135: a finished game has no turn clock. The dead state is spelled
+    // A finished game has no turn clock. The dead state is spelled
     // out rather than omitted — an absent turnTimeRemaining reads as the
     // full budget to rebuildDeadline, minting a fresh deadline on game-over.
     turnTimeRemaining: winner ? 0 : (budget ?? undefined),

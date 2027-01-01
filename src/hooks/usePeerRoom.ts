@@ -175,7 +175,7 @@ export function usePeerRoom(options: PeerRoomOptions) {
   // is only honored while a host request is pending and the game is terminal.
   // Without this gate a hostile or buggy guest can reset the host mid-game.
   const rematchPendingRef = useRef(false);
-  // Guest-side F618 gate: armed only when a sync_request actually left the
+  // Guest-side gate: armed only when a sync_request actually left the
   // socket, so guestProtocol applies just the snapshot it asked for.
   const syncPendingRef = useRef(false);
   // Throttle for sync_request replies (hostProtocol): the timestamp of
@@ -185,20 +185,20 @@ export function usePeerRoom(options: PeerRoomOptions) {
   // True once a peer join was processed in this room — sync_request is
   // gated on this so a never-joined peer cannot pull state snapshots.
   const guestJoinedRef = useRef(false);
-  // Host-side rematch deadline (fleet 09-13): a pending request expires
+  // Host-side rematch deadline: a pending request expires
   // after REMATCH_TIMEOUT_MS so the host never waits forever on a guest
   // who walked away mid-prompt. On expiry the host sends rematchCancel —
   // the guest's existing handler clears its prompt.
   const rematchTimeoutRef = useRef<number | null>(null);
-  // F712/F726: quick-match peers need a bound while the allocated counterpart
+  // Quick-match peers need a bound while the allocated counterpart
   // has not seated. Create rooms do not; the host must keep its invite code
   // alive. Room-scoped like the rest: cleared on room entry, leave, unmount.
   const waitingForHostTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  // F712: the absolute epoch-ms behind that timer — the first opponent-less
+  // The absolute epoch-ms behind that timer — the first opponent-less
   // welcome fixes it, so a reconnect's fresh welcome cannot slide the bound
   // forward by another full timeout per flap.
   const waitingForHostDeadlineAtRef = useRef<number | null>(null);
-  // F738: only quick-match hosts have a bounded wait for an absent guest;
+  // Only quick-match hosts have a bounded wait for an absent guest;
   // Create hosts keep their room code live until the invited guest arrives.
   const quickMatchHostRef = useRef(false);
   // Host remembers player settings (name/color/shape) the user edited from
@@ -209,14 +209,12 @@ export function usePeerRoom(options: PeerRoomOptions) {
   // optimistic move. If the host's authoritative update does not count the
   // move, we roll back so the UI does not drift from the host's state.
   const pendingGuestStateRef = useRef<GameState | null>(null);
-  // Reconnect-grace bookkeeping (fleet 09-07 finding 2): the move the
+  // Reconnect-grace bookkeeping: the move the
   // last full timer reset was granted for.
   const reconnectResetsRef = useRef({ moveCount: -1 });
-  // Overlay pause (fleet 09-22: host's mid-game Settings/Help overlays did
-  // not pause the 10s turn timer while local play pauses via setPaused).
-  // While paused the interval is stopped and the deadline is frozen; on
-  // resume the deadline is rebuilt from the frozen remaining time so the
-  // paused span never counts down the turn.
+  // Overlay pause: the host's mid-game Settings and Help overlays pause the turn
+  // timer. While paused the interval is stopped and the deadline is frozen; on resume
+  // the deadline is rebuilt from the frozen remaining time.
   const pausedRef = useRef(false);
   const [paused, setPausedState] = useState(false);
   // True when the HOST has frozen the clock (online only). Distinct from
@@ -263,7 +261,7 @@ export function usePeerRoom(options: PeerRoomOptions) {
   );
 
   // Turn clock + host/guest protocols live in room-protocol modules
-  // (god-hook decomposition); this hook is the composition root.
+  // ; this hook is the composition root.
   const turnTimerDeps = useCallback(
     () => ({ stateRef, roleRef, tickRef, setState, broadcastGameState }),
     [broadcastGameState],
@@ -360,7 +358,7 @@ export function usePeerRoom(options: PeerRoomOptions) {
       // A dropped pull (send → false while the socket is down) needs no
       // retry — the join resync and the host's next gameUpdate still
       // reconcile the guest. The flag is armed only on a real send, so a
-      // snapshot that answers nothing we sent stays ignored (F618).
+      // snapshot that answers nothing we sent stays ignored.
       requestSync: () => {
         if (roomRef.current?.send({ type: "sync_request" })) {
           syncPendingRef.current = true;
@@ -596,7 +594,7 @@ export function usePeerRoom(options: PeerRoomOptions) {
     // state.status gates the timer: while "reconnecting" the socket is down
     // and a forced-move broadcast is silently dropped (RoomClient.send →
     // false), applying a move locally the peer never sees — permanent
-    // host/guest divergence (fleet needs-work 2026-09-07 P1 + 09-08 P2).
+    // host/guest divergence.
     syncTurnTimer(
       shouldRunTurnTimer({
         role: state.role,
@@ -628,9 +626,9 @@ export function usePeerRoom(options: PeerRoomOptions) {
   // the ticket ref here breaks the poll loop immediately, and we fire a
   // best-effort `leaveMatch` so the Worker drops the ticket now. We also
   // close the room socket and stop the timer. No setState on unmount.
-  // F257: an armed 30s rematch timeout must not survive unmount — it
+  // An armed 30s rematch timeout must not survive unmount — it
   // would fire send() on a closed room and setState on a dead tree.
-  // F712: an armed host-absent deadline must not fire on a dead tree.
+  // An armed host-absent deadline must not fire on a dead tree.
   useEffect(() => {
     return () => {
       teardownTransport(teardownDeps(), "on unmount");

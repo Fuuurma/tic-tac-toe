@@ -65,7 +65,7 @@ export const PEER_MAX_TURN_DEADLINE = Number.MAX_SAFE_INTEGER;
 /** Error strings on the wire are UX copy, not an unbounded dump. */
 export const PEER_MAX_ERROR_LENGTH = 200;
 /**
- * F347: absurdity bound on moveCount — every sibling scalar (maxMoves, the
+ * Absurdity bound on moveCount — every sibling scalar (maxMoves, the
  * moves arrays, the timer fields) is capped and this one was not. A turn
  * can burn at most TURN_DURATION_MS under the host's timer and the wire
  * deadline window is itself capped at 24h (~8,640 moves at full burn), so
@@ -76,8 +76,7 @@ export const PEER_MAX_MOVE_COUNT = 10_000;
 
 /** Wire payload for any host→guest state send. The absolute
  *  `turnDeadlineAt` is computed on the HOST clock — a guest whose clock
- *  skews would honor it verbatim and corrupt its displayed countdown
- *  (devin 09-01 finding; forfeits stay host-authoritative). Strip it and
+ *  skews would honor it verbatim and corrupt its displayed countdown. Strip it and
  *  send the remaining duration instead: the guest anchors
  *  `now + turnTimeRemaining` on its own clock, trading skew for one-way
  *  latency. */
@@ -212,7 +211,7 @@ const isWinningCombination = (
 };
 
 /**
- * F469: a lone surrogate passes a `.length` bound but encodes no character —
+ * A lone surrogate passes a `.length` bound but encodes no character —
  * the DOM renders it as U+FFFD. The producers truncate at code-point
  * boundaries, so a lone surrogate here means a stale or hostile peer, and
  * the frame is rejected rather than sanitized on the way in.
@@ -232,10 +231,10 @@ const isWellFormedUtf16 = (value: string): boolean => {
 };
 
 /**
- * F813: the F795 character gate lives in identity.ts on the typed/saved-name
+ * The character gate lives in identity.ts on the typed/saved-name
  * path — wire frames never pass through it, so a hostile peer could carry
- * C0/C1 controls into the opponent's UI verbatim. Reject (never sanitize,
- * per F469) the same blocks that gate owns: <0x20 and DEL+C1 0x7F–0x9F.
+ * C0/C1 controls into the opponent's UI verbatim. Reject (never sanitize)
+ * the same blocks that gate owns: <0x20 and DEL+C1 0x7F–0x9F.
  * `<`/`>` stay legal here: HTML-injection filtering belongs to the input
  * gate, not the wire. Control characters are all BMP, so charCodeAt sees
  * every one; surrogate pairs read >0x9F and pass to isWellFormedUtf16.
@@ -282,10 +281,10 @@ export const isPlayerConfig = (value: unknown, symbol: PlayerSymbol): boolean =>
   const p = value as Record<string, unknown>;
   if (!isBoundedDisplayName(p.username)) return false;
   if (!isColor(p.color)) return false;
-  // F471: the engine always writes symbol identical to the map key
+  // The engine always writes symbol identical to the map key
   // (freshGameState/createInitialGameState), so a players.X entry carrying
   // symbol "O" is a state no producer can make — individually valid fields,
-  // impossible pair. Same cross-check family as F192/F404.
+  // impossible pair.
   if (p.symbol !== symbol) return false;
   if (!isSymbolShape(p.shape)) return false;
   if (!isPlayerType(p.type)) return false;
@@ -418,16 +417,16 @@ export const isGameState = (value: unknown): value is GameState => {
   if (state.winningCombination !== null && !isWinningCombination(state.winningCombination)) {
     return false;
   }
-  // F192: a claimed win must actually exist on the board — cross-check
+  // A claimed win must actually exist on the board — cross-check
   // that every cell of the winning line holds the winner's symbol, not
-  // just that the two fields are individually well-formed. F404: the
+  // just that the two fields are individually well-formed. The
   // check must also fire when the combination is missing — a frame
   // carrying `winner` with a null combination minted a phantom win
   // through state_snapshot/gameUpdate. makeMove always sets both
   // fields together, so the only legitimate winner-without-a-line is a
   // forfeit (opponent disconnected), which must set `forfeited` or this
-  // validator drops every resync of a finished game (F146 follow-up).
-  // F787: the flag excuses only a MISSING line. A forfeit never completes
+  // validator drops every resync of a finished game.
+  // The flag excuses only a MISSING line. A forfeit never completes
   // one, so a flagged state that carries a line is rejected outright.
   if (state.winner !== null) {
     const line = state.winningCombination;
@@ -437,7 +436,7 @@ export const isGameState = (value: unknown): value is GameState => {
         : line !== null && line.every((i) => (state.board as unknown[])[i] === state.winner);
     if (!valid) return false;
   }
-  // Mirror of the F404 check (review 2026-10-03 repair P2): makeMove
+  // Mirror of the check: makeMove
   // always writes winner + winningCombination together, so a claimed
   // line with NO winner is as impossible as a winner with no line.
   if (state.winner === null && state.winningCombination !== null) {
@@ -537,10 +536,9 @@ export const isGameState = (value: unknown): value is GameState => {
       // Upper bound: deadline must be within a reasonable window (24h
       // from now, plus a clock-skew tolerance). The raw `Date.now()`
       // bound dropped legitimate updates whenever the two devices'
-      // clocks differed by more than the remaining turn time (devin
-      // 09-07 20:05 finding 4) — the sender's clock may simply be
+      // clocks differed by more than the remaining turn time — the sender's clock may simply be
       // behind ours. The absolute ceiling still blocks the
-      // years-ahead garbage the P15 fix targeted.
+      // years-ahead garbage.
       state.turnDeadlineAt <=
         Math.min(
           PEER_MAX_TURN_DEADLINE,
@@ -550,11 +548,11 @@ export const isGameState = (value: unknown): value is GameState => {
     return false;
   }
 
-  // F347: turnNotice was the one wire-reachable GameState string field with
+  // TurnNotice was the one wire-reachable GameState string field with
   // no bound — a hostile gameUpdate could store an arbitrarily long string
   // into guest state on every frame. It is UX copy like the error-message
   // field, so it shares that bound and the same well-formedness rule as
-  // display names (F469): a lone surrogate renders as U+FFFD.
+  // display names: a lone surrogate renders as U+FFFD.
   if (
     state.turnNotice !== undefined &&
     (!isBoundedWellFormedString(state.turnNotice, PEER_MAX_ERROR_LENGTH) ||
@@ -567,8 +565,7 @@ export const isGameState = (value: unknown): value is GameState => {
 };
 
 /**
- * Clock-skew tolerance for wall-clock fields in peer payloads (devin
- * 09-07 20:05 finding 4): two devices' clocks can legitimately differ
+ * Clock-skew tolerance for wall-clock fields in peer payloads: two devices' clocks can legitimately differ
  * by minutes; validation must not reject a frame whose deadline was
  * computed against the sender's clock. Five minutes is far beyond any
  * plausible NTP-disciplined skew and far below anything that would
@@ -583,7 +580,7 @@ const PEER_CLOCK_SKEW_TOLERANCE_MS = 5 * 60 * 1000;
  * leave, sync_request) have no defined fields, so a frame that carries more
  * than `type` is not a frame this protocol defines. Accepting it would let
  * a peer smuggle fields into the inbound gate that the handlers never read
- * but a later version might (F85).
+ * but a later version might.
  *
  * `protocol` is the one tolerated key: builds before this change stamped it
  * on every outbound frame, and a peer still on one would otherwise have its
@@ -647,7 +644,7 @@ export const isPeerMessage = (value: unknown): value is PeerMessage => {
       // These frames carry no payload: the protocol defines nothing but
       // their type. A frame that smuggles extra fields is not a frame this
       // protocol has, and letting it through widens the inbound gate for
-      // every field a future version might add (F85).
+      // every field a future version might add.
       return hasOnlyType(message);
     case "state_snapshot":
       return (

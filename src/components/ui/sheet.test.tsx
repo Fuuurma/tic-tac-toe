@@ -5,7 +5,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { Sheet } from "./sheet";
 
 /**
- * F793 — the inline Sheet renders a plain `<dialog open>` in a scrim
+ * The inline Sheet renders a plain `<dialog open>` in a scrim
  * div. On a phone that presentation is a full-width fixed overlay
  * covering the game, but without modal semantics: assistive technology
  * can wander into the covered content while the sheet is up. The
@@ -46,7 +46,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe("Sheet inline phone overlay (F793)", () => {
+describe("Sheet inline phone overlay", () => {
   it("routes a phone inline sheet through the modal path", () => {
     stubPointerWidth(true);
     const showModal = vi.spyOn(HTMLDialogElement.prototype, "showModal");
@@ -134,7 +134,7 @@ describe("Sheet compact mobile chrome", () => {
   });
 });
 
-describe("Sheet focus indicator (F809)", () => {
+describe("Sheet focus indicator", () => {
   it("gives the focused panel a visible keyboard focus ring", () => {
     stubPointerWidth(false);
 

@@ -29,7 +29,7 @@ Every playable match uses the regular board and match controls with one exit. Of
 
 Keep the board dominant. Use concise language for status and recovery, and ensure translated copy fits on a small screen. Support keyboard interaction and reduced motion. [Design contract](DESIGN.md)
 
-The preview becomes a release candidate once private rooms, Quick Match, and disconnect recovery are verified across two networks. [Release checklist](README.md#before-launch) · [Deployment guide](docs/DEPLOYMENT.md)
+The preview becomes a release candidate once private rooms, Quick Match, and disconnect recovery are verified across two networks. [Release checklist](docs/DEPLOYMENT.md#before-calling-it-released) · [Deployment guide](docs/DEPLOYMENT.md)
 
 ## Simplify first
 

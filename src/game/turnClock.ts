@@ -18,7 +18,7 @@ import type { GameState } from "./logic";
  *   src/lib/room-protocol/relayEvents.ts    rebuild after a disconnect
  *
  * The HOST/GUEST asymmetry around these calls is deliberate and stays where it
- * is (F226: a guest must not rebuild a deadline on resume, because its
+ * is (a guest must not rebuild a deadline on resume, because its
  * deadline stayed truthful while only the display froze). This module owns the
  * arithmetic only — never the decision to call it.
  *

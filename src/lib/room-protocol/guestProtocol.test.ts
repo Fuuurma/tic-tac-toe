@@ -11,10 +11,8 @@ import type { PeerRoomState } from "./state";
 import { isPeerMessage } from "@/lib/peer.wire";
 import { handleGuestMessage, type GuestProtocolDeps } from "./guestProtocol";
 
-// Coverage pins for the state_snapshot branch (DST-04 reconnect pull,
-// review 2026-10-03 P2): before this file the shared snapshot path —
-// deadline resynthesis, rollback-snapshot clear, symbol preservation —
-// had zero handleGuestMessage coverage and shipped green.
+// The state_snapshot branch: deadline resynthesis, rollback-snapshot clear, symbol
+// preservation.
 
 function baseGame(overrides: Partial<GameState> = {}): GameState {
   return {
@@ -82,7 +80,7 @@ it("replaces history on resync, retains it on legacy updates and clears it on a 
 });
 
 describe("handleGuestMessage rematchRequested", () => {
-  it("ignores a rematch request while the game is active (F191)", () => {
+  it("ignores a rematch request while the game is active", () => {
     const game = liveGame();
     const { deps, getRoom } = makeDeps(game, { rematchIncoming: false, message: "" });
 
@@ -169,7 +167,7 @@ describe("handleGuestMessage state_snapshot", () => {
     expect(getRoom().guestSymbol).toBe(PlayerSymbol.O);
   });
 
-  it("refreshes the guest symbol when a snapshot carries a rematch assignment (F428)", () => {
+  it("refreshes the guest symbol when a snapshot carries a rematch assignment", () => {
     const { deps, getRoom } = makeDeps(baseGame(), {
       guestSymbol: PlayerSymbol.O,
     });
@@ -197,8 +195,7 @@ describe("handleGuestMessage state_snapshot", () => {
       winningCombination: [0, 1, 2],
       // The claimed line must actually hold the winner — an empty-board
       // fixture is a payload isPeerMessage would reject, so the test
-      // would exercise a path no wire frame can reach (review
-      // 2026-10-03 repair P2).
+      // would exercise a path no wire frame can reach.
       board: [
         PlayerSymbol.X,
         PlayerSymbol.X,
@@ -240,7 +237,7 @@ describe("handleGuestMessage state_snapshot", () => {
   });
 });
 
-describe("handleGuestMessage snapshot solicitation (F618)", () => {
+describe("handleGuestMessage snapshot solicitation", () => {
   it("ignores an unsolicited state_snapshot on a live game", () => {
     const live = liveGame();
     const { deps, getRoom } = makeDeps(live);
@@ -529,9 +526,8 @@ describe("handleGuestMessage reconnect fan-in (double-apply)", () => {
   });
 });
 
-// The host freezing its clock used to be invisible to the guest: its
-// countdown drained to 0 against a stopped clock, and any move it sent was
-// refused — the optimistic mark simply vanished, with nothing explaining why.
+// The guest must see the host's pause: otherwise its countdown drains against a
+// stopped clock and its moves are refused with nothing explaining why.
 describe("handleGuestMessage host pause frame", () => {
   const activeGame = () => baseGame({ turnDeadlineAt: Date.now() + 8_000 });
 

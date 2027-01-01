@@ -144,9 +144,7 @@ export function OnlineGameSurface({ config, onExit }: OnlineGameSurfaceProps) {
   // The peer ACTION functions are useCallback-stable in usePeerRoom, so
   // the effect depends on them individually — NOT on the `peer` object,
   // which is a fresh literal every render (dep on `peer` + the 1s turn
-  // timer re-render = leave/reconnect every second; regression caught by
-  // the fleet critic 2026-09-06). The old render-time
-  // `peerRef.current = peer` sync violated the ref rules and is gone.
+  // timer re-render = leave/reconnect every second).
   const { startQuickMatch, joinAsGuest, startAsHost, closeTransport } = peer;
   useEffect(() => {
     if (config.resumeRole === "guest" && config.onlineRoomId) {
@@ -401,7 +399,7 @@ export function OnlineGameSurface({ config, onExit }: OnlineGameSurfaceProps) {
     // (PlayersPanel `max-sm:contents`), so `order` stacks status, players,
     // banners, board, then the action bar. Banners sit directly above the
     // board; with no game yet they are the only content and centre.
-    // F344: the status/queue banners and warm-up handoff read
+    // The status/queue banners and warm-up handoff read
     // var(--player-color) but nothing in this surface scoped it, so a
     // non-blue player saw the :root blue default. Scope it once here —
     // deeper consumers (player cards, winning cells, the confirm dialog)
@@ -532,13 +530,10 @@ function useRecordOnlineResult(
   writeSession: (resultRecorded: boolean) => void,
 ): { current: boolean } {
   const localSymbol = localPlayerSymbol(peer.state);
-  // Record online game results (fleet audit 2026-09-02 P2-6: online
-  // wins/losses were silently dropped — useGameStats was only wired in
-  // LocalGameSurface).
-  // F474: one result per terminal episode. The old dedupe keyed on
-  // moveCount, which is host-controlled — a host resending the same
-  // terminal frame with a different accepted moveCount inflated the
-  // guest's tally. Re-arm only on a genuinely live frame (gameStart /
+  // Record online game results.
+  // One result per terminal episode. moveCount cannot be the key: the host
+  // controls it, and resending a terminal frame would inflate the guest's
+  // tally. Re-arm only on a genuinely live frame (gameStart /
   // rematch / WAITING), so reconnect and resync replays of the same
   // terminal state cannot recount.
   const [seed] = useState(() => readOnlineSessionResultRecorded(roomId));

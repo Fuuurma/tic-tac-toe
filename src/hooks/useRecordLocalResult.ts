@@ -15,7 +15,7 @@ type Recorder = Pick<ReturnType<typeof useGameStats>, "recordWin" | "recordLoss"
  * surface and by the play-while-you-wait warm-up.
  *
  * The difficulty is read off the committed game state, not the live setting:
- * the running game keeps the tier it was created at (F578), so recording from
+ * the running game keeps the tier it was created at, so recording from
  * a mid-game selection would file the result where it was never played.
  */
 export function useRecordLocalResult(

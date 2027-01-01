@@ -65,11 +65,11 @@ export const peerLeftUserMessage = (
  * Crown `survivor` only when a match was actually in progress.
  * A peer that drops during WAITING (joined then left, or never sat down)
  * must not mint a COMPLETED game — that writes a phantom win into local
- * stats (F146). Already-terminal games keep their recorded winner.
+ * stats. Already-terminal games keep their recorded winner.
  *
  * A forfeit has no winning line, so `winningCombination` stays null. The
  * `forfeited` flag is what distinguishes this legitimate winner-without-a-line
- * from a peer claiming a win it never made (F404): without it the state this
+ * from a peer claiming a win it never made: without it the state this
  * function returns is rejected by `isGameState`, and any resync or snapshot
  * carrying it is silently dropped by the receiver — which strands a rejoining
  * guest waiting on a frame that will never validate.

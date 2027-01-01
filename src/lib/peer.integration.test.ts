@@ -6,7 +6,7 @@ import { RoomClient } from "./roomClient";
  * A frame must survive the whole path: RoomClient.send stamps it, the relay
  * forwards it verbatim, and the peer's isPeerMessage admits it. Each half has
  * its own tests; none ran one through the other, which is how the `protocol`
- * stamp and the payload-less-frame gate (F85) ended up refusing each other.
+ * stamp and the payload-less-frame gate ended up refusing each other.
  */
 
 class CapturingSocket {

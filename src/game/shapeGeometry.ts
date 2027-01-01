@@ -1,23 +1,20 @@
 import { SymbolShape } from "./constants";
 
 /**
- * Every symbol, drawn once. The board and the HUD stroke these paths as SVG;
- * the background canvas traces the same commands, so a shape cannot look one
- * way on the board and another in the field behind it (it used to: the heart
- * was two different constructions and the triangle two different proportions).
+ * Every symbol, drawn once. The board and the HUD stroke these paths as SVG; the
+ * background canvas traces the same commands, so a shape cannot look one way on the
+ * board and another in the field behind it.
  *
- * Coordinates are centerlines on a 100-unit grid, centred at 50,50, using only
- * M, L, C, A and Z so SVG and canvas read them identically. Circles and arcs
- * are true arcs, not Bézier approximations: SVG draws them exactly, and the
- * canvas hands them to `ctx.arc`, which the rasteriser has a fast path for
- * (four-curve circles ran 40% slower there). The renderer strokes
- * at 7 units with round joins, so ink reaches 3.5 units past these numbers.
+ * Coordinates are centerlines on a 100-unit grid, centred at 50,50, using only M, L,
+ * C, A and Z so SVG and canvas read them identically. Circles and arcs are true arcs,
+ * not Bézier approximations: SVG draws them exactly, and `ctx.arc` has a fast path in
+ * the rasteriser (four-curve circles ran 40% slower). The renderer strokes at 7 units
+ * with round joins, so ink reaches 3.5 units past these numbers.
  *
- * Sizing is optical, not mechanical. Every shape's longest side lands between
- * 56 and 74 units, and stroked ink stays within about ±10% of the circle's, so
- * no symbol dwarfs its opponent. The old set ran from a 60-unit X to a
- * 99-unit heart that nearly clipped its box. The triangle is nudged up so its
- * mass does not sink; the heart and crescent are centred on their bounds.
+ * Sizing is optical, not mechanical. Every shape's longest side lands between 56 and
+ * 74 units, and stroked ink stays within about ±10% of the circle's, so no symbol
+ * dwarfs its opponent. The triangle is nudged up so its mass does not sink; the heart
+ * and crescent are centred on their bounds.
  */
 export type PathCommand =
   | readonly ["M", number, number]

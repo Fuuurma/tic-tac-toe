@@ -1,9 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { placePanel } from "./panelPlacement";
 
-// A 390x844 phone, the screen the stats panel used to fail on: the trigger
-// sits at the right end of the header, so a naive `left-0` panel ran 14px past
-// the edge. These cases pin the two rules that fix it — flip and shift.
+// A 390x844 phone with the trigger at the right end of the header, where a naive
+// `left-0` panel runs 14px past the edge. These cases pin flip and shift.
 const viewport = { width: 390, height: 844 };
 const panel = { width: 200, height: 132 };
 const anchorAt = (left: number, top: number) => ({

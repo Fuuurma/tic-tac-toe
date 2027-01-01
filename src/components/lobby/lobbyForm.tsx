@@ -235,9 +235,8 @@ const getRoomCodeError = (
       return t("lobby.v.joinInvalid");
     }
   }
-  // Check the RAW value: normalizeRoomId zeroes invalid codes, so
-  // `roomId &&` swallowed every invalid non-empty code (e2e regression,
-  // needs-work 10-02 P1 follow-through).
+  // Check the RAW value: normalizeRoomId zeroes invalid codes, so `roomId &&` would
+  // swallow every invalid non-empty code.
   if (action === "create" && roomId.trim() && !ROOM_ID_PATTERN.test(roomId.trim())) {
     return t("lobby.v.createInvalid");
   }
@@ -347,8 +346,7 @@ const downloadShareImage = (blob: Blob, fileName: string): void => {
 // Online availability is decided up front, on the selectors, never on
 // Start. A production build with no VITE_MATCHMAKING_URL cannot reach
 // the relay either, so Quick, Create, and Join are all dead: the Online
-// tile itself is disabled and says why (the tap used to escalate to the
-// app-wide ErrorBoundary, or dial the visitor's own 127.0.0.1). Local
+// tile itself is disabled and says why. Local
 // dev still reaches a relay at its 127.0.0.1 default, so there only
 // Quick Match, which needs the matchmaking service, is blocked.
 // Proven-unreachable relay (never had a successful read) disables
@@ -1255,9 +1253,9 @@ function useLobbyPlayers(invite: RoomInvite, onlineDraft: OnlineSetupDraft | nul
         setOpponentColor(oppositeColor(color));
         setOpponentName(t("lobby.defaultAI"));
       } else if (nextMode === GameModes.VS_FRIEND) {
-        // Hydrate the last saved opponent name so Friend mode reopens with it.
-        // An empty or invalid saved name used to leave Start permanently
-        // disabled with no visible reason, so fall back to a valid default.
+        // Reopen Friend mode with the last saved opponent name. An empty or invalid
+        // one would disable Start with no visible reason, so fall back to a valid
+        // default.
         const saved = loadPreferences().opponentName;
         setOpponentName(saved && sanitizeDisplayName(saved) === saved ? saved : t("lobby.defaultPlayer2"));
       }

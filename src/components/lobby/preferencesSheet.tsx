@@ -151,11 +151,8 @@ export function PreferencesSheet({
 const SEGMENTED_WIDTH = "grid w-[11.5rem] shrink-0 grid-cols-2";
 
 /**
- * One setting, one row: the name on the left, its control on the right,
- * hairline under it. The label used to sit above a control that hugged the
- * left edge, which left the right half of the sheet empty and made each
- * setting two stacked things instead of one line. It wraps rather than clips
- * if a translation ever outgrows the row.
+ * One setting, one row: the name on the left, its control on the right, hairline under
+ * it. It wraps rather than clips if a translation outgrows the row.
  */
 function Row({ label, children }: { label: string; children: ReactNode }) {
   return (

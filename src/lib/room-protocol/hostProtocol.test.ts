@@ -22,8 +22,7 @@ import {
 } from "./hostProtocol";
 
 // Regression pins for the rematch deadline wiring — every path that
-// resolves a pending host rematch request must clear its timeout
-// (fleet 09-13 finding: host waited forever on a silent guest).
+// resolves a pending host rematch request must clear its timeout.
 
 // The throttle tests fake timers; never let the fake clock leak into
 // the wall-clock assertions elsewhere in the file.
@@ -147,9 +146,8 @@ describe("handleHostMessage sync_request (DST-04 reconnect contract)", () => {
   });
 
   it("refuses a never-joined peer even when the game is ACTIVE or COMPLETED", () => {
-    // Review 2026-10-03 repair P2: gating on status alone let any peer
-    // pull full GameState (names/colors) with one sync_request — the
-    // same pre-join leak the WAITING check covered, one status later.
+    // Status alone is not enough: it would let any peer pull the full GameState
+    // (names, colors) with one sync_request.
     for (const gameStatus of [GameStatus.ACTIVE, GameStatus.COMPLETED]) {
       const game: GameState = {
         ...terminalGame(),
@@ -190,7 +188,7 @@ describe("handleHostMessage sync_request (DST-04 reconnect contract)", () => {
     expect(frame.type).toBe("state_snapshot");
   });
 
-  it("F392: a mid-game join resync gets one fresh host deadline per move", () => {
+  it("a mid-game join resync gets one fresh host deadline per move", () => {
     const game: GameState = {
       ...freshGameState(),
       gameStatus: GameStatus.ACTIVE,
@@ -235,7 +233,7 @@ describe("handleHostMessage sync_request (DST-04 reconnect contract)", () => {
     expect(deps.stateRef.current.turnDeadlineAt).toBe(firstDeadline);
   });
 
-  it("F392: a paused host join preserves frozen time without consuming the reset", () => {
+  it("a paused host join preserves frozen time without consuming the reset", () => {
     const game: GameState = {
       ...freshGameState(),
       gameStatus: GameStatus.ACTIVE,
@@ -323,8 +321,7 @@ describe("handleHostMessage sync_request (DST-04 reconnect contract)", () => {
   it("replies once the game is COMPLETED — the pull is the terminal catch-up", () => {
     // A guest that missed the terminal broadcast (dropped join resync)
     // has no other way to learn the game ended — refusing the pull
-    // would leave it on an ACTIVE board forever (review 2026-10-03
-    // repair P2).
+    // would leave it on an ACTIVE board forever.
     const { deps } = makeDeps(terminalGame());
 
     handleHostMessage(deps, { type: "sync_request" });
@@ -339,8 +336,7 @@ describe("handleHostMessage sync_request (DST-04 reconnect contract)", () => {
   it("throttles burst pulls — one snapshot per cooldown window", () => {
     // Fake timers drive the same clock the code reads (performance.now
     // is monotonic and vitest fakes it) — advancing time proves the
-    // branch instead of rewinding the ref the code never reads
-    // (review 2026-10-03 repair P2).
+    // branch instead of rewinding the ref the code never reads.
     vi.useFakeTimers();
     const game = {
       ...terminalGame(),
@@ -365,7 +361,7 @@ describe("handleHostMessage sync_request (DST-04 reconnect contract)", () => {
   it("refused pulls leave the throttle clock untouched", () => {
     // A pull dropped by the join/status gates must not consume the
     // window — otherwise a refused attempt would delay the peer's next
-    // legitimate pull (review 2026-10-03 repair P2).
+    // legitimate pull.
     vi.useFakeTimers();
     const game: GameState = {
       ...terminalGame(),
@@ -382,7 +378,7 @@ describe("handleHostMessage sync_request (DST-04 reconnect contract)", () => {
   });
 
   it("a processed join disarms the throttle — catch-up pull answered inside the old window", () => {
-    // Cross-game starvation pin (review 2026-10-03 repair P2): a reply
+    // Cross-game starvation pin: a reply
     // sent <1s ago must not starve the reconnecting guest's first pull —
     // the join processing resets the window.
     vi.useFakeTimers();
@@ -434,7 +430,7 @@ describe("handleHostMessage sync_request (DST-04 reconnect contract)", () => {
     handleHostMessage(deps, { type: "rematchAccept" });
     expect(deps.stateRef.current.gameStatus).toBe(GameStatus.ACTIVE);
 
-    // Same tick — inside the cooldown the old code would still enforce.
+    // Same tick: the new game starts a fresh cooldown.
     handleHostMessage(deps, { type: "sync_request" });
 
     const snapshots = send.mock.calls.filter(
@@ -507,7 +503,7 @@ describe("handleHostMessage rematch deadline", () => {
     expect(frame.gameState.players[guestSymbol].shape).not.toBe(frame.gameState.players[hostSymbol].shape);
   });
 
-  it("F362: rematchAccept re-arms the reconnect-reset budget for the new round", () => {
+  it("rematchAccept re-arms the reconnect-reset budget for the new round", () => {
     // The once-per-move full-deadline reset on reconnect is keyed on
     // moveCount, which restarts at 0 every round. A budget consumed in
     // round one must not survive into round two, or a reconnect at the
@@ -529,7 +525,7 @@ describe("handleHostMessage rematch deadline", () => {
     expect(deps.clearRematchTimeout).toHaveBeenCalledOnce();
   });
 
-  it("F254: a stray rematchDecline with no pending request writes nothing", () => {
+  it("a stray rematchDecline with no pending request writes nothing", () => {
     const { deps, getRoom } = makeDeps(terminalGame());
     deps.rematchPendingRef.current = false;
     const before = getRoom().message;
@@ -549,7 +545,7 @@ describe("handleHostMessage rematch deadline", () => {
     expect(deps.clearRematchTimeout).toHaveBeenCalledOnce();
   });
 
-  it("leave during WAITING does not crown a phantom host win (F146)", () => {
+  it("leave during WAITING does not crown a phantom host win", () => {
     const waiting: GameState = {
       ...freshGameState(),
       gameStatus: GameStatus.WAITING,
@@ -651,7 +647,7 @@ describe("applyHostMove pause gate (F225 host half)", () => {
 });
 
 describe("handleHostMessage unassigned host symbol", () => {
-  it("resyncs a guest move instead of dropping it silently (F159)", () => {
+  it("resyncs a guest move instead of dropping it silently", () => {
     const game: GameState = {
       ...freshGameState(),
       gameStatus: GameStatus.ACTIVE,
@@ -684,9 +680,7 @@ describe("handleHostMessage unassigned host symbol", () => {
   });
 });
 
-// Rematch used to be host-only: the guest could answer a request but could
-// never make one. These pin the symmetric contract — either side asks, the
-// other is prompted, and the host still owns the reset.
+// Either side asks, the other is prompted, and the host still owns the reset.
 describe("handleHostMessage guest-initiated rematch", () => {
   it("prompts the host when the guest asks for a rematch", () => {
     const { deps, getRoom } = makeDeps(terminalGame());
@@ -799,7 +793,7 @@ describe("handleHostMessage guest-initiated rematch", () => {
   });
 });
 
-describe("F582: the rematch host name is sanitized before it reaches the next match", () => {
+describe("the rematch host name is sanitized before it reaches the next match", () => {
   const namedGame = (): GameState => {
     const game = freshGameState();
     game.players[PlayerSymbol.X] = { ...game.players[PlayerSymbol.X], username: "Host" };

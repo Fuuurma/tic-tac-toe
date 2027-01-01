@@ -11,7 +11,7 @@ const DISPLAY_NAME_MIN_LENGTH = 2;
 const DISPLAY_NAME_MAX_LENGTH = 20;
 
 /**
- * F121: characters that render as nothing but are not `\s` and are well above
+ * Characters that render as nothing but are not `\s` and are well above
  * 31, so a `codePoint > 31` filter passes them straight through. A name built
  * from them reads as blank while the length check counts them as content, and
  * the whitespace collapse cannot help because they are not whitespace. Two
@@ -117,7 +117,7 @@ export const generateGuestDisplayName = (locale?: Locale): string => {
 
 const isAllowedCharacter = (character: string): boolean => {
   const codePoint = character.codePointAt(0) ?? 0;
-  // F795: 0x7F–0x9F is one block — DEL plus the C1 controls — and none of it
+  // 0x7F–0x9F is one block — DEL plus the C1 controls — and none of it
   // is `\s`, so the whitespace collapse cannot catch what this gate misses.
   return (
     codePoint > 31 &&
@@ -128,20 +128,15 @@ const isAllowedCharacter = (character: string): boolean => {
 };
 
 /**
- * The single gate every display-name string passes through: drop what is never
- * legal, then drop what is invisible. Both steps happen before any length work,
- * so a length check can only ever count characters the user can actually see.
- *
- * sanitizeDisplayName and filterDisplayNameInput used to carry their own copy of
- * this, and they drifted: the sanitizer learned to strip invisibles while the
- * input filter did not, which is exactly the F121 defect. One seam, so that
- * class of drift is not representable.
+ * The single gate every display-name string passes through: drop what is never legal,
+ * then drop what is invisible. Both steps happen before any length work, so a length
+ * check can only count characters the user can see.
  */
 const stripDisallowedCharacters = (value: string): string =>
   Array.from(value).filter(isAllowedCharacter).join("").replace(INVISIBLE_CHARS, "");
 
 /**
- * F469: the cap is a UTF-16 unit budget — the wire bound
+ * The cap is a UTF-16 unit budget — the wire bound
  * (PEER_MAX_NAME_LENGTH) counts `.length` units, so the producers must
  * honor the same unit count. Slicing the rejoined string at unit 20 splits
  * an astral character's surrogate pair and emits a lone surrogate, which
@@ -163,7 +158,7 @@ export const sanitizeDisplayName = (
   value: string | null | undefined,
   fallback = generateGuestDisplayName(),
 ): string => {
-  // F121: stripping happens before the length checks below, or a name that is
+  // Stripping happens before the length checks below, or a name that is
   // only zero-widths passes `>= MIN_LENGTH` on characters nobody can see.
   const safeValue = stripDisallowedCharacters(value || "");
   const normalized = truncateToUtf16Length(
@@ -179,10 +174,10 @@ export const sanitizeDisplayName = (
  * never legal, and deliberately does NOT trim, collapse spaces, or substitute
  * a fallback. sanitizeDisplayName's fallback made clearing the field snap back
  * to a random guest name and ate trailing spaces mid-word, so retyping a name
- * was impossible (needs-work 2026-09-10). Validation still runs the full
+ * was impossible. Validation still runs the full
  * sanitize at save time.
  *
- * F121: it shares the sanitizer's strip, and that matters because this is the
+ * It shares the sanitizer's strip, and that matters because this is the
  * field the user actually types into — when the two drifted, a pasted name
  * carried invisibles straight into storage. The cap is applied last so it
  * counts characters the user can see.

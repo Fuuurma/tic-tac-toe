@@ -5,12 +5,8 @@ import { cleanup, render } from "@testing-library/react";
 import { COLOR_RGB, Color, PlayerSymbol, SymbolShape } from "@/game/constants";
 import { Board } from "./board";
 
-// The win state used to be a fixed emerald: the one surface whose job is to
-// name a player was the only one not using that player's colour, so "green"
-// meant "someone won" and nothing said who without the sentence under the
-// board. These cases pin the replacement: the winning line wears the WINNER'S
-// colour, which the cell takes from its own mark (the board-level
-// --player-color tracks the NEXT player, for hover previews).
+// The winning line wears the WINNER'S colour, which the cell takes from its own mark:
+// the board-level --player-color tracks the NEXT player, for hover previews.
 
 const board: (PlayerSymbol | null)[] = [
   PlayerSymbol.X, PlayerSymbol.X, PlayerSymbol.X,

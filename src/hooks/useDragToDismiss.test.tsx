@@ -17,7 +17,7 @@ beforeAll(() => {
 });
 
 /**
- * F632: the modal sheet stays MOUNTED when closed, so an offset parked
+ * The modal sheet stays MOUNTED when closed, so an offset parked
  * by a swipe-dismiss survived the reopen and the sheet reappeared
  * translated. The pin drives a real 150px swipe through the handle and
  * asserts the parked travel is gone after close + reopen.
@@ -85,7 +85,7 @@ function finishSubthresholdDrag(handle: HTMLElement) {
   });
 }
 
-describe("useDragToDismiss sheet reopen (F632)", () => {
+describe("useDragToDismiss sheet reopen", () => {
   it("drops a swipe-dismiss offset when the sheet closes and reopens", () => {
     const onClose = vi.fn();
     const { getByTestId, rerender } = render(
@@ -115,7 +115,7 @@ describe("useDragToDismiss sheet reopen (F632)", () => {
   });
 });
 
-describe("useDragToDismiss settling (F652)", () => {
+describe("useDragToDismiss settling", () => {
   it("keeps the latest snap-back transition through a rapid re-grab", () => {
     vi.useFakeTimers();
     const onClose = vi.fn();
@@ -159,7 +159,7 @@ describe("useDragToDismiss settling (F652)", () => {
   });
 });
 
-describe("useDragToDismiss disabled gesture (F666)", () => {
+describe("useDragToDismiss disabled gesture", () => {
   it("drops a captured drag when disabled before it is reenabled", () => {
     const onClose = vi.fn();
     const { getByTestId, rerender } = render(

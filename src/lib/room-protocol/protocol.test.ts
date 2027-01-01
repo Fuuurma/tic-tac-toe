@@ -6,9 +6,7 @@ import { createInitialGameState } from '../../game/logic';
 import { GameModes, GameStatus } from '../../game/constants';
 
 /**
- * Protocol-level regression locks for the guest/host message cores
- * (fleet critic 2026-09-06: both the misplaced rollback branch and the
- * rematch identity swap were invisible without these).
+ * Protocol-level regression locks for the guest/host message cores.
  */
 
 function gameState(overrides: Partial<GameState>): GameState {
@@ -178,7 +176,7 @@ describe('hostProtocol.handleHostMessage — rematch identity', () => {
     const sent: Array<{ type: string; symbol?: string; gameState: GameState }> = [];
     const deps = makeDeps(state, 'X', sent);
 
-    // F478: force the swap so indexing identities by the new symbol fails.
+    // Force the swap so indexing identities by the new symbol fails.
     const random = vi.spyOn(Math, 'random').mockReturnValue(0.75);
     try {
       handleHostMessage(deps as never, { type: 'rematchAccept' });
@@ -270,7 +268,7 @@ describe('guestProtocol.handleGuestMessage — symbol update on gameStart', () =
   });
 });
 
-describe('guestProtocol.handleGuestMessage — rematch prompt gate (F191)', () => {
+describe('guestProtocol.handleGuestMessage — rematch prompt gate', () => {
   const makeGuestDeps = (state: GameState, patches: unknown[]) => ({
     stateRef: { current: state },
     guestSymbolRef: { current: 'O' as never },
@@ -312,12 +310,10 @@ describe('guestProtocol.handleGuestMessage — rematch prompt gate (F191)', () =
   });
 });
 
-// F590: a pause used to overwrite the current message unconditionally and
-// clear it on resume, so a live notice (rematch prompt, error text) was
-// destroyed. The pause frame now stashes a live message and restores it on
-// resume — while the 5b76d7b contract still holds: resume clears only the
-// pause notice, leaving a message that arrived mid-pause alone.
-describe('guestProtocol.handleGuestMessage — pause message stash (F590)', () => {
+// The pause frame stashes a live message (rematch prompt, error text) and restores it
+// on resume. Resume clears only the pause notice, leaving a message that arrived
+// mid-pause alone.
+describe('guestProtocol.handleGuestMessage — pause message stash', () => {
   const PAUSE_TEXT = 'Your host paused the game';
   const REMATCH_NOTICE = 'Ada wants a rematch. Accept or decline below.';
   type RoomSlice = {

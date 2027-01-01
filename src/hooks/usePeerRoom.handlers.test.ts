@@ -24,9 +24,8 @@ import {
 } from "@/lib/room-protocol/peerRoomHelpers";
 
 /**
- * The handlers the hook used to inline. Each one is a pure function over an
- * explicit dependency bag, so the behaviour the hook depends on is pinned
- * here without rendering anything.
+ * Each handler is a pure function over an explicit dependency bag, so the behaviour
+ * the hook depends on is pinned here without rendering anything.
  */
 
 const activeGame = (): GameState => ({
@@ -207,7 +206,7 @@ describe("applyLocalPause", () => {
     );
   });
 
-  it("never rebuilds the deadline for a guest resume (F226)", () => {
+  it("never rebuilds the deadline for a guest resume", () => {
     vi.useFakeTimers();
     vi.setSystemTime(1000);
 

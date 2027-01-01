@@ -3,18 +3,9 @@ import { dirname, join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
 /**
- * Guards the path inventory in AGENTS.md.
- *
- * F411 recorded a bullet for `src/types.ts` — "(currently in logic.ts and
- * constants.ts)" — for a file that does not exist and never did, pointing at
- * two files that have lived under `src/game/` since the domain refactor and are
- * already listed one bullet above. The drift survived because a doc bullet is
- * invisible to every other gate: lint, tsc and vitest all pass on a wrong
- * path, and the only cost lands on whoever is navigating the repo cold.
- *
- * So the inventory is checked the same way the rest of the repo is: by a test.
- * Scoped to the "Project Structure" section on purpose — the rest of AGENTS.md
- * is prose that legitimately mentions things that are not paths.
+ * Guards the path inventory in AGENTS.md: lint, tsc and vitest all pass on a wrong
+ * path. Scoped to the "Project Structure" section, because the rest is prose that may
+ * mention things that are not paths.
  */
 
 const repoRoot = resolve(dirname(new URL(import.meta.url).pathname), "..", "..");

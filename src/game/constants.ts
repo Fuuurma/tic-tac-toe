@@ -100,7 +100,7 @@ export const TURN_DURATION_OPTIONS = [5_000, 10_000, 20_000] as const;
 export const isTurnDurationOption = (value: unknown): value is (typeof TURN_DURATION_OPTIONS)[number] =>
   (TURN_DURATION_OPTIONS as readonly unknown[]).includes(value);
 export const REMATCH_TIMEOUT_MS = 30_000;
-// F712: bound on a guest's "Waiting for host…" wait. Must exceed the relay's
+// Bound on a guest's "Waiting for host…" wait. Must exceed the relay's
 // 30s reconnect grace so a dropped-but-seated host resolves through the DO's
 // own peer-left signal before this deadline fires for a never-seated one.
 export const HOST_ABSENT_TIMEOUT_MS = 45_000;
@@ -216,7 +216,7 @@ export const COLOR_BG_CLASSES: Record<Color, string> = {
 };
 
 // Mark ink per chip background: white text fails contrast on the light
-// 500-weights (yellow/green/orange) — those take near-black ink (F298).
+// 500-weights (yellow/green/orange) — those take near-black ink.
 export const COLOR_MARK_TEXT: Record<Color, string> = {
   [Color.BLUE]: "text-white",
   [Color.GREEN]: "text-neutral-950",

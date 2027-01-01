@@ -29,7 +29,7 @@ import { getAIMove } from "@/game/ai";
 import { replayLinkState } from "@/lib/moveLink";
 import { useLocalGame, type LocalGameInput } from "./useLocalGame";
 
-// F578: the mock delegates to the real engine — every existing assertion
+// The mock delegates to the real engine — every existing assertion
 // keeps its exact behavior — while recording the difficulty the hook asks
 // for, so a mid-game settings switch can be caught red-handed.
 vi.mock("@/game/ai", async (importOriginal) => {
@@ -37,7 +37,7 @@ vi.mock("@/game/ai", async (importOriginal) => {
   return { ...actual, getAIMove: vi.fn(actual.getAIMove) };
 });
 
-// Hook-level coverage for the local "ran out of time" notice (F300):
+// Hook-level coverage for the local "ran out of time" notice:
 // gameState.turnNotice must move atomically with the move that raises or
 // clears it — through human clicks, the AI commit path, and reset/exit —
 // and App.tsx renders it into the players panel's `message` prop.
@@ -434,7 +434,7 @@ describe("useLocalGame click semantics", () => {
   });
 });
 
-describe("useLocalGame AI difficulty source (F578)", () => {
+describe("useLocalGame AI difficulty source", () => {
   it("plays the creation difficulty even when settings switch mid-game", () => {
     vi.mocked(getAIMove).mockClear();
     // Created at EASY (makeInput's default); the human (X) opens.

@@ -18,13 +18,9 @@ import type { PeerRole } from "./state";
 import type { PeerRoomState } from "./state";
 
 /**
- * Relay lifecycle-event handling, extracted from usePeerRoom (god-hook
- * decomposition, slice 2).
- *
- * These are the Durable-Object relay's envelope events — welcome,
- * peer-joined/-reconnected/-left, error — as opposed to the game
- * protocol messages in hostProtocol/guestProtocol. They drive the
- * connection status machine and the host's reconnect reconciliation.
+ * The relay's envelope events (welcome, peer-joined, peer-reconnected, peer-left,
+ * error), as opposed to the game messages in hostProtocol and guestProtocol. They
+ * drive the connection status machine and the host's reconnect reconciliation.
  */
 export interface RelayEventDeps {
   roomRef: { current: RoomClient | null };
@@ -35,34 +31,31 @@ export interface RelayEventDeps {
   hostSymbolRef: { current: PlayerSymbol | null };
   guestSymbolRef: { current: PlayerSymbol | null };
   rematchPendingRef: { current: boolean };
-  /** Last move the reconnect grace reset the timer for (fleet 09-07
-   *  finding 2: one full reset per move — repeated reconnects within
-   *  the same turn keep the remaining time). */
+  /** Last move the reconnect grace reset the timer for. */
   reconnectResetsRef: { current: { moveCount: number } };
   /** True while the host's mid-game overlay (Settings/Help) is open and
-   *  the turn clock is frozen (fleet 09-22 / F288): a socket blip must
+   *  the turn clock is frozen: a socket blip must
    *  not rebuild the deadline or restart the interval. */
   pausedRef: { current: boolean };
   setState: React.Dispatch<React.SetStateAction<PeerRoomState>>;
   commitHostState: (gameState: GameState) => void;
   broadcastGameState: (gameState: GameState, timeoutName?: string) => void;
   /** Guest → host pull for an authoritative snapshot on reconnect
-   *  (gambit-deck sync_request/state_snapshot contract, DST-04). A dropped
+   *  (gambit-deck sync_request/state_snapshot contract). A dropped
    *  pull needs no retry — the join resync / next host gameUpdate still
    *  reconcile the guest, so callers deliberately ignore send()'s
-   *  boolean (review 2026-10-03 repair: the unused return was interface
-   *  churn, reverted to void). */
+   *  boolean. */
   requestSync: () => void;
   startTimer: () => void;
   stopTimer: () => void;
   clearRematchTimeout: () => void;
-  /** F712/F726: absent-peer wait bound for quick-match guests and hosts.
+  /** Absent-peer wait bound for quick-match guests and hosts.
    *  Cleared when the peer seats, on peer-left, and by the hook on
    *  leave/unmount/room entry. Null while no deadline is armed. */
   waitingForHostTimeoutRef: {
     current: ReturnType<typeof setTimeout> | null;
   };
-  /** F712: the absolute epoch-ms the wait must end by, fixed by the FIRST
+  /** The absolute epoch-ms the wait must end by, fixed by the FIRST
    *  opponent-less welcome. A reconnect's fresh welcome re-arms only the
    *  remaining wait — per-arm setTimeout alone would hand a flapping
    *  socket a new HOST_ABSENT_TIMEOUT_MS every cycle and the stranded-peer
@@ -71,11 +64,10 @@ export interface RelayEventDeps {
 }
 
 /**
- * F712: post-89ba965 the quick-match host's room socket connects only after
- * the match lands, so a host first-connect failure strands an allocated
- * guest in a room whose expected host seat never fills — GameRoomDO reaps
- * slots by `disconnectedAt` and a never-seated host is no slot, so no
- * peer-left/expired frame ever arrives. The wait has to end client-side.
+ * The quick-match host's socket connects only after the match lands, so a failed first
+ * connect strands the guest in a room whose host seat never fills. GameRoomDO reaps
+ * slots by `disconnectedAt` and a never-seated host is no slot, so no frame ever
+ * arrives: the wait has to end client-side.
  */
 function armWaitingForHostDeadline(deps: RelayEventDeps) {
   if (deps.waitingForHostDeadlineAtRef.current === null) {
@@ -94,8 +86,7 @@ function armWaitingForHostDeadline(deps: RelayEventDeps) {
     deps.waitingForHostDeadlineAtRef.current = null;
     // The terminal write rides ahead of close() so the socket teardown's
     // synchronous "You left" loses to the disconnected-message guard —
-    // the same ordering the peer-left terminal branch relies on
-    // (needs-work 10-02 P1). Reaching here means the socket is connected
+    // the same ordering the peer-left terminal branch relies on. Reaching here means the socket is connected
     // (the mid-reconnect case returned above), so the sever always lands.
     deps.setState((prev) => {
       if (
@@ -111,7 +102,7 @@ function armWaitingForHostDeadline(deps: RelayEventDeps) {
           canRetryReconnect: false,
         };
       }
-      // F726: the quick-match host is the symmetric case — its welcome
+      // The quick-match host is the symmetric case — its welcome
       // wrote status "waiting" and no guest ever seated.
       if (prev.role === "host" && prev.status === "waiting") {
         return {
@@ -174,7 +165,7 @@ export function handleRelayEvent(
     if (role === "host") {
       // Host wakes up (initial or reconnect). If opponent present, they're
       // already back; if not, wait for peer-joined.
-      // F726: a quick-match host is the symmetric case of F712's guest — the
+      // A quick-match host is the symmetric case of guest — the
       // allocated guest may never seat, and without a deadline the host
       // waits until manual leave. peer-joined clears the deadline the
       // moment the guest's socket seats.
@@ -190,8 +181,7 @@ export function handleRelayEvent(
       if (opponent) {
         // Host reconnects with opponent present — restart the turn
         // timer. Without this the timer stays stopped from the
-        // peer-left:disconnect event and the host's display is frozen
-        // (fleet audit 2026-09-06 P2-2).
+        // peer-left:disconnect event and the host's display is frozen.
         // Prefer the live ref, fall back to the state-recorded symbol;
         // never guess X — without a known host symbol keep the recorded
         // guest symbol rather than derive off a wrong default.
@@ -210,10 +200,9 @@ export function handleRelayEvent(
         // local-only forced move the guest never saw — broadcast the
         // authoritative state either way, and reset the stale deadline
         // (bounded: once per move, same guard as peer-reconnected) so the
-        // first post-reconnect tick can't instantly force a move
-        // (fleet needs-work 2026-09-07 P1 / 09-08 P2).
+        // first post-reconnect tick can't instantly force a move.
         const current = stateRef.current;
-        // F288: while the host is paused (Settings/Help overlay) a guest
+        // While the host is paused (Settings/Help overlay) a guest
         // socket blip must not rebuild the frozen deadline or restart the
         // interval — the else-branch commits the unchanged state so the
         // rejoining guest catches up, and leaves the clock stopped. The
@@ -228,7 +217,7 @@ export function handleRelayEvent(
         } else {
           commitHostState(current);
         }
-        // F456: the timer must be gated on the game still being live, not just
+        // The timer must be gated on the game still being live, not just
         // on the pause flag. A terminal game takes the commit else-branch
         // above — a rejoining guest still needs that catch-up — but has no
         // clock to run. The peer-reconnected twin further down already nests
@@ -268,7 +257,7 @@ export function handleRelayEvent(
             )
           : clearedMessage()),
       }));
-      // F712: with no host seated the wait is unbounded — arm the deadline.
+      // With no host seated the wait is unbounded — arm the deadline.
       if (waitingForHandshake) {
         armWaitingForHostDeadline(deps);
       } else {
@@ -278,7 +267,7 @@ export function handleRelayEvent(
       // means this welcome is a REconnect, not a first join — ask the
       // host for an authoritative state_snapshot in case our re-sent
       // `join` or the host's peer-reconnected push was dropped.
-      // COMPLETED counts too (review 2026-10-03 repair P2): a guest that
+      // COMPLETED counts too: a guest that
       // thinks the game ended but missed the rematch `gameStart` has no
       // other catch-up, and that is exactly when divergence is worst.
       if (!awaitingSnapshot) {
@@ -289,7 +278,7 @@ export function handleRelayEvent(
   }
   if (event.type === "peer-reconnected") {
     const awaitingSnapshot = firstSnapshotPending(deps);
-    // F712: for a guest this means the host's socket is back — the
+    // For a guest this means the host's socket is back — the
     // host-absent wait is over either way.
     if (awaitingSnapshot) {
       armWaitingForHostDeadline(deps);
@@ -299,8 +288,7 @@ export function handleRelayEvent(
     // Preserve rematchIncoming: a transient blip must not kill a live
     // rematch prompt — the host's pending request survives a socket
     // drop, and the terminal peer-left branch still clears the flag if
-    // the peer never returns (review 2026-10-03 repair P2: clearing it
-    // here defeated the terminal-snapshot preserve in guestProtocol).
+    // the peer never returns.
     setState((prev) => ({
       ...prev,
       status: awaitingSnapshot ? "connecting" : "connected",
@@ -315,13 +303,13 @@ export function handleRelayEvent(
       // state so the rejoining guest catches up. Without this reset the
       // very next tick can fire a forced random move.
       const current = stateRef.current;
-      // F288: same pause gate as the welcome branch — a paused host commits
+      // Same pause gate as the welcome branch — a paused host commits
       // the unchanged state so the rejoining guest catches up (the wire
       // payload still recomputes remaining off the stale deadline to ≈0,
       // which is what connected guests already see during a pause) but
       // never resets or restarts the clock.
       if (isGameActive(current) && !pausedRef.current) {
-        // Bound the reconnect grace (fleet 09-07 finding 2): a full
+        // Bound the reconnect grace: a full
         // reset is allowed once per move — repeated disconnect/
         // reconnect cycles within the same turn keep the remaining
         // time, so a guest can't stall the timeout indefinitely. The
@@ -338,7 +326,7 @@ export function handleRelayEvent(
         // the old deadline is stale after a disconnect. Without this the
         // guest timer ticks against a past deadline, briefly showing 0
         // and potentially firing the local "ran out of time" branch
-        // before the host's gameUpdate arrives (fleet 09-07 P1).
+        // before the host's gameUpdate arrives.
         const resynthesized = {
           ...current,
           turnDeadlineAt: rebuildDeadline(current.turnTimeRemaining, Date.now(), turnDurationOf(current) ?? undefined),
@@ -346,28 +334,26 @@ export function handleRelayEvent(
         stateRef.current = resynthesized;
         // Commit unconditionally: the ref above is already resynthesized,
         // so gating this setState on reference equality would skip the
-        // render while leaving the ref diverged (fleet F35). Every other
+        // render while leaving the ref diverged. Every other
         // gameState commit in this slice writes ref + render together.
         setState((prev) => ({ ...prev, gameState: resynthesized }));
-        // Pull the authoritative state too (review 2026-10-03 P2): this
+        // Pull the authoritative state too: this
         // event means the HOST reconnected — its welcome broadcast may
         // have dropped while our socket stayed up, leaving us on a stale
         // board until the next move. The join resend only covers WAITING
-        // (F252), so mid-game needs the pull like the welcome branch.
+        //, so mid-game needs the pull like the welcome branch.
         // Issue the pull BEFORE restarting the clock so the authoritative
-        // snapshot is in flight while the stale-board countdown resumes
-        // (review 2026-10-03 repair P3).
+        // snapshot is in flight while the stale-board countdown resumes.
         requestSync();
-        // F444: a paused guest (its own Settings/Help overlay open) must
+        // A paused guest (its own Settings/Help overlay open) must
         // not restart the tick either — the interval drains the frozen
-        // remaining behind the overlay, the same pause bypass F288 closed
-        // on the host. The pull above still lands the authoritative
+        // remaining behind the overlay, the same bypass the host guards against. The pull above still lands the authoritative
         // snapshot; the timer effect restarts the clock on unpause.
         if (!pausedRef.current) startTimer();
       } else if (current.gameStatus === GameStatus.COMPLETED) {
         // Local says terminal but the host may have rematched while we
         // were deaf — the pull is the only catch-up now that COMPLETED
-        // snapshots are served (review 2026-10-03 repair P2). No
+        // snapshots are served. No
         // deadline work: a terminal state has no live clock.
         requestSync();
       }
@@ -408,7 +394,7 @@ export function handleRelayEvent(
       // protocol sets status to "disconnected" + winner before the
       // relay's transient disconnect event arrives. Without this guard
       // the disconnect flips it back to "reconnecting" for the 30s
-      // grace, hiding the forfeit result (fleet audit 2026-09-06 P2-1).
+      // grace, hiding the forfeit result.
       // The guard lives INSIDE the updater because that is the only place
       // the current status is readable — `stateRef` mirrors the GameState,
       // not the connection status, and there is no status ref in these deps.
@@ -433,7 +419,7 @@ export function handleRelayEvent(
         "disconnect",
       );
       // rematchIncoming survives the transient grace window — the terminal
-      // closed/expired branch below still clears it (review 2026-10-03 P2).
+      // closed/expired branch below still clears it.
       setState((prev) =>
         prev.status === "disconnected"
           ? prev
@@ -449,16 +435,15 @@ export function handleRelayEvent(
     clearRematchTimeout();
     const current = stateRef.current;
     const leaveReason = reason === "expired" ? "expired" : "closed";
-    // F234: the session is terminal — sever the socket client-side so the
-    // relay's later close can't trigger auto-reconnect (hadSession is true
-    // post-F151) and strand the survivor on a dead room.
+    // The session is terminal — sever the socket client-side so the
+    // relay's later close can't trigger auto-reconnect (hadSession is true) and strand the survivor on a dead room.
     //
-    // needs-work 10-02 P1: close() fires the status handler SYNCHRONOUSLY
+    // close() fires the status handler SYNCHRONOUSLY
     // with message "You left" — running it before the terminal setState
     // made the disconnected-guard below early-return, so the survivor
     // always saw "You left" instead of the peer-left message. Apply the
     // terminal state FIRST; close()'s own "You left" then loses to the
-    // already-disconnected guard, exactly as F234 intended.
+    // already-disconnected guard.
     setState((prev) => {
       if (prev.status === "disconnected") return { ...prev, canRetryReconnect: false };
       // Crown the surviving side's symbol — prefer the live ref, fall back
@@ -489,9 +474,9 @@ export function handleRelayEvent(
   }
   if (event.type === "error") {
     // Cap message length — a hostile relay or injected error could
-    // send an arbitrarily long string (fleet audit 2026-09-06 P4).
+    // send an arbitrarily long string.
     // Validate message is a string; reject non-string values from a
-    // malicious or buggy relay (fleet needs-work 2026-09-07 P2).
+    // malicious or buggy relay.
     const msg = (event as { message?: unknown }).message;
     setState((prev) => ({
       ...prev,

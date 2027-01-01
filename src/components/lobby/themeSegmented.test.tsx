@@ -4,10 +4,8 @@ import { describe, expect, it, afterEach } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { ThemeSegmented } from "./themeToggle";
 
-// The theme control used to be an icon that flipped on tap, so the current
-// theme was inferred from a glyph and the two choices were never both visible.
-// These cases pin what the segmented control buys: both options are always
-// present, and state is stated (`aria-pressed`) rather than implied.
+// Both options are always present, and state is stated (`aria-pressed`) rather than
+// implied.
 
 function pressed(): { light: boolean; dark: boolean } {
   return {

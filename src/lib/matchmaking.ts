@@ -109,7 +109,7 @@ function parseMatched(matchRaw: unknown, baseUrl?: string): Match | null {
 /** The wire is not the type system: a 200 with `{}`, an error body, or a
  *  newer response shape must not flow through as a cast — downstream reads
  *  `response.ticket` (→ `?ticket=undefined` poll loop) and `match.roomId`
- *  (→ crash) verbatim (devin 2026-09-10 finding). */
+ *  (→ crash) verbatim. */
 export function parseMatchmakingResponse(data: unknown, baseUrl?: string): MatchmakingResponse {
   if (!isRecord(data)) {
     throw new Error("Malformed matchmaking response: not an object");
@@ -144,13 +144,9 @@ const _matchmakingUrl = import.meta.env.VITE_MATCHMAKING_URL;
 /**
  * Whether this build can reach a matchmaking backend at all.
  *
- * A production build without `VITE_MATCHMAKING_URL` is a build misconfig,
- * and it used to be enforced with a throw at module scope. That throw was
- * inside the lazily-loaded online chunk, so it escalated to the app-wide
- * ErrorBoundary: one missing variable replaced the whole product, including
- * the single-player games the visitor was playing, with a developer-facing
- * message. The URL is now resolved per call so only online play fails, and
- * only when it is actually used.
+ * A production build without `VITE_MATCHMAKING_URL` is a build misconfig. The URL is
+ * resolved per call so only online play fails: a throw at module scope would reach the
+ * app-wide ErrorBoundary and take down the single-player games too.
  */
 export const MATCHMAKING_CONFIGURED = Boolean(_matchmakingUrl);
 
@@ -207,10 +203,9 @@ async function throwMatchmakingError(action: string, response: Response): Promis
 }
 
 /**
- * The queue no longer knows this ticket: it expired (or was consumed) and
- * no further poll can pair it. Terminal, unlike a 5xx or a hung fetch —
- * callers stop polling on this error instead of burning retries and
- * showing the raw 404 body to the player.
+ * The ticket expired or was consumed, so no further poll can pair it. Terminal, unlike
+ * a 5xx or a hung fetch: callers stop polling instead of burning retries and showing
+ * the raw 404 body.
  */
 export class TicketExpiredError extends Error {
   readonly ticket: string;
