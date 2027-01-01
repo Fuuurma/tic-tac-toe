@@ -101,9 +101,11 @@ export function classifyBootRoute(inputs: BootRouteInputs): BootRoute {
     }
     expiredOnlineResume = inputs.hasExpiredOnlineResume === true;
   }
-  const localSnapshot = inputs.loadLocalGameSnapshot();
-  if (localSnapshot) {
-    return { kind: "resume-local", localSnapshot };
+  if (!expiredOnlineResume) {
+    const localSnapshot = inputs.loadLocalGameSnapshot();
+    if (localSnapshot) {
+      return { kind: "resume-local", localSnapshot };
+    }
   }
   if (inputs.shouldShowOnboarding()) {
     return { kind: "onboarding" };

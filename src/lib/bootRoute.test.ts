@@ -507,14 +507,17 @@ describe("classifyBootRoute expired online resume", () => {
       hostSnapshot: hostSnapshot(),
       onlineAction: "create",
     });
-    expect(
-      classifyBootRoute(
-        inputs({
-          hasExpiredOnlineResume: true,
-          loadLocalGameSnapshot: () => localSnapshot,
-        }),
-      ),
-    ).toEqual({ kind: "resume-local", localSnapshot });
+  });
+
+  it("routes an expired online resume to the lobby notice before a local restore", () => {
+    const route = classifyBootRoute(
+      inputs({
+        hasExpiredOnlineResume: true,
+        loadLocalGameSnapshot: () => localSnapshot,
+      }),
+    );
+
+    expect(route).toEqual({ kind: "lobby", expiredOnlineResume: true });
   });
 
   it("keeps arrivals and onboarding ahead of the expired-resume mark", () => {
