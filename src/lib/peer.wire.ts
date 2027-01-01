@@ -31,9 +31,9 @@ import { isReaction, type Reaction } from "@/lib/social";
 export type PeerMessage =
   | { type: "social_reaction"; id: Reaction }
   | { type: "join"; displayName: string; guestId: string; preferredColor?: Color; protocolVersion?: number }
-  | { type: "joined"; symbol: PlayerSymbol; color: Color; gameState: GameState; roundMoves?: readonly Move[] }
-  | { type: "gameStart"; symbol: PlayerSymbol; gameState: GameState; roundMoves?: readonly Move[] }
-  | { type: "gameUpdate"; gameState: GameState; roundMoves?: readonly Move[]; timeoutName?: string }
+  | { type: "joined"; symbol: PlayerSymbol; color: Color; gameState: GameState; roundMoves?: readonly Move[]; round?: number }
+  | { type: "gameStart"; symbol: PlayerSymbol; gameState: GameState; roundMoves?: readonly Move[]; round?: number }
+  | { type: "gameUpdate"; gameState: GameState; roundMoves?: readonly Move[]; timeoutName?: string; round?: number }
   | { type: "move"; index: number; from?: number }
   | { type: "rematchRequested"; requesterSymbol: PlayerSymbol }
   | { type: "rematchAccept" }
@@ -42,7 +42,7 @@ export type PeerMessage =
   | { type: "leave" }
   | { type: "joinRefused" }
   | { type: "sync_request" }
-  | { type: "state_snapshot"; gameState: GameState; roundMoves?: readonly Move[]; symbol?: PlayerSymbol }
+  | { type: "state_snapshot"; gameState: GameState; roundMoves?: readonly Move[]; symbol?: PlayerSymbol; round?: number }
   /**
    * Host → guest: the host froze the clock (Settings/Help/confirm open).
    * Without this the guest's countdown drained to 0 against a clock that had
@@ -73,6 +73,7 @@ export const PEER_MAX_ERROR_LENGTH = 200;
  * treats 120 plies as "effectively endless".
  */
 export const PEER_MAX_MOVE_COUNT = 10_000;
+export const PEER_MAX_ROUND = 1_000_000;
 
 /** Wire payload for any host→guest state send. The absolute
  *  `turnDeadlineAt` is computed on the HOST clock — a guest whose clock
@@ -162,6 +163,9 @@ const isIntegerInRange = (
 const isBoundedCellIndex = (value: unknown): value is number =>
   isIntegerInRange(value, 0, PEER_MAX_BOARD_INDEX);
 
+export const isPeerRound = (value: unknown): value is number =>
+  isIntegerInRange(value, 1, PEER_MAX_ROUND);
+
 function completeHistory(length: number, moveCount: unknown) {
   return length === moveCount && length <= MAX_REPLAY_MOVES;
 }
@@ -188,6 +192,10 @@ export function roundMovesForState(game: GameState, roundMoves: readonly Move[] 
   return roundMoves && completeHistory(roundMoves.length, game.moveCount)
     ? { roundMoves }
     : {};
+}
+
+export function roundFrameFields(round: number | undefined): { round?: number } {
+  return round === undefined ? {} : { round };
 }
 
 const isBoundedIndexArray = (
@@ -616,12 +624,14 @@ export const isPeerMessage = (value: unknown): value is PeerMessage => {
         isColor(message.color) &&
         isGameState(message.gameState) &&
         validRoundMoves(message.roundMoves, message.gameState.moveCount) &&
+        isOptional(message.round, isPeerRound) &&
         message.color === message.gameState.players[message.symbol].color
       );
     case "gameStart":
       return (
         isGameState(message.gameState) &&
         validRoundMoves(message.roundMoves, message.gameState.moveCount) &&
+        isOptional(message.round, isPeerRound) &&
         isPlayerSymbol(message.symbol) &&
         isFreshGameStart(message.gameState)
       );
@@ -629,6 +639,7 @@ export const isPeerMessage = (value: unknown): value is PeerMessage => {
       return (
         isGameState(message.gameState) &&
         validRoundMoves(message.roundMoves, message.gameState.moveCount) &&
+        isOptional(message.round, isPeerRound) &&
         isOptional(message.timeoutName, isBoundedDisplayName)
       );
     case "move":
@@ -653,6 +664,7 @@ export const isPeerMessage = (value: unknown): value is PeerMessage => {
       return (
         isGameState(message.gameState) &&
         validRoundMoves(message.roundMoves, message.gameState.moveCount) &&
+        isOptional(message.round, isPeerRound) &&
         isOptional(message.symbol, isPlayerSymbol)
       );
     case "pause":

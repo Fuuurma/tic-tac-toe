@@ -464,3 +464,22 @@ describe("isExpiredHostSnapshotStored", () => {
     expect(isExpiredHostSnapshotStored(throwingStorage())).toBe(false);
   });
 });
+
+describe("hostSnapshot round", () => {
+  it("round-trips a valid round", () => {
+    const { storage } = fakeStorage();
+
+    saveHostSnapshot({ ...snapshotFixture(), round: 4 }, storage);
+
+    expect(loadHostSnapshot(storage)?.round).toBe(4);
+  });
+
+  it("rejects an invalid round and removes the key", () => {
+    const { storage } = fakeStorage();
+    for (const round of [0, -1, 1.5, "4", null, 1_000_001]) {
+      seedRaw(storage, storedFixture({ round }));
+      expect(loadHostSnapshot(storage)).toBeNull();
+      expect(storage.getItem(HOST_SNAPSHOT_STORAGE_KEY)).toBeNull();
+    }
+  });
+});

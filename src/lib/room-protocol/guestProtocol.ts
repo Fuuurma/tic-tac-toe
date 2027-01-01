@@ -23,7 +23,7 @@ import { recordSeriesRound } from "./series";
  * `leave` ends the game with the guest as winner by forfeit.
  */
 export interface GuestProtocolDeps {
-  stateRef: { current: GameState };
+  stateRef: { current: GameState; round?: number };
   guestSymbolRef: { current: PlayerSymbol | null };
   /** Optimistic-move rollback snapshot; cleared ONLY on an
    *  authoritative host update (never in the ref-sync effect). */
@@ -56,6 +56,21 @@ const messageSnapshot = (state: PeerRoomState): PeerRoomMessage => ({
   messageVars: state.messageVars,
 });
 
+const completedStateFingerprint = (state: GameState): string =>
+  JSON.stringify(state, (key, value) =>
+    key === "turnDeadlineAt" ||
+    key === "turnTimeRemaining" ||
+    key === "lastMoveAt" ||
+    key === "turnNotice"
+      ? undefined
+      : value,
+  );
+
+const sameCompletedState = (current: GameState, incoming: GameState): boolean =>
+  current.gameStatus === GameStatus.COMPLETED &&
+  incoming.gameStatus === GameStatus.COMPLETED &&
+  completedStateFingerprint(current) === completedStateFingerprint(incoming);
+
 /**
  * Handles one peer message addressed to the guest (routed by role in
  * buildRoomClient).
@@ -73,6 +88,21 @@ export function handleGuestMessage(deps: GuestProtocolDeps, message: PeerMessage
   } = deps;
   {
     if (message.type === "joined" || message.type === "gameStart" || message.type === "gameUpdate" || message.type === "state_snapshot") {
+      const frameRound = message.round;
+      const trackedRound = stateRef.round;
+      if (frameRound === undefined) {
+        stateRef.round = undefined;
+      } else if (trackedRound !== undefined && frameRound < trackedRound) {
+        return;
+      }
+      const newerRound =
+        frameRound !== undefined &&
+        trackedRound !== undefined &&
+        frameRound > trackedRound;
+      const sameRound =
+        frameRound !== undefined &&
+        trackedRound !== undefined &&
+        frameRound === trackedRound;
       // F618: a snapshot is only applied when this guest asked for one
       // (reconnect resync). An unsolicited snapshot must not overwrite a
       // live board. A solicited one is consumed here, so a duplicate or
@@ -84,6 +114,7 @@ export function handleGuestMessage(deps: GuestProtocolDeps, message: PeerMessage
       // a terminal game, so both still apply.
       if (
         message.type === "gameStart" &&
+        !newerRound &&
         isGameActive(stateRef.current) &&
         stateRef.current.moveCount > 0
       ) {
@@ -93,7 +124,23 @@ export function handleGuestMessage(deps: GuestProtocolDeps, message: PeerMessage
       const moveRejected =
         pending !== null && pending.moveCount === message.gameState.moveCount;
       if (
+        sameRound &&
+        message.gameState.moveCount < stateRef.current.moveCount &&
+        !moveRejected
+      ) {
+        return;
+      }
+      if (
+        sameRound &&
+        stateRef.current.gameStatus === GameStatus.COMPLETED &&
+        !moveRejected &&
+        !sameCompletedState(stateRef.current, message.gameState)
+      ) {
+        return;
+      }
+      if (
         message.type !== "gameStart" &&
+        !newerRound &&
         isGameActive(stateRef.current) &&
         message.gameState.moveCount < stateRef.current.moveCount &&
         !moveRejected
@@ -129,12 +176,16 @@ export function handleGuestMessage(deps: GuestProtocolDeps, message: PeerMessage
       const previousGuestSymbol = guestSymbolRef.current;
       const startsNextRound =
         previousGameStatus === GameStatus.COMPLETED &&
-        isGameActive(message.gameState) &&
-        !moveRejected;
+        !moveRejected &&
+        (newerRound ||
+          (frameRound === undefined && isGameActive(message.gameState)));
       const assignedSymbol = "symbol" in message ? message.symbol : undefined;
       const timeoutName =
         message.type === "gameUpdate" ? message.timeoutName : undefined;
       stateRef.current = gameState;
+      if (frameRound !== undefined) {
+        stateRef.round = frameRound;
+      }
       // An authoritative state update supersedes any pending optimistic
       // move, so clear the rollback snapshot. This is the ONLY place we
       // clear it — the ref-sync effect does NOT clear it because that

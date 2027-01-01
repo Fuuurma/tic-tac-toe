@@ -349,10 +349,12 @@ export function OnlineGameSurface({ config, onExit }: OnlineGameSurfaceProps) {
       hostSymbol: peer.state.hostSymbol,
       gameState: peer.state.gameState,
       ...roundMovesForState(peer.state.gameState, peer.state.roundMoves),
+      round: peer.state.round,
     });
   }, [
     peer.state.gameState,
     peer.state.roundMoves,
+    peer.state.round,
     peer.state.roomId,
     peer.state.role,
     peer.state.hostSymbol,

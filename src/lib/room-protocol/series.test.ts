@@ -404,3 +404,61 @@ describe("host and guest series tallies", () => {
     expect(roomState.series).toEqual(EMPTY_SERIES);
   });
 });
+
+describe("round-tagged guest series transitions", () => {
+  it("records the finished round exactly once across a newer-round catch-up fan-in", () => {
+    const { deps, getRoom } = makeGuestDeps(completedGuestGame());
+    deps.stateRef.round = 1;
+    deps.syncPendingRef.current = true;
+
+    handleGuestMessage(deps, {
+      type: "state_snapshot",
+      gameState: activeGame(),
+      symbol: PlayerSymbol.X,
+      round: 2,
+    });
+    handleGuestMessage(deps, {
+      type: "joined",
+      symbol: PlayerSymbol.X,
+      color: Color.BLUE,
+      gameState: activeGame(),
+      round: 2,
+    });
+    handleGuestMessage(deps, {
+      type: "gameUpdate",
+      gameState: activeGame(),
+      round: 2,
+    });
+
+    expect(getRoom().series).toEqual({ hostWins: 1, guestWins: 0 });
+  });
+
+  it("does not record a finished round for a same-round frame after completion", () => {
+    const { deps, getRoom } = makeGuestDeps(completedGuestGame());
+    deps.stateRef.round = 1;
+
+    handleGuestMessage(deps, {
+      type: "gameUpdate",
+      gameState: activeGame(),
+      round: 1,
+    });
+
+    expect(getRoom().series).toBeUndefined();
+  });
+});
+
+describe("round-tagged terminal catch-up series transitions", () => {
+  it("records the local finished round when the first newer-round frame is already terminal", () => {
+    const { deps, getRoom } = makeGuestDeps(completedGuestGame());
+    deps.stateRef.round = 1;
+
+    handleGuestMessage(deps, {
+      type: "gameUpdate",
+      gameState: completedGuestGame({ winner: PlayerSymbol.O }),
+      round: 2,
+    });
+
+    expect(getRoom().series).toEqual({ hostWins: 1, guestWins: 0 });
+    expect(deps.stateRef.round).toBe(2);
+  });
+});
