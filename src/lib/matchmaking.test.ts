@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { isRecord } from "@/lib/guards";
 import {
   buildRoomWsUrl,
   getMatchPollDelay,
@@ -202,6 +203,28 @@ describe("parseMatchmakingResponse", () => {
       parseMatchmakingResponse({ status: "matched", match: { roomId: 5 } }),
     ).toThrow("Malformed");
     expect(() => parseMatchmakingResponse({ status: "unknown" })).toThrow("Malformed");
+  });
+
+  it("rejects array bodies as not-an-object", () => {
+    expect(() => parseMatchmakingResponse([])).toThrow(
+      "Malformed matchmaking response: not an object",
+    );
+    expect(() => parseMatchmakingResponse(["matched"])).toThrow(
+      "Malformed matchmaking response: not an object",
+    );
+  });
+});
+
+describe("isRecord", () => {
+  it("accepts plain objects and rejects arrays, null and primitives", () => {
+    expect(isRecord({})).toBe(true);
+    expect(isRecord({ a: 1 })).toBe(true);
+    expect(isRecord([])).toBe(false);
+    expect(isRecord([1, 2])).toBe(false);
+    expect(isRecord(null)).toBe(false);
+    expect(isRecord(undefined)).toBe(false);
+    expect(isRecord("x")).toBe(false);
+    expect(isRecord(0)).toBe(false);
   });
 });
 
