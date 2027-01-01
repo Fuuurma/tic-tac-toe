@@ -1,4 +1,5 @@
 import { GameVariants, type GameVariant } from "@/game/constants";
+import { isRecord } from "@/lib/guards";
 import { getBrowserStorage } from "@/lib/storage";
 
 export interface OpeningCellRecord {
@@ -30,9 +31,6 @@ const VARIANTS: readonly GameVariant[] = [
 const CORNER_CELLS: readonly number[] = [0, 2, 6, 8];
 const EDGE_CELLS: readonly number[] = [1, 3, 5, 7];
 const CENTER_CELL = 4;
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
 
 const isVariant = (value: unknown): value is GameVariant =>
   typeof value === "string" &&

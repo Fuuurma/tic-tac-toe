@@ -8,6 +8,7 @@ import {
   type TournamentMatchId,
   type TournamentSeat,
 } from "@/game/tournament";
+import { isRecord } from "./guards";
 import { getOrCreateGuestIdentity } from "./identity";
 import { getBrowserStorage } from "./storage";
 
@@ -22,9 +23,6 @@ const emptyRecord = (): TournamentRecord => ({
   tournament: null,
   lastChampion: null,
 });
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
 
 const parseSeat = (value: unknown): TournamentSeat | null => {
   if (!isRecord(value)) return null;

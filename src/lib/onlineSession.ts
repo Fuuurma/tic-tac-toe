@@ -4,6 +4,7 @@ import {
   type PeerSide,
   type TurnAction,
 } from "@/game/constants";
+import { isRecord } from "@/lib/guards";
 import { sanitizeDisplayName } from "@/lib/identity";
 import { ROOM_ID_PATTERN } from "@/lib/roomId";
 import { getBrowserStorage } from "@/lib/storage";
@@ -28,9 +29,6 @@ export interface OnlineSession {
   opponentShape?: SymbolShape;
   resultRecorded: boolean;
 }
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null;
 
 const isPeerSide = (value: unknown): value is PeerSide =>
   value === "host" || value === "guest";
