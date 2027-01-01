@@ -27,11 +27,13 @@ export type UsageEvent = (typeof USAGE_EVENTS)[number];
 export const USAGE_QUEUE_LIMIT = 200;
 export const USAGE_QUEUE_STORAGE_KEY = "tic-tac-toe:usage-queue:v1";
 export const USAGE_CONSENT_STORAGE_KEY = "tic-tac-toe:usage-consent";
+export const USAGE_BATCH_SEQ_STORAGE_KEY = "tic-tac-toe:usage-batch-seq";
 
 export type UsageEventCounts = Readonly<Partial<Record<UsageEvent, number>>>;
 
 export type UsageFlushTransport = (
   counts: UsageEventCounts,
+  context: { batchId: string },
 ) => Promise<void> | void;
 
 export interface UsageCounterOptions {
@@ -115,6 +117,53 @@ const dropAcknowledged = (
   return remaining;
 };
 
+const serializeCounts = (counts: UsageEventCounts): string => {
+  const parts: string[] = [];
+  for (const name of USAGE_EVENTS) {
+    const count = counts[name];
+    if (count !== undefined && count > 0) parts.push(`${name}:${count}`);
+  }
+  return parts.join(",");
+};
+
+const hashCounts = (counts: UsageEventCounts): string => {
+  const payload = serializeCounts(counts);
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < payload.length; i += 1) {
+    hash ^= payload.charCodeAt(i) & 0xff;
+    hash = Math.imul(hash, 0x01000193) >>> 0;
+  }
+  return hash.toString(16).padStart(8, "0");
+};
+
+const readBatchSeq = (storage: Storage | null): number | null => {
+  if (!storage) return null;
+  try {
+    const raw = storage.getItem(USAGE_BATCH_SEQ_STORAGE_KEY);
+    if (raw === null) return 0;
+    const value = Number(raw);
+    if (!Number.isInteger(value) || value < 0 || !Number.isSafeInteger(value))
+      return 0;
+    return value;
+  } catch {
+    return null;
+  }
+};
+
+const writeBatchSeq = (storage: Storage | null, value: number): void => {
+  if (!storage) return;
+  try {
+    storage.setItem(USAGE_BATCH_SEQ_STORAGE_KEY, String(value));
+  } catch {
+    return;
+  }
+};
+
+const buildBatchId = (counts: UsageEventCounts, seq: number | null): string => {
+  const hash = hashCounts(counts);
+  return seq === null ? hash : `${seq}:${hash}`;
+};
+
 export function createUsageCounter(
   options: UsageCounterOptions = {},
 ): UsageCounter {
@@ -137,14 +186,17 @@ export function createUsageCounter(
       const snapshot = readQueue(storage);
       if (snapshot.length === 0) return Promise.resolve();
       const counts = countEvents(snapshot);
+      const seq = readBatchSeq(storage);
+      const batchId = buildBatchId(counts, seq);
       const delivery = (async () => {
         await Promise.resolve();
         try {
-          await transport({ ...counts });
+          await transport({ ...counts }, { batchId });
         } catch {
           return;
         }
         writeQueue(storage, dropAcknowledged(readQueue(storage), counts));
+        if (seq !== null) writeBatchSeq(storage, seq + 1);
       })();
       inFlight = delivery.finally(() => {
         inFlight = null;
@@ -184,12 +236,15 @@ export const USAGE_FLUSH_TIMEOUT_MS = 10_000;
 export function createUsagePostTransport(
   timeoutMs: number = USAGE_FLUSH_TIMEOUT_MS,
 ): UsageFlushTransport {
-  return async (counts) => {
+  return async (counts, context) => {
     const baseUrl = import.meta.env.VITE_MATCHMAKING_URL?.trim().replace(/\/+$/, "");
     if (!baseUrl) throw new Error("Usage counts endpoint is not configured");
     const response = await fetch(`${baseUrl}/usage`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+        "X-Usage-Batch-Id": context.batchId,
+      },
       body: JSON.stringify(counts),
       keepalive: true,
       signal: AbortSignal.timeout(timeoutMs),
