@@ -58,6 +58,49 @@ describe("isPeerMessage", () => {
     expect(isPeerMessage(null)).toBe(false);
   });
 
+  it("rejects join frames whose guestId carries C0/C1 control characters", () => {
+    for (const guestId of [
+      "guest\u0000:1",
+      "guest\u001f:1",
+      "guest\u007f:1",
+      "guest\u0085:1",
+      "guest\u009f:1",
+    ]) {
+      expect(
+        isPeerMessage({ type: "join", displayName: "Alice", guestId }),
+      ).toBe(false);
+    }
+    expect(
+      isPeerMessage({ type: "join", displayName: "Alice", guestId: "guest:1" }),
+    ).toBe(true);
+    expect(
+      isPeerMessage({ type: "join", displayName: "Alice", guestId: "guest:<1>" }),
+    ).toBe(true);
+  });
+
+  it("rejects gameUpdate frames whose turnNotice carries C0/C1 control characters", () => {
+    for (const turnNotice of [
+      "Ada\u0000 ran out",
+      "Ada\u001f ran out",
+      "Ada\u007f ran out",
+      "Ada\u0085 ran out",
+      "Ada\u009f ran out",
+    ]) {
+      expect(
+        isPeerMessage({
+          type: "gameUpdate",
+          gameState: { ...onlineState(), turnNotice },
+        }),
+      ).toBe(false);
+    }
+    expect(
+      isPeerMessage({
+        type: "gameUpdate",
+        gameState: { ...onlineState(), turnNotice: "Ada <ran out> of time" },
+      }),
+    ).toBe(true);
+  });
+
   it("accepts rematchRequested with either PlayerSymbol as the requester", () => {
     expect(
       isPeerMessage({ type: "rematchRequested", requesterSymbol: PlayerSymbol.X }),
