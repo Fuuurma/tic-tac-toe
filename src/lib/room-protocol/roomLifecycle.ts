@@ -352,6 +352,7 @@ export function startAsHost(
   }
   stateRef.current = gameState;
   stateRef.roundMoves = snapshot?.roundMoves ?? [];
+  stateRef.round = snapshot?.round;
   deps.hostSymbolRef.current = hostSymbol;
   update({
     role: "host",
@@ -361,6 +362,7 @@ export function startAsHost(
     guestSymbol,
     gameState,
     roundMoves: stateRef.roundMoves,
+    round: stateRef.round,
     ...clearedMessage(),
     rematchOutgoing: false,
     leftBySelf: false,
@@ -408,8 +410,9 @@ export function joinAsGuest(deps: RoomLifecycleDeps, roomId: string, wsUrl?: str
   const waitingState: GameState = { ...freshGameState(), gameMode: GameModes.ONLINE };
   deps.stateRef.current = waitingState;
   deps.stateRef.roundMoves = [];
+  deps.stateRef.round = undefined;
   deps.pendingGuestStateRef.current = null;
-  update({ role: "guest", status: "connecting", roomId: trimmed, guestSymbol: null, gameState: waitingState, roundMoves: [], ...keyedMessage("online.joining"), rematchOutgoing: false, leftBySelf: false, canRetryReconnect: false });
+  update({ role: "guest", status: "connecting", roomId: trimmed, guestSymbol: null, gameState: waitingState, roundMoves: [], round: undefined, ...keyedMessage("online.joining"), rematchOutgoing: false, leftBySelf: false, canRetryReconnect: false });
   roleRef.current = "guest";
 
   const resolvedUrl = wsUrl ?? buildRoomWsUrl(trimmed);

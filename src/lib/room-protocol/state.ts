@@ -16,6 +16,7 @@ import type { SeriesTally } from "./series";
 export interface RoomGameRef {
   current: GameState;
   roundMoves?: readonly Move[];
+  round?: number;
 }
 
 export function appendHostMove(ref: RoomGameRef, move: Move) {
@@ -89,5 +90,6 @@ export interface PeerRoomState extends PeerRoomMessage {
   series?: SeriesTally;
   gameState: GameState;
   roundMoves: readonly Move[];
+  round?: number;
 }
 

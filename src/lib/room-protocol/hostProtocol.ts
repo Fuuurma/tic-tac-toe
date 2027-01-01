@@ -7,7 +7,7 @@ import {
 } from "@/game/constants";
 import { createInitialGameState, isGameActive, turnDurationOf, variantOf } from "@/game/logic";
 import type { GameState } from "@/game/logic";
-import { roundMovesForState, toWireGameState } from "@/lib/peer.wire";
+import { roundFrameFields, roundMovesForState, toWireGameState } from "@/lib/peer.wire";
 import { applyAuthorizedMove, applyForfeitIfActive, applyHostGuestJoin, chooseGuestShape, isLegacyProtocolRoom } from "@/lib/peer.apply";
 import { sanitizeDisplayName } from "@/lib/identity";
 import type { PeerMessage } from "@/lib/peer.wire";
@@ -102,6 +102,7 @@ function resyncGuest(deps: HostProtocolDeps) {
     type: "gameUpdate",
     gameState: toWireGameState(stateRef.current),
     ...roundMovesForState(stateRef.current, stateRef.roundMoves),
+    ...roundFrameFields(stateRef.round),
   });
 }
 
@@ -213,6 +214,7 @@ function resetForRematch(deps: HostProtocolDeps, closePrompt: boolean) {
   });
   stateRef.current = reset;
   stateRef.roundMoves = [];
+  stateRef.round = (stateRef.round ?? 1) + 1;
   // New game = new sync window: a guest catch-up pull arriving right
   // after the rematch gameStart must be answered, not throttled by
   // the previous game's last reply.
@@ -233,6 +235,7 @@ function resetForRematch(deps: HostProtocolDeps, closePrompt: boolean) {
     guestSymbol: newGuestSymbol,
     gameState: reset,
     roundMoves: [],
+    round: stateRef.round,
     ...clearedMessage(),
     rematchOutgoing: false,
     rematchIncoming: closePrompt ? false : prev.rematchIncoming,
@@ -241,7 +244,13 @@ function resetForRematch(deps: HostProtocolDeps, closePrompt: boolean) {
   // a gameUpdate alongside it duplicated the same state on the wire
   // and was applied twice by the guest's shared handler branch
   //.
-  roomRef.current?.send({ type: "gameStart", symbol: newGuestSymbol, gameState: toWireGameState(reset), roundMoves: [] });
+  roomRef.current?.send({
+    type: "gameStart",
+    symbol: newGuestSymbol,
+    gameState: toWireGameState(reset),
+    roundMoves: [],
+    ...roundFrameFields(stateRef.round),
+  });
 }
 
 /**
@@ -313,10 +322,14 @@ export function handleHostMessage(deps: HostProtocolDeps, message: PeerMessage) 
       ) {
         hostGameState = reconnectResetState(hostGameState, reconnectResetsRef);
       }
-      if (result.kind === "accepted") stateRef.roundMoves = [];
+      if (result.kind === "accepted") {
+        stateRef.roundMoves = [];
+        stateRef.round = 1;
+      }
       const frame = {
         gameState: toGuestWireState(deps, hostGameState),
         ...roundMovesForState(hostGameState, stateRef.roundMoves),
+        ...roundFrameFields(stateRef.round),
       };
       stateRef.current = hostGameState;
       // A real join unlocks sync pulls and starts a fresh throttle
@@ -345,6 +358,7 @@ export function handleHostMessage(deps: HostProtocolDeps, message: PeerMessage) 
           guestSymbol: result.guestSymbol,
           gameState: hostGameState,
           roundMoves: [],
+          round: stateRef.round,
           ...clearedMessage(),
         }));
       } else {
@@ -381,6 +395,7 @@ export function handleHostMessage(deps: HostProtocolDeps, message: PeerMessage) 
         type: "state_snapshot",
         gameState: toGuestWireState(deps, stateRef.current),
         ...roundMovesForState(stateRef.current, stateRef.roundMoves),
+        ...roundFrameFields(stateRef.round),
         symbol:
           hostSymbolRef.current === null
             ? undefined

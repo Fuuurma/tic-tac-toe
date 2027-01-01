@@ -204,3 +204,30 @@ describe("startAsHost resume", () => {
     expect(deps.quickMatchHostRef.current).toBe(false);
   });
 });
+
+describe("startAsHost round restore", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("seeds the room round from a resumed snapshot", () => {
+    pendingConnect();
+    const { deps, update } = lifecycleDeps();
+
+    startAsHost(deps, undefined, "ws://127.0.0.1:1", undefined, { ...resumeSnapshot(), round: 4 });
+
+    expect(deps.stateRef.round).toBe(4);
+    expect(firstUpdate(update)).toMatchObject({ round: 4 });
+  });
+
+  it("clears a carried-over round when a fresh room starts", () => {
+    pendingConnect();
+    const { deps, update } = lifecycleDeps();
+    deps.stateRef.round = 7;
+
+    startAsHost(deps, undefined, "ws://127.0.0.1:1");
+
+    expect(deps.stateRef.round).toBeUndefined();
+    expect(firstUpdate(update)).toMatchObject({ round: undefined });
+  });
+});

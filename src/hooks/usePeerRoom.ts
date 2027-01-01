@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Color, GameModes, PlayerSymbol, SymbolShape, type GameVariant } from "@/game/constants";
 import { freshGameState } from "@/game/logic";
 import type { GameState } from "@/game/logic";
-import { roundMovesForState, toWireGameState } from "@/lib/peer.wire";
+import { roundFrameFields, roundMovesForState, toWireGameState } from "@/lib/peer.wire";
 import type { HostSnapshot } from "@/lib/hostSnapshot";
 import type { PeerMessage } from "@/lib/peer.wire";
 import { RoomClient } from "@/lib/roomClient";
@@ -244,6 +244,7 @@ export function usePeerRoom(options: PeerRoomOptions) {
         type: "gameUpdate",
         gameState: toWireGameState(gameState),
         ...roundMovesForState(gameState, stateRef.roundMoves),
+        ...roundFrameFields(stateRef.round),
         timeoutName,
       });
     },

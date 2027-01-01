@@ -648,3 +648,287 @@ describe("handleGuestMessage host leave", () => {
     expect(getRoom().canRetryReconnect).toBe(false);
   });
 });
+
+function playedOnlineGame(moves: readonly number[]): GameState {
+  let state = wireGame();
+  for (const index of moves) {
+    const next = makeMove(state, index);
+    if (!next) throw new Error("fixture move rejected");
+    state = next;
+  }
+  return { ...state, turnDeadlineAt: undefined };
+}
+
+describe("handleGuestMessage round-tagged state frames", () => {
+  it("ignores a same-round gameUpdate or joined rewind after the board completed", () => {
+    for (const type of ["gameUpdate", "joined"] as const) {
+      const completed = playedOnlineGame([0, 3, 1, 4, 2]);
+      const roundMoves = [{ from: null, to: 0 }];
+      const series = { hostWins: 1, guestWins: 0 };
+      const { deps, getRoom } = makeDeps(completed, {
+        guestSymbol: PlayerSymbol.O,
+        roundMoves,
+        series,
+        message: "Keep this notice",
+      });
+      deps.stateRef.round = 1;
+      deps.guestSymbolRef.current = PlayerSymbol.O;
+      deps.pendingGuestStateRef.current = liveGame();
+      deps.syncPendingRef.current = true;
+      const roomBefore = getRoom();
+      const stale = playedOnlineGame([0]);
+
+      if (type === "joined") {
+        handleGuestMessage(deps, {
+          type,
+          symbol: PlayerSymbol.X,
+          color: Color.BLUE,
+          gameState: stale,
+          round: 1,
+        });
+      } else {
+        handleGuestMessage(deps, { type, gameState: stale, round: 1 });
+      }
+
+      expect(deps.stateRef.current).toBe(completed);
+      expect(getRoom()).toBe(roomBefore);
+      expect(deps.stateRef.round).toBe(1);
+      expect(deps.guestSymbolRef.current).toBe(PlayerSymbol.O);
+      expect(deps.pendingGuestStateRef.current).not.toBeNull();
+      expect(deps.syncPendingRef.current).toBe(true);
+    }
+  });
+
+  it("ignores a lower-round frame even when its moveCount is ahead of the live board", () => {
+    const live = playedOnlineGame([0, 3]);
+    const series = { hostWins: 2, guestWins: 1 };
+    const { deps, getRoom } = makeDeps(live, {
+      guestSymbol: PlayerSymbol.O,
+      series,
+      message: "Keep this notice",
+    });
+    deps.stateRef.round = 2;
+    deps.pendingGuestStateRef.current = baseGame({ moveCount: 0 });
+    deps.syncPendingRef.current = true;
+    const roomBefore = getRoom();
+
+    handleGuestMessage(deps, {
+      type: "gameUpdate",
+      gameState: playedOnlineGame([0, 3, 1, 4, 2]),
+      round: 1,
+    });
+
+    expect(deps.stateRef.current).toBe(live);
+    expect(getRoom()).toBe(roomBefore);
+    expect(deps.stateRef.round).toBe(2);
+    expect(deps.pendingGuestStateRef.current).not.toBeNull();
+    expect(deps.syncPendingRef.current).toBe(true);
+  });
+
+  it("drops a same-round frame that contradicts a completed board at the same moveCount", () => {
+    const completed = playedOnlineGame([0, 3, 1, 4, 2]);
+    const contradictory = playedOnlineGame([0, 1, 3, 4, 6]);
+    const { deps, getRoom } = makeDeps(completed, { guestSymbol: PlayerSymbol.O });
+    deps.stateRef.round = 1;
+    const roomBefore = getRoom();
+
+    handleGuestMessage(deps, {
+      type: "gameUpdate",
+      gameState: contradictory,
+      round: 1,
+    });
+
+    expect(contradictory.moveCount).toBe(completed.moveCount);
+    expect(deps.stateRef.current).toBe(completed);
+    expect(getRoom()).toBe(roomBefore);
+  });
+
+  it("accepts an identical same-round duplicate of a completed board", () => {
+    const completed = playedOnlineGame([0, 3, 1, 4, 2]);
+    const { deps } = makeDeps(completed);
+    deps.stateRef.round = 1;
+    armSync(deps);
+
+    handleGuestMessage(deps, {
+      type: "state_snapshot",
+      gameState: completed,
+      round: 1,
+    });
+
+    expect(deps.stateRef.current).toBe(completed);
+    expect(deps.syncPendingRef.current).toBe(false);
+    expect(deps.stateRef.round).toBe(1);
+  });
+
+  it("accepts a newer-round catch-up whose moveCount is below the completed board", () => {
+    const completed = playedOnlineGame([0, 3, 1, 4, 2]);
+    const nextRound = wireGame({ moveCount: 0 });
+    const { deps, getRoom } = makeDeps(completed, { guestSymbol: PlayerSymbol.O });
+    deps.stateRef.round = 1;
+    armSync(deps);
+
+    handleGuestMessage(deps, {
+      type: "state_snapshot",
+      gameState: nextRound,
+      symbol: PlayerSymbol.X,
+      round: 2,
+    });
+
+    expect(deps.stateRef.current.gameStatus).toBe(GameStatus.ACTIVE);
+    expect(deps.stateRef.current.moveCount).toBe(0);
+    expect(deps.stateRef.round).toBe(2);
+    expect(deps.guestSymbolRef.current).toBe(PlayerSymbol.X);
+    expect(deps.syncPendingRef.current).toBe(false);
+    expect(getRoom().gameState).toBe(deps.stateRef.current);
+  });
+
+  it("accepts a newer-round joined or gameUpdate catch-up after a missed rematch", () => {
+    const completed = playedOnlineGame([0, 3, 1, 4, 2]);
+    const nextRound = wireGame({ moveCount: 0 });
+    const { deps } = makeDeps(completed, { guestSymbol: PlayerSymbol.O });
+    deps.stateRef.round = 1;
+
+    handleGuestMessage(deps, {
+      type: "joined",
+      symbol: PlayerSymbol.X,
+      color: Color.BLUE,
+      gameState: nextRound,
+      round: 2,
+    });
+    handleGuestMessage(deps, { type: "gameUpdate", gameState: nextRound, round: 2 });
+
+    expect(deps.stateRef.current.gameStatus).toBe(GameStatus.ACTIVE);
+    expect(deps.stateRef.round).toBe(2);
+    expect(deps.guestSymbolRef.current).toBe(PlayerSymbol.X);
+  });
+
+  it("keeps same-round active rollback and lower-moveCount drops intact", () => {
+    const pending = playedOnlineGame([0, 3]);
+    const optimistic = playedOnlineGame([0, 3, 1]);
+    const { deps, getRoom } = makeDeps(optimistic);
+    deps.stateRef.round = 1;
+    deps.pendingGuestStateRef.current = pending;
+
+    handleGuestMessage(deps, {
+      type: "gameUpdate",
+      gameState: pending,
+      round: 1,
+    });
+
+    expect(deps.stateRef.current.moveCount).toBe(2);
+    expect(getRoom().messageKey).toBe("peer.moveRejected");
+    expect(deps.pendingGuestStateRef.current).toBeNull();
+
+    const live = deps.stateRef.current;
+    handleGuestMessage(deps, {
+      type: "gameUpdate",
+      gameState: playedOnlineGame([0]),
+      round: 1,
+    });
+
+    expect(deps.stateRef.current).toBe(live);
+  });
+
+  it("drops a same-round active rewind without consuming a solicited sync", () => {
+    const live = playedOnlineGame([0, 3, 1]);
+    const { deps } = makeDeps(live);
+    deps.stateRef.round = 1;
+    armSync(deps);
+
+    handleGuestMessage(deps, {
+      type: "state_snapshot",
+      gameState: playedOnlineGame([0]),
+      round: 1,
+    });
+
+    expect(deps.stateRef.current).toBe(live);
+    expect(deps.syncPendingRef.current).toBe(true);
+  });
+
+  it("untagged frames clear the tracked round while keeping legacy completed catch-up", () => {
+    const completed = playedOnlineGame([0, 3, 1, 4, 2]);
+    const { deps } = makeDeps(completed);
+    deps.stateRef.round = 1;
+
+    handleGuestMessage(deps, {
+      type: "gameStart",
+      symbol: PlayerSymbol.X,
+      gameState: wireGame({ moveCount: 0 }),
+    });
+
+    expect(deps.stateRef.current.gameStatus).toBe(GameStatus.ACTIVE);
+    expect(deps.stateRef.round).toBeUndefined();
+  });
+
+  it("an untagged active rewind is still dropped and clears round tracking", () => {
+    const live = playedOnlineGame([0, 3, 1]);
+    const { deps } = makeDeps(live);
+    deps.stateRef.round = 1;
+
+    handleGuestMessage(deps, {
+      type: "gameUpdate",
+      gameState: playedOnlineGame([0]),
+    });
+
+    expect(deps.stateRef.current).toBe(live);
+    expect(deps.stateRef.round).toBeUndefined();
+  });
+});
+
+describe("handleGuestMessage newer-round ordering", () => {
+  it("accepts a newer-round gameStart as catch-up even over a live mid-round board", () => {
+    const live = playedOnlineGame([0, 3, 1]);
+    const { deps } = makeDeps(live);
+    deps.stateRef.round = 1;
+
+    handleGuestMessage(deps, {
+      type: "gameStart",
+      symbol: PlayerSymbol.X,
+      gameState: wireGame({ moveCount: 0 }),
+      round: 2,
+    });
+
+    expect(deps.stateRef.current.gameStatus).toBe(GameStatus.ACTIVE);
+    expect(deps.stateRef.current.moveCount).toBe(0);
+    expect(deps.stateRef.round).toBe(2);
+  });
+
+  it("still drops a same-round gameStart over a live mid-round board", () => {
+    const live = playedOnlineGame([0, 3, 1]);
+    const { deps } = makeDeps(live);
+    deps.stateRef.round = 1;
+
+    handleGuestMessage(deps, {
+      type: "gameStart",
+      symbol: PlayerSymbol.X,
+      gameState: wireGame({ moveCount: 0 }),
+      round: 1,
+    });
+
+    expect(deps.stateRef.current).toBe(live);
+    expect(deps.stateRef.round).toBe(1);
+  });
+});
+
+describe("handleGuestMessage same-round duplicate active frames", () => {
+  it("applies duplicates idempotently without repeating history or series", () => {
+    const live = playedOnlineGame([0, 3]);
+    const roundMoves = [{ from: null, to: 0 }, { from: null, to: 3 }];
+    const { deps, getRoom } = makeDeps(live, { roundMoves });
+    deps.stateRef.round = 1;
+
+    for (let index = 0; index < 2; index += 1) {
+      handleGuestMessage(deps, {
+        type: "gameUpdate",
+        gameState: live,
+        roundMoves,
+        round: 1,
+      });
+    }
+
+    expect(getRoom().roundMoves).toEqual(roundMoves);
+    expect(getRoom().roundMoves).toHaveLength(2);
+    expect(getRoom().series).toBeUndefined();
+    expect(deps.stateRef.round).toBe(1);
+  });
+});
