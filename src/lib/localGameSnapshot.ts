@@ -169,7 +169,8 @@ const isActiveLocalGameState = (value: unknown): value is GameState => {
   if (
     typeof value.maxMoves !== "number" ||
     !Number.isInteger(value.maxMoves) ||
-    value.maxMoves < 0
+    value.maxMoves < 1 ||
+    value.maxMoves > GAME_RULES.MAX_MOVES_PER_PLAYER
   ) {
     return false;
   }
@@ -225,6 +226,63 @@ const isActiveLocalGameState = (value: unknown): value is GameState => {
   }
   if (value.forfeited !== undefined && typeof value.forfeited !== "boolean") {
     return false;
+  }
+  const movesX = (value.moves as Record<PlayerSymbol, number[]>)[
+    PlayerSymbol.X
+  ];
+  const movesO = (value.moves as Record<PlayerSymbol, number[]>)[
+    PlayerSymbol.O
+  ];
+  const board = value.board as Array<PlayerSymbol | null>;
+  const maxMoves = value.maxMoves as number;
+  const moveCount = value.moveCount as number;
+  const isLedger = (ledger: number[]): boolean =>
+    ledger.length <= maxMoves &&
+    ledger.every(
+      (index) =>
+        Number.isInteger(index) &&
+        index >= 0 &&
+        index < GAME_RULES.BOARD_SIZE,
+    ) &&
+    new Set(ledger).size === ledger.length;
+  if (!isLedger(movesX) || !isLedger(movesO)) return false;
+  if (!movesX.every((index) => board[index] === PlayerSymbol.X)) return false;
+  if (!movesO.every((index) => board[index] === PlayerSymbol.O)) return false;
+  for (let index = 0; index < board.length; index += 1) {
+    const cell = board[index];
+    if (cell === PlayerSymbol.X && !movesX.includes(index)) return false;
+    if (cell === PlayerSymbol.O && !movesO.includes(index)) return false;
+  }
+  if (
+    movesX.length !== movesO.length &&
+    movesX.length !== movesO.length + 1
+  ) {
+    return false;
+  }
+  if (moveCount < movesX.length + movesO.length) return false;
+  if (
+    value.currentPlayer !==
+    (moveCount % 2 === 0 ? PlayerSymbol.X : PlayerSymbol.O)
+  ) {
+    return false;
+  }
+  const lastLedger = moveCount % 2 === 1 ? movesX : movesO;
+  if (
+    lastLedger.length === 0 ||
+    value.lastMoveIndex !== lastLedger[lastLedger.length - 1]
+  ) {
+    return false;
+  }
+  const isMoveVariant = value.variant === GameVariants.MOVE;
+  const nextToRemove = value.nextToRemove as Record<
+    PlayerSymbol,
+    number | null
+  >;
+  for (const symbol of [PlayerSymbol.X, PlayerSymbol.O] as const) {
+    const ledger = symbol === PlayerSymbol.X ? movesX : movesO;
+    const expected =
+      !isMoveVariant && ledger.length === maxMoves ? ledger[0] : null;
+    if (nextToRemove[symbol] !== expected) return false;
   }
   return true;
 };
