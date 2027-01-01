@@ -839,3 +839,72 @@ describe("F582: the rematch host name is sanitized before it reaches the next ma
     expect(names).toContain("Zoe B");
   });
 });
+
+describe("host round-tagged state frames", () => {
+  it("tags the first join reply and subsequent host state frames with round 1", () => {
+    const waiting: GameState = {
+      ...freshGameState(),
+      gameStatus: GameStatus.WAITING,
+      winner: null,
+    };
+    const { deps, getRoom } = makeDeps(waiting);
+    deps.guestJoinedRef.current = false;
+
+    handleHostMessage(deps, {
+      type: "join",
+      displayName: "guest",
+      guestId: "g-1",
+      protocolVersion: 2,
+    });
+
+    expect(deps.stateRef.round).toBe(1);
+    expect(getRoom().round).toBe(1);
+    const send = deps.roomRef.current!.send as ReturnType<typeof vi.fn>;
+    const joined = send.mock.calls.map(([frame]) => frame as { type: string; round?: number });
+    expect(joined.find((frame) => frame.type === "joined")?.round).toBe(1);
+    expect(joined.find((frame) => frame.type === "gameStart")?.round).toBe(1);
+
+    handleHostMessage(deps, { type: "sync_request" });
+    handleHostMessage(deps, { type: "move", index: 0 });
+
+    const frames = send.mock.calls.map(([frame]) => frame as { type: string; round?: number });
+    expect(frames.find((frame) => frame.type === "state_snapshot")?.round).toBe(1);
+    expect(frames.find((frame) => frame.type === "gameUpdate")?.round).toBe(1);
+  });
+
+  it("increments the round on the rematch gameStart, including after an untagged legacy round", () => {
+    for (const [initialRound, expectedRound] of [[1, 2], [undefined, 2], [4, 5]] as const) {
+      const { deps, getRoom } = makeDeps(terminalGame());
+      deps.stateRef.round = initialRound;
+
+      handleHostMessage(deps, { type: "rematchAccept" });
+
+      expect(deps.stateRef.round).toBe(expectedRound);
+      expect(getRoom().round).toBe(expectedRound);
+      const send = deps.roomRef.current!.send as ReturnType<typeof vi.fn>;
+      const frame = send.mock.calls[0][0] as { type: string; round?: number };
+      expect(frame).toMatchObject({ type: "gameStart", round: expectedRound });
+    }
+  });
+
+  it("keeps a resumed round on host state frames", () => {
+    const { deps } = makeDeps(terminalGame());
+    deps.stateRef.round = 4;
+
+    handleHostMessage(deps, { type: "sync_request" });
+
+    const send = deps.roomRef.current!.send as ReturnType<typeof vi.fn>;
+    expect((send.mock.calls[0][0] as { round?: number }).round).toBe(4);
+  });
+});
+
+describe("host untagged legacy round", () => {
+  it("omits the round field while the host round is undefined", () => {
+    const { deps } = makeDeps(terminalGame());
+
+    handleHostMessage(deps, { type: "sync_request" });
+
+    const send = deps.roomRef.current!.send as ReturnType<typeof vi.fn>;
+    expect(send.mock.calls[0][0]).not.toHaveProperty("round");
+  });
+});

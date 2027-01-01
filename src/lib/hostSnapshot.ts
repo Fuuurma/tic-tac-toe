@@ -1,5 +1,5 @@
 import { PlayerSymbol } from "@/game/constants";
-import { isGameState, validRoundMoves } from "@/lib/peer.wire";
+import { isGameState, isPeerRound, validRoundMoves } from "@/lib/peer.wire";
 import type { GameState, Move } from "@/game/logic";
 import { ROOM_ID_PATTERN } from "@/lib/roomId";
 import { getBrowserStorage } from "@/lib/storage";
@@ -14,6 +14,7 @@ export interface HostSnapshot {
   hostSymbol: PlayerSymbol;
   gameState: GameState;
   roundMoves?: readonly Move[];
+  round?: number;
   savedAt?: number;
 }
 
@@ -44,6 +45,7 @@ const isHostSnapshot = (value: unknown): value is StoredHostSnapshot => {
     return false;
   }
   if (!isPlayerSymbol(snapshot.hostSymbol)) return false;
+  if (snapshot.round !== undefined && !isPeerRound(snapshot.round)) return false;
   const gameState = snapshot.gameState;
   if (!isGameState(gameState)) return false;
   return validRoundMoves(snapshot.roundMoves, gameState.moveCount);

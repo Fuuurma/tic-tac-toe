@@ -164,3 +164,40 @@ describe("migrateLegacyShapes", () => {
     expect(JSON.stringify(msg)).toBe(before);
   });
 });
+
+describe("isPeerMessage round tags", () => {
+  const stateFrames = (round: unknown) => {
+    const gameState = onlineState();
+    return [
+      {
+        type: "joined",
+        symbol: PlayerSymbol.O,
+        color: gameState.players.O.color,
+        gameState,
+        round,
+      },
+      { type: "gameStart", symbol: PlayerSymbol.O, gameState, round },
+      { type: "gameUpdate", gameState, round },
+      { type: "state_snapshot", gameState, round },
+    ];
+  };
+
+  it("accepts integer round tags inside the wire bound on every host state frame", () => {
+    for (const round of [1, 2, 1_000_000]) {
+      for (const frame of stateFrames(round)) {
+        expect(isPeerMessage(frame)).toBe(true);
+      }
+    }
+    for (const frame of stateFrames(undefined)) {
+      expect(isPeerMessage(frame)).toBe(true);
+    }
+  });
+
+  it("rejects zero, negative, fractional, non-number and over-bound round tags", () => {
+    for (const round of [0, -1, 1.5, "2", null, Number.NaN, Number.POSITIVE_INFINITY, 1_000_001]) {
+      for (const frame of stateFrames(round)) {
+        expect(isPeerMessage(frame)).toBe(false);
+      }
+    }
+  });
+});

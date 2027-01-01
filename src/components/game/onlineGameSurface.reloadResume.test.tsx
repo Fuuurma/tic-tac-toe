@@ -795,6 +795,7 @@ describe("OnlineGameSurface reload resume", () => {
       roomId: "QMATCH1",
       gameState: hostGame(),
       roundMoves,
+      round: 3,
     });
     mocks.usePeerRoom.mockReturnValue(peer);
     const surfaceConfig = {
@@ -811,6 +812,7 @@ describe("OnlineGameSurface reload resume", () => {
       roomId: "QMATCH1",
       hostSymbol: PlayerSymbol.X,
       roundMoves,
+      round: 3,
     });
 
     peer.state = {
