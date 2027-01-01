@@ -6,6 +6,7 @@ import {
   USAGE_QUEUE_LIMIT,
   USAGE_FLUSH_TIMEOUT_MS,
   USAGE_QUEUE_STORAGE_KEY,
+  USAGE_BATCH_SEQ_STORAGE_KEY,
   createUsageCounter,
   createUsagePostTransport,
   flushUsage,
@@ -171,7 +172,10 @@ describe("record", () => {
     const reloaded = createUsageCounter({ isEnabled: enabled });
     const transport = flushTransport();
     await reloaded.flush(transport);
-    expect(transport).toHaveBeenCalledWith({ app_started: 1 });
+    expect(transport).toHaveBeenCalledWith(
+      { app_started: 1 },
+      expect.objectContaining({ batchId: expect.any(String) }),
+    );
   });
 });
 
@@ -213,10 +217,13 @@ describe("stored queue integrity", () => {
     const counter = createUsageCounter({ storage, isEnabled: enabled });
     const transport = flushTransport();
     await counter.flush(transport);
-    expect(transport).toHaveBeenCalledWith({
-      app_started: USAGE_QUEUE_LIMIT - 1,
-      replay_opened: 1,
-    });
+    expect(transport).toHaveBeenCalledWith(
+      {
+        app_started: USAGE_QUEUE_LIMIT - 1,
+        replay_opened: 1,
+      },
+      expect.objectContaining({ batchId: expect.any(String) }),
+    );
   });
 
   it("never throws when storage reads or writes fail", async () => {
@@ -242,11 +249,14 @@ describe("flush", () => {
     const transport = flushTransport();
     await counter.flush(transport);
     expect(transport).toHaveBeenCalledTimes(1);
-    expect(transport).toHaveBeenCalledWith({
-      app_started: 2,
-      replay_opened: 1,
-      daily_puzzle_solved: 1,
-    });
+    expect(transport).toHaveBeenCalledWith(
+      {
+        app_started: 2,
+        replay_opened: 1,
+        daily_puzzle_solved: 1,
+      },
+      expect.objectContaining({ batchId: expect.any(String) }),
+    );
   });
 
   it("does not call the transport when the queue is empty", async () => {
@@ -282,7 +292,10 @@ describe("flush", () => {
     expect(failing).toHaveBeenCalledTimes(1);
     const retry = flushTransport();
     await counter.flush(retry);
-    expect(retry).toHaveBeenCalledWith({ app_started: 1, replay_opened: 1 });
+    expect(retry).toHaveBeenCalledWith(
+      { app_started: 1, replay_opened: 1 },
+      expect.objectContaining({ batchId: expect.any(String) }),
+    );
   });
 
   it("keeps every event queued when the transport throws synchronously", async () => {
@@ -295,7 +308,10 @@ describe("flush", () => {
     await expect(counter.flush(throwing)).resolves.toBeUndefined();
     const retry = flushTransport();
     await counter.flush(retry);
-    expect(retry).toHaveBeenCalledWith({ daily_puzzle_solved: 1 });
+    expect(retry).toHaveBeenCalledWith(
+      { daily_puzzle_solved: 1 },
+      expect.objectContaining({ batchId: expect.any(String) }),
+    );
   });
 
   it("keeps events recorded while the transport was in flight", async () => {
@@ -306,10 +322,16 @@ describe("flush", () => {
       counter.record("replay_opened");
     });
     await counter.flush(transport);
-    expect(transport).toHaveBeenCalledWith({ app_started: 1 });
+    expect(transport).toHaveBeenCalledWith(
+      { app_started: 1 },
+      expect.objectContaining({ batchId: expect.any(String) }),
+    );
     const next = flushTransport();
     await counter.flush(next);
-    expect(next).toHaveBeenCalledWith({ replay_opened: 1 });
+    expect(next).toHaveBeenCalledWith(
+      { replay_opened: 1 },
+      expect.objectContaining({ batchId: expect.any(String) }),
+    );
   });
 
   it("is not corrupted when the transport mutates the counts it received", async () => {
@@ -340,10 +362,13 @@ describe("flush", () => {
     release();
     await Promise.all([first, second]);
     expect(transport).toHaveBeenCalledTimes(1);
-    expect(transport).toHaveBeenCalledWith({
-      app_started: 1,
-      replay_opened: 1,
-    });
+    expect(transport).toHaveBeenCalledWith(
+      {
+        app_started: 1,
+        replay_opened: 1,
+      },
+      expect.objectContaining({ batchId: expect.any(String) }),
+    );
     expect(storedQueue(data)).toEqual([]);
   });
 
@@ -362,10 +387,16 @@ describe("flush", () => {
     release();
     await Promise.all([first, second]);
     expect(transport).toHaveBeenCalledTimes(1);
-    expect(transport).toHaveBeenCalledWith({ app_started: 1 });
+    expect(transport).toHaveBeenCalledWith(
+      { app_started: 1 },
+      expect.objectContaining({ batchId: expect.any(String) }),
+    );
     const next = flushTransport();
     await counter.flush(next);
-    expect(next).toHaveBeenCalledWith({ replay_opened: 1 });
+    expect(next).toHaveBeenCalledWith(
+      { replay_opened: 1 },
+      expect.objectContaining({ batchId: expect.any(String) }),
+    );
   });
 
   it("coalesces a synchronous re-entrant flush from inside transport", async () => {
@@ -386,10 +417,13 @@ describe("flush", () => {
     expect(reentrant).toBeDefined();
     await expect(reentrant).resolves.toBeUndefined();
     expect(transport).toHaveBeenCalledTimes(1);
-    expect(transport).toHaveBeenCalledWith({
-      app_started: 1,
-      replay_opened: 1,
-    });
+    expect(transport).toHaveBeenCalledWith(
+      {
+        app_started: 1,
+        replay_opened: 1,
+      },
+      expect.objectContaining({ batchId: expect.any(String) }),
+    );
     expect(storedQueue(data)).toEqual([]);
   });
 
@@ -407,10 +441,104 @@ describe("flush", () => {
     expect(failing).toHaveBeenCalledTimes(1);
     const retry = flushTransport();
     await counter.flush(retry);
-    expect(retry).toHaveBeenCalledWith({
-      app_started: 1,
-      daily_puzzle_solved: 1,
+    expect(retry).toHaveBeenCalledWith(
+      {
+        app_started: 1,
+        daily_puzzle_solved: 1,
+      },
+      expect.objectContaining({ batchId: expect.any(String) }),
+    );
+  });
+
+  it("failing-then-retrying flush delivers the same batchId", async () => {
+    const { storage } = fakeStorage();
+    const counter = createUsageCounter({ storage, isEnabled: enabled });
+    counter.record("app_started");
+    counter.record("replay_opened");
+    const failing = vi.fn<UsageFlushTransport>(() =>
+      Promise.reject(new Error("offline")),
+    );
+    await counter.flush(failing);
+    const retry = vi.fn<UsageFlushTransport>(async () => {});
+    await counter.flush(retry);
+    expect(failing).toHaveBeenCalledTimes(1);
+    expect(retry).toHaveBeenCalledTimes(1);
+    const firstBatchId = failing.mock.calls[0]?.[1]?.batchId;
+    const secondBatchId = retry.mock.calls[0]?.[1]?.batchId;
+    expect(typeof firstBatchId).toBe("string");
+    expect(firstBatchId).not.toBe("");
+    expect(secondBatchId).toBe(firstBatchId);
+  });
+
+  it("after a successful flush, an identical-count batch delivers a different batchId", async () => {
+    const { storage } = fakeStorage();
+    const counter = createUsageCounter({ storage, isEnabled: enabled });
+    counter.record("app_started");
+    counter.record("replay_opened");
+    const first = vi.fn<UsageFlushTransport>(async () => {});
+    await counter.flush(first);
+    counter.record("app_started");
+    counter.record("replay_opened");
+    const second = vi.fn<UsageFlushTransport>(async () => {});
+    await counter.flush(second);
+    expect(first).toHaveBeenCalledWith(
+      { app_started: 1, replay_opened: 1 },
+      expect.objectContaining({ batchId: expect.any(String) }),
+    );
+    expect(second).toHaveBeenCalledWith(
+      { app_started: 1, replay_opened: 1 },
+      expect.objectContaining({ batchId: expect.any(String) }),
+    );
+    const firstBatchId = first.mock.calls[0]?.[1]?.batchId;
+    const secondBatchId = second.mock.calls[0]?.[1]?.batchId;
+    expect(firstBatchId).not.toBe(secondBatchId);
+  });
+
+  it("concurrent flushes still share one in-flight delivery and one batchId", async () => {
+    const { storage } = fakeStorage();
+    const counter = createUsageCounter({ storage, isEnabled: enabled });
+    counter.record("app_started");
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
     });
+    const transport = vi.fn<UsageFlushTransport>(() => gate);
+    const first = counter.flush(transport);
+    const second = counter.flush(transport);
+    release();
+    await Promise.all([first, second]);
+    expect(transport).toHaveBeenCalledTimes(1);
+    const batchId = transport.mock.calls[0]?.[1]?.batchId;
+    expect(typeof batchId).toBe("string");
+    expect(batchId).not.toBe("");
+  });
+
+  it("falls back to a snapshot-hash-only batchId when the sequence cannot be persisted", async () => {
+    const { storage, data } = fakeStorage();
+    const flaky = {
+      ...storage,
+      getItem: (key: string) => {
+        if (key === USAGE_BATCH_SEQ_STORAGE_KEY) throw new Error("denied");
+        return data.get(key) ?? null;
+      },
+      setItem: (key: string, value: string) => {
+        if (key === USAGE_BATCH_SEQ_STORAGE_KEY) throw new Error("denied");
+        data.set(key, value);
+      },
+    };
+    const counter = createUsageCounter({ storage: flaky, isEnabled: enabled });
+    counter.record("app_started");
+    const failing = vi.fn<UsageFlushTransport>(() =>
+      Promise.reject(new Error("offline")),
+    );
+    await counter.flush(failing);
+    const retry = vi.fn<UsageFlushTransport>(async () => {});
+    await counter.flush(retry);
+    const firstBatchId = failing.mock.calls[0]?.[1]?.batchId;
+    const secondBatchId = retry.mock.calls[0]?.[1]?.batchId;
+    expect(typeof firstBatchId).toBe("string");
+    expect(firstBatchId).not.toBe("");
+    expect(secondBatchId).toBe(firstBatchId);
   });
 });
 
@@ -423,10 +551,13 @@ describe("recorder isolation", () => {
     second.record("daily_puzzle_solved");
     const transport = flushTransport();
     await first.flush(transport);
-    expect(transport).toHaveBeenCalledWith({
-      app_started: 1,
-      daily_puzzle_solved: 1,
-    });
+    expect(transport).toHaveBeenCalledWith(
+      {
+        app_started: 1,
+        daily_puzzle_solved: 1,
+      },
+      expect.objectContaining({ batchId: expect.any(String) }),
+    );
     const drained = flushTransport();
     await second.flush(drained);
     expect(drained).not.toHaveBeenCalled();
@@ -449,7 +580,10 @@ describe("recorder isolation", () => {
     expect(transport).not.toHaveBeenCalled();
     await counterA.flush(transport);
     expect(transport).toHaveBeenCalledTimes(1);
-    expect(transport).toHaveBeenCalledWith({ app_started: 1 });
+    expect(transport).toHaveBeenCalledWith(
+      { app_started: 1 },
+      expect.objectContaining({ batchId: expect.any(String) }),
+    );
   });
 });
 
@@ -484,11 +618,14 @@ describe("singleton usage helpers", () => {
     const transport = flushTransport();
     await flushUsage(transport);
     expect(transport).toHaveBeenCalledTimes(1);
-    expect(transport).toHaveBeenCalledWith({
-      usage_opted_in: 1,
-      app_started: 2,
-      daily_puzzle_started: 1,
-    });
+    expect(transport).toHaveBeenCalledWith(
+      {
+        usage_opted_in: 1,
+        app_started: 2,
+        daily_puzzle_started: 1,
+      },
+      expect.objectContaining({ batchId: expect.any(String) }),
+    );
     const second = flushTransport();
     await flushUsage(second);
     expect(second).not.toHaveBeenCalled();
@@ -502,11 +639,14 @@ describe("singleton usage helpers", () => {
     recordUsage("app_started");
     const transport = flushTransport();
     await flushUsage(transport);
-    expect(transport).toHaveBeenCalledWith({
-      usage_opted_in: 1,
-      app_started: 1,
-      usage_opted_out: 1,
-    });
+    expect(transport).toHaveBeenCalledWith(
+      {
+        usage_opted_in: 1,
+        app_started: 1,
+        usage_opted_out: 1,
+      },
+      expect.objectContaining({ batchId: expect.any(String) }),
+    );
   });
 
   it("a throwing transport leaves events queued for the next flush", async () => {
@@ -519,7 +659,10 @@ describe("singleton usage helpers", () => {
     expect(failing).toHaveBeenCalledTimes(1);
     const retry = flushTransport();
     await flushUsage(retry);
-    expect(retry).toHaveBeenCalledWith({ usage_opted_in: 1, app_started: 1 });
+    expect(retry).toHaveBeenCalledWith(
+      { usage_opted_in: 1, app_started: 1 },
+      expect.objectContaining({ batchId: expect.any(String) }),
+    );
   });
 
   it("posts counts as JSON to the matchmaking usage endpoint when configured", async () => {
@@ -545,6 +688,28 @@ describe("singleton usage helpers", () => {
     expect(localStorage.getItem(USAGE_QUEUE_STORAGE_KEY)).toBe("[]");
   });
 
+  it("sends the batch id as a header while keeping the POST body as counts only", async () => {
+    vi.stubEnv("VITE_MATCHMAKING_URL", "https://usage.example.test");
+    let postedInit: RequestInit | undefined;
+    const fetchMock = vi.fn(async (_url: unknown, init?: RequestInit) => {
+      postedInit = init;
+      return { ok: true };
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    setUsageOptedIn(true);
+    recordUsage("app_started");
+    await flushUsage();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(postedInit?.body as string)).toEqual({
+      usage_opted_in: 1,
+      app_started: 1,
+    });
+    const headers = postedInit?.headers as Record<string, string>;
+    expect(headers["Content-Type"]).toBe("application/json");
+    expect(typeof headers["X-Usage-Batch-Id"]).toBe("string");
+    expect((headers["X-Usage-Batch-Id"] as string).length).toBeGreaterThan(0);
+  });
+
   it("retains queued events when the configured endpoint fails", async () => {
     vi.stubEnv("VITE_MATCHMAKING_URL", "https://usage.example.test");
     vi.stubGlobal(
@@ -556,7 +721,10 @@ describe("singleton usage helpers", () => {
     await expect(flushUsage()).resolves.toBeUndefined();
     const retry = flushTransport();
     await flushUsage(retry);
-    expect(retry).toHaveBeenCalledWith({ usage_opted_in: 1, app_started: 1 });
+    expect(retry).toHaveBeenCalledWith(
+      { usage_opted_in: 1, app_started: 1 },
+      expect.objectContaining({ batchId: expect.any(String) }),
+    );
   });
 
   it("bounds the usage post with an AbortSignal timeout", async () => {
@@ -614,6 +782,9 @@ describe("singleton usage helpers", () => {
     await expect(flushUsage()).resolves.toBeUndefined();
     const retry = flushTransport();
     await flushUsage(retry);
-    expect(retry).toHaveBeenCalledWith({ usage_opted_in: 1, app_started: 1 });
+    expect(retry).toHaveBeenCalledWith(
+      { usage_opted_in: 1, app_started: 1 },
+      expect.objectContaining({ batchId: expect.any(String) }),
+    );
   });
 });
