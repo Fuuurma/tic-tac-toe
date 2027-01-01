@@ -81,11 +81,21 @@ const SPEC_EVENTS = [
   "puzzle_rush_started",
 ];
 
-const storedQueue = (data: Map<string, string>): unknown[] => {
+type StoredUsageOutbox = {
+  v: 1;
+  batchSeq: number;
+  queue: unknown[];
+  pending: { counts: Record<string, number> } | null;
+};
+
+const storedOutbox = (data: Map<string, string>): StoredUsageOutbox => {
   const raw = data.get(USAGE_QUEUE_STORAGE_KEY);
   expect(raw).toBeDefined();
-  return JSON.parse(raw as string) as unknown[];
+  return JSON.parse(raw as string) as StoredUsageOutbox;
 };
+
+const storedQueue = (data: Map<string, string>): unknown[] =>
+  storedOutbox(data).queue;
 
 const flushTransport = () =>
   vi.fn<UsageFlushTransport>(async (_counts: UsageEventCounts) => {});
@@ -166,9 +176,12 @@ describe("record", () => {
   it("uses the browser storage by default so events survive a reload", async () => {
     const counter = createUsageCounter({ isEnabled: enabled });
     counter.record("app_started");
-    expect(localStorage.getItem(USAGE_QUEUE_STORAGE_KEY)).toBe(
-      '["app_started"]',
-    );
+    expect(JSON.parse(localStorage.getItem(USAGE_QUEUE_STORAGE_KEY) as string)).toEqual({
+      v: 1,
+      batchSeq: 0,
+      queue: ["app_started"],
+      pending: null,
+    });
     const reloaded = createUsageCounter({ isEnabled: enabled });
     const transport = flushTransport();
     await reloaded.flush(transport);
@@ -196,6 +209,63 @@ describe("stored queue integrity", () => {
       '[{"name":"app_started"}]',
       '["app_started","replay_opened",null]',
       '["app_started","app_started",{"nested":true}]',
+      JSON.stringify({ v: 2, batchSeq: 0, queue: ["app_started"], pending: null }),
+      JSON.stringify({ v: 1, batchSeq: 1.5, queue: ["app_started"], pending: null }),
+      JSON.stringify({ v: 1, batchSeq: -1, queue: ["app_started"], pending: null }),
+      JSON.stringify({
+        v: 1,
+        batchSeq: Number.MAX_SAFE_INTEGER + 1,
+        queue: ["app_started"],
+        pending: null,
+      }),
+      JSON.stringify({ v: 1, batchSeq: "0", queue: ["app_started"], pending: null }),
+      JSON.stringify({ v: 1, batchSeq: 0, queue: ["bogus_event_name"], pending: null }),
+      JSON.stringify({ v: 1, batchSeq: 0, queue: ["app_started"] }),
+      JSON.stringify({ v: 1, batchSeq: 0, queue: [], pending: { counts: {} } }),
+      JSON.stringify({
+        v: 1,
+        batchSeq: 0,
+        queue: [],
+        pending: { counts: { bogus_event_name: 1 } },
+      }),
+      JSON.stringify({
+        v: 1,
+        batchSeq: 0,
+        queue: [],
+        pending: { counts: { app_started: 1.5 } },
+      }),
+      JSON.stringify({
+        v: 1,
+        batchSeq: 0,
+        queue: [],
+        pending: { counts: { app_started: 0 } },
+      }),
+      JSON.stringify({
+        v: 1,
+        batchSeq: 0,
+        queue: [],
+        pending: { counts: { app_started: -1 } },
+      }),
+      JSON.stringify({
+        v: 1,
+        batchSeq: 0,
+        queue: [],
+        pending: { counts: { app_started: USAGE_QUEUE_LIMIT + 1 } },
+      }),
+      JSON.stringify({
+        v: 1,
+        batchSeq: 0,
+        queue: [],
+        pending: {
+          counts: { app_started: USAGE_QUEUE_LIMIT, replay_opened: 1 },
+        },
+      }),
+      JSON.stringify({
+        v: 1,
+        batchSeq: 0,
+        queue: [],
+        pending: { counts: { app_started: "1" } },
+      }),
     ];
     for (const raw of hostilePayloads) {
       data.set(USAGE_QUEUE_STORAGE_KEY, raw);
@@ -494,6 +564,103 @@ describe("flush", () => {
     expect(firstBatchId).not.toBe(secondBatchId);
   });
 
+  it("retries an unknown-outcome batch unchanged while later events wait for a new batch id", async () => {
+    const { storage, data } = fakeStorage();
+    const counter = createUsageCounter({ storage, isEnabled: enabled });
+    counter.record("app_started");
+    const failing = vi.fn<UsageFlushTransport>(() =>
+      Promise.reject(new Error("outcome unknown")),
+    );
+    await counter.flush(failing);
+
+    counter.record("replay_opened");
+    expect(storedOutbox(data)).toEqual({
+      v: 1,
+      batchSeq: 0,
+      queue: ["replay_opened"],
+      pending: { counts: { app_started: 1 } },
+    });
+    const retry = vi.fn<UsageFlushTransport>(async () => {});
+    await counter.flush(retry);
+
+    expect(retry).toHaveBeenCalledWith(
+      { app_started: 1 },
+      expect.objectContaining({ batchId: expect.any(String) }),
+    );
+    const firstBatchId = failing.mock.calls[0]?.[1]?.batchId;
+    const retryBatchId = retry.mock.calls[0]?.[1]?.batchId;
+    expect(retryBatchId).toBe(firstBatchId);
+    expect(storedOutbox(data)).toEqual({
+      v: 1,
+      batchSeq: 1,
+      queue: ["replay_opened"],
+      pending: null,
+    });
+
+    const later = vi.fn<UsageFlushTransport>(async () => {});
+    await counter.flush(later);
+    expect(later).toHaveBeenCalledWith(
+      { replay_opened: 1 },
+      expect.objectContaining({ batchId: expect.any(String) }),
+    );
+    const laterBatchId = later.mock.calls[0]?.[1]?.batchId;
+    expect(laterBatchId).not.toBe(firstBatchId);
+    expect(storedOutbox(data)).toEqual({
+      v: 1,
+      batchSeq: 2,
+      queue: [],
+      pending: null,
+    });
+  });
+
+  it("preserves a pending batch across a reload before the retry", async () => {
+    const { storage } = fakeStorage();
+    const first = createUsageCounter({ storage, isEnabled: enabled });
+    first.record("app_started");
+    first.record("daily_puzzle_solved");
+    const failing = vi.fn<UsageFlushTransport>(() =>
+      Promise.reject(new Error("outcome unknown")),
+    );
+    await first.flush(failing);
+
+    const reloaded = createUsageCounter({ storage, isEnabled: enabled });
+    reloaded.record("replay_opened");
+    const retry = vi.fn<UsageFlushTransport>(async () => {});
+    await reloaded.flush(retry);
+
+    expect(retry).toHaveBeenCalledWith(
+      { app_started: 1, daily_puzzle_solved: 1 },
+      expect.objectContaining({ batchId: expect.any(String) }),
+    );
+    expect(retry.mock.calls[0]?.[1]?.batchId).toBe(
+      failing.mock.calls[0]?.[1]?.batchId,
+    );
+  });
+
+  it("writes the pending batch before invoking the transport", async () => {
+    const { storage, data } = fakeStorage();
+    const counter = createUsageCounter({ storage, isEnabled: enabled });
+    counter.record("app_started");
+    counter.record("replay_opened");
+    let staged: StoredUsageOutbox | undefined;
+    const transport = vi.fn<UsageFlushTransport>(() => {
+      staged = storedOutbox(data);
+    });
+
+    await counter.flush(transport);
+
+    expect(transport).toHaveBeenCalledWith(
+      { app_started: 1, replay_opened: 1 },
+      expect.objectContaining({ batchId: expect.any(String) }),
+    );
+    expect(staged).toEqual({
+      v: 1,
+      batchSeq: 0,
+      queue: [],
+      pending: { counts: { app_started: 1, replay_opened: 1 } },
+    });
+  });
+
   it("concurrent flushes still share one in-flight delivery and one batchId", async () => {
     const { storage } = fakeStorage();
     const counter = createUsageCounter({ storage, isEnabled: enabled });
@@ -513,32 +680,92 @@ describe("flush", () => {
     expect(batchId).not.toBe("");
   });
 
-  it("falls back to a snapshot-hash-only batchId when the sequence cannot be persisted", async () => {
+  it("does not invoke transport when the pending batch cannot be persisted first", async () => {
     const { storage, data } = fakeStorage();
-    const flaky = {
+    data.set(USAGE_QUEUE_STORAGE_KEY, JSON.stringify(["app_started"]));
+    const deniedWrite: Storage = {
       ...storage,
-      getItem: (key: string) => {
-        if (key === USAGE_BATCH_SEQ_STORAGE_KEY) throw new Error("denied");
-        return data.get(key) ?? null;
-      },
       setItem: (key: string, value: string) => {
-        if (key === USAGE_BATCH_SEQ_STORAGE_KEY) throw new Error("denied");
+        if (key === USAGE_QUEUE_STORAGE_KEY) throw new Error("quota exceeded");
+        data.set(key, value);
+      },
+    };
+    const counter = createUsageCounter({ storage: deniedWrite, isEnabled: enabled });
+    const transport = flushTransport();
+
+    await expect(counter.flush(transport)).resolves.toBeUndefined();
+
+    expect(transport).not.toHaveBeenCalled();
+  });
+
+  it("keeps a batch pending when the acknowledgement write fails, so identical counts never reuse its id", async () => {
+    const { storage, data } = fakeStorage();
+    let failAcknowledgement = true;
+    const flaky: Storage = {
+      ...storage,
+      setItem: (key: string, value: string) => {
+        if (key === USAGE_QUEUE_STORAGE_KEY && failAcknowledgement) {
+          const parsed = JSON.parse(value) as StoredUsageOutbox;
+          if (parsed.pending === null && parsed.batchSeq === 1) {
+            failAcknowledgement = false;
+            throw new Error("acknowledgement write failed");
+          }
+        }
         data.set(key, value);
       },
     };
     const counter = createUsageCounter({ storage: flaky, isEnabled: enabled });
     counter.record("app_started");
-    const failing = vi.fn<UsageFlushTransport>(() =>
-      Promise.reject(new Error("offline")),
-    );
-    await counter.flush(failing);
+    const first = vi.fn<UsageFlushTransport>(async () => {});
+    await counter.flush(first);
+
+    expect(storedOutbox(data)).toEqual({
+      v: 1,
+      batchSeq: 0,
+      queue: [],
+      pending: { counts: { app_started: 1 } },
+    });
+
+    counter.record("app_started");
     const retry = vi.fn<UsageFlushTransport>(async () => {});
     await counter.flush(retry);
-    const firstBatchId = failing.mock.calls[0]?.[1]?.batchId;
-    const secondBatchId = retry.mock.calls[0]?.[1]?.batchId;
-    expect(typeof firstBatchId).toBe("string");
-    expect(firstBatchId).not.toBe("");
-    expect(secondBatchId).toBe(firstBatchId);
+    expect(retry).toHaveBeenCalledWith(
+      { app_started: 1 },
+      expect.objectContaining({ batchId: first.mock.calls[0]?.[1]?.batchId }),
+    );
+
+    const later = vi.fn<UsageFlushTransport>(async () => {});
+    await counter.flush(later);
+    expect(later).toHaveBeenCalledWith(
+      { app_started: 1 },
+      expect.objectContaining({ batchId: expect.any(String) }),
+    );
+    expect(later.mock.calls[0]?.[1]?.batchId).not.toBe(
+      first.mock.calls[0]?.[1]?.batchId,
+    );
+  });
+
+  it("carries the legacy batch sequence into the atomic outbox", async () => {
+    const { storage, data } = fakeStorage();
+    data.set(USAGE_QUEUE_STORAGE_KEY, JSON.stringify(["app_started"]));
+    data.set(USAGE_BATCH_SEQ_STORAGE_KEY, "7");
+    const counter = createUsageCounter({ storage, isEnabled: enabled });
+    const first = vi.fn<UsageFlushTransport>(async () => {});
+
+    await counter.flush(first);
+
+    expect(first.mock.calls[0]?.[1]?.batchId).toMatch(/^7:/);
+    counter.record("app_started");
+    const second = vi.fn<UsageFlushTransport>(async () => {});
+    await counter.flush(second);
+    expect(second).toHaveBeenCalledWith(
+      { app_started: 1 },
+      expect.objectContaining({ batchId: expect.any(String) }),
+    );
+    expect(second.mock.calls[0]?.[1]?.batchId).toMatch(/^8:/);
+    expect(second.mock.calls[0]?.[1]?.batchId).not.toBe(
+      first.mock.calls[0]?.[1]?.batchId,
+    );
   });
 });
 
@@ -685,7 +912,12 @@ describe("singleton usage helpers", () => {
       usage_opted_in: 1,
       app_started: 1,
     });
-    expect(localStorage.getItem(USAGE_QUEUE_STORAGE_KEY)).toBe("[]");
+    expect(JSON.parse(localStorage.getItem(USAGE_QUEUE_STORAGE_KEY) as string)).toEqual({
+      v: 1,
+      batchSeq: 1,
+      queue: [],
+      pending: null,
+    });
   });
 
   it("sends the batch id as a header while keeping the POST body as counts only", async () => {
@@ -769,10 +1001,20 @@ describe("singleton usage helpers", () => {
     await expect(counter.flush(post)).resolves.toBeUndefined();
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(firstSignal?.aborted).toBe(true);
-    expect(storedQueue(data)).toEqual(["app_started", "replay_opened"]);
+    expect(storedOutbox(data)).toEqual({
+      v: 1,
+      batchSeq: 0,
+      queue: [],
+      pending: { counts: { app_started: 1, replay_opened: 1 } },
+    });
     await expect(counter.flush(post)).resolves.toBeUndefined();
     expect(fetchMock).toHaveBeenCalledTimes(2);
-    expect(storedQueue(data)).toEqual([]);
+    expect(storedOutbox(data)).toEqual({
+      v: 1,
+      batchSeq: 1,
+      queue: [],
+      pending: null,
+    });
   });
 
   it("retains queued events when no endpoint is configured", async () => {

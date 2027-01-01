@@ -131,10 +131,15 @@ describe("createProgressBackup and parseProgressBackup", () => {
     expect(parsed?.entries).toEqual({ "tic-tac-toe:guestId": "guest:old-1" });
   });
 
-  it("excludes the pending usage queue so queued events are never transferred", () => {
+  it("excludes the usage outbox so pending events and batch sequence are never transferred", () => {
     const { storage } = memoryStorage({
       "tic-tac-toe:guestId": "guest:old-1",
-      "tic-tac-toe:usage-queue:v1": '["app_started","daily_puzzle_solved","app_started"]',
+      "tic-tac-toe:usage-queue:v1": JSON.stringify({
+        v: 1,
+        batchSeq: 7,
+        queue: ["daily_puzzle_solved"],
+        pending: { counts: { app_started: 2 } },
+      }),
       "tic-tac-toe:language": "es",
     });
     const parsed = parseProgressBackup(createProgressBackup(storage));
@@ -508,7 +513,12 @@ describe("planProgressRestore and applyProgressRestore", () => {
   ])(
     "restore of a $source backup into consent=$targetConsent leaves the target's choice untouched",
     ({ source, targetConsent }) => {
-      const pendingQueue = '["app_started","daily_puzzle_solved"]';
+      const pendingOutbox = JSON.stringify({
+        v: 1,
+        batchSeq: 3,
+        queue: ["daily_puzzle_solved"],
+        pending: { counts: { app_started: 1 } },
+      });
       const code = craftCode({
         v: 1,
         guestId: "guest:old-1",
@@ -531,7 +541,7 @@ describe("planProgressRestore and applyProgressRestore", () => {
       const initial: Record<string, string> = {
         "tic-tac-toe:guestId": "guest:new-2",
         "tic-tac-toe:stats:guest:new-2": '{"wins":1}',
-        [USAGE_QUEUE_STORAGE_KEY]: pendingQueue,
+        [USAGE_QUEUE_STORAGE_KEY]: pendingOutbox,
       };
       if (targetConsent !== null) {
         initial[USAGE_CONSENT_STORAGE_KEY] = targetConsent;
@@ -539,7 +549,7 @@ describe("planProgressRestore and applyProgressRestore", () => {
       const target = memoryStorage(initial);
       expect(applyProgressRestore(target.storage, plan)).toBe(true);
       expect(target.storage.getItem(USAGE_CONSENT_STORAGE_KEY)).toBe(targetConsent);
-      expect(target.storage.getItem(USAGE_QUEUE_STORAGE_KEY)).toBe(pendingQueue);
+      expect(target.storage.getItem(USAGE_QUEUE_STORAGE_KEY)).toBe(pendingOutbox);
       expect(target.storage.getItem("tic-tac-toe:stats:guest:new-2")).toBe('{"wins":9}');
       expect(target.storage.getItem("tic-tac-toe:language")).toBe("es");
       expect(target.storage.getItem("tic-tac-toe:guestId")).toBe("guest:new-2");
