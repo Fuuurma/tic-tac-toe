@@ -71,6 +71,8 @@ Software Factory queue, project `tic-tac-toe`; its milestone defines finished.
   [ARCHITECTURE.md](ARCHITECTURE.md)
 - Changing anything visible: [DESIGN.md](DESIGN.md), which wins on visuals
 - Releasing: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)
+- Interface edits trigger the vendored `impeccable` detector (`.agents/skills/impeccable`):
+  fix what it reports, or say why not
 
 ## Principles and goals
 
