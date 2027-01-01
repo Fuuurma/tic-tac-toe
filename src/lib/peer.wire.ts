@@ -266,7 +266,8 @@ export const isBoundedDisplayName = (value: unknown): value is string =>
 // splits a code point across the JSON boundary and corrupts whatever
 // renders or logs it downstream.
 export const isBoundedIdentifier = (value: unknown): value is string =>
-  isBoundedWellFormedString(value, PEER_MAX_ID_LENGTH);
+  isBoundedWellFormedString(value, PEER_MAX_ID_LENGTH) &&
+  hasNoControlCharacters(value);
 
 const isOptional = <T>(
   value: unknown,
@@ -556,7 +557,8 @@ export const isGameState = (value: unknown): value is GameState => {
   // display names (F469): a lone surrogate renders as U+FFFD.
   if (
     state.turnNotice !== undefined &&
-    !isBoundedWellFormedString(state.turnNotice, PEER_MAX_ERROR_LENGTH)
+    (!isBoundedWellFormedString(state.turnNotice, PEER_MAX_ERROR_LENGTH) ||
+      !hasNoControlCharacters(state.turnNotice))
   ) {
     return false;
   }
