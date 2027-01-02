@@ -102,6 +102,8 @@ export function handleGuestMessage(deps: GuestProtocolDeps, message: PeerMessage
         frameRound !== undefined &&
         trackedRound !== undefined &&
         frameRound === trackedRound;
+      const roundTransition =
+        newerRound || (frameRound !== undefined && trackedRound === undefined);
       // A snapshot is only applied when this guest asked for one
       // (reconnect resync). An unsolicited snapshot must not overwrite a
       // live board. A solicited one is consumed here, so a duplicate or
@@ -121,7 +123,9 @@ export function handleGuestMessage(deps: GuestProtocolDeps, message: PeerMessage
       }
       const pending = pendingGuestStateRef.current;
       const moveRejected =
-        pending !== null && pending.moveCount === message.gameState.moveCount;
+        pending !== null &&
+        pending.moveCount === message.gameState.moveCount &&
+        !roundTransition;
       if (
         sameRound &&
         message.gameState.moveCount < stateRef.current.moveCount &&
@@ -178,8 +182,7 @@ export function handleGuestMessage(deps: GuestProtocolDeps, message: PeerMessage
       const startsNextRound =
         previousGameStatus === GameStatus.COMPLETED &&
         !moveRejected &&
-        (newerRound ||
-          (frameRound !== undefined && trackedRound === undefined) ||
+        (roundTransition ||
           (frameRound === undefined && isGameActive(message.gameState)));
       const assignedSymbol = "symbol" in message ? message.symbol : undefined;
       const timeoutName =

@@ -802,6 +802,29 @@ describe("handleGuestMessage round-tagged state frames", () => {
     expect(deps.guestSymbolRef.current).toBe(PlayerSymbol.X);
   });
 
+  it("does not mistake a newer-round frame at the pending moveCount for a move rejection", () => {
+    for (const trackedRound of [1, undefined]) {
+      const completed = playedOnlineGame([0, 3, 1, 4, 2]);
+      const nextRound = playedOnlineGame([0, 3, 1, 4]);
+      const { deps, getRoom } = makeDeps(completed, { guestSymbol: PlayerSymbol.O });
+      deps.stateRef.round = trackedRound;
+      deps.pendingGuestStateRef.current = playedOnlineGame([0, 3, 1, 4]);
+      armSync(deps);
+
+      handleGuestMessage(deps, {
+        type: "state_snapshot",
+        gameState: nextRound,
+        symbol: PlayerSymbol.X,
+        round: 2,
+      });
+
+      expect(deps.stateRef.current.moveCount).toBe(4);
+      expect(deps.stateRef.round).toBe(2);
+      expect(getRoom().series).toEqual({ hostWins: 1, guestWins: 0 });
+      expect(getRoom().messageKey).toBeNull();
+    }
+  });
+
   it("keeps same-round active rollback and lower-moveCount drops intact", () => {
     const pending = playedOnlineGame([0, 3]);
     const optimistic = playedOnlineGame([0, 3, 1]);
