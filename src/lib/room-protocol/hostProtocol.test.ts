@@ -610,6 +610,53 @@ describe("handleHostMessage invalid guest move", () => {
   });
 });
 
+describe("handleHostMessage pre-join move gate", () => {
+  it("drops a move frame from a peer that never joined", () => {
+    const game: GameState = {
+      ...freshGameState(),
+      gameStatus: GameStatus.ACTIVE,
+      currentPlayer: PlayerSymbol.O,
+    };
+    const { deps } = makeDeps(game);
+    deps.guestJoinedRef.current = false;
+
+    handleHostMessage(deps, { type: "move", index: 0 });
+
+    expect(deps.stateRef.current).toBe(game);
+    expect(deps.roomRef.current?.send).not.toHaveBeenCalled();
+  });
+
+  it("drops the frame silently instead of resyncing an unjoined peer", () => {
+    const game: GameState = {
+      ...freshGameState(),
+      gameStatus: GameStatus.ACTIVE,
+      currentPlayer: PlayerSymbol.X,
+    };
+    const { deps } = makeDeps(game);
+    deps.guestJoinedRef.current = false;
+
+    handleHostMessage(deps, { type: "move", index: 0 });
+
+    expect(deps.stateRef.current).toBe(game);
+    expect(deps.roomRef.current?.send).not.toHaveBeenCalled();
+  });
+
+  it("applies a joined guest's move once the join has landed", () => {
+    const game: GameState = {
+      ...freshGameState(),
+      gameStatus: GameStatus.WAITING,
+    };
+    const { deps } = makeDeps(game);
+    deps.guestJoinedRef.current = false;
+
+    handleHostMessage(deps, { type: "join", displayName: "guest", guestId: "g-1" });
+    applyHostMove(deps, 0, PlayerSymbol.X);
+    handleHostMessage(deps, { type: "move", index: 4 });
+
+    expect(deps.stateRef.current.board[4]).toBe(PlayerSymbol.O);
+  });
+});
+
 // A paused host froze its clock on purpose; accepting a move while frozen
 // would restart the turn at a full TURN_DURATION_MS and hand the guest free
 // time. sendMove gates the host's own clicks on pausedRef; this is the same
@@ -695,6 +742,36 @@ describe("handleHostMessage guest-initiated rematch", () => {
     expect(getRoom().message).toContain("wants a rematch");
     // The host is the one who resets, so it does not accept on the wire yet.
     expect(deps.roomRef.current?.send).not.toHaveBeenCalled();
+  });
+
+  it("names the role-derived sender instead of the claimed requesterSymbol", () => {
+    const game = terminalGame();
+    game.players[PlayerSymbol.X].username = "Host";
+    game.players[PlayerSymbol.O].username = "Guest";
+    const { deps, getRoom } = makeDeps(game);
+    deps.rematchPendingRef.current = false;
+
+    handleHostMessage(deps, {
+      type: "rematchRequested",
+      requesterSymbol: PlayerSymbol.X,
+    });
+
+    expect(getRoom().rematchIncoming).toBe(true);
+    expect(getRoom().message).toContain("Guest");
+    expect(getRoom().message).not.toContain("Host");
+  });
+
+  it("ignores a rematch request while the host symbol is unassigned", () => {
+    const { deps, getRoom } = makeDeps(terminalGame());
+    deps.rematchPendingRef.current = false;
+    deps.hostSymbolRef.current = null;
+
+    handleHostMessage(deps, {
+      type: "rematchRequested",
+      requesterSymbol: PlayerSymbol.O,
+    });
+
+    expect(getRoom().rematchIncoming).toBeFalsy();
   });
 
   it("ignores a guest request while the game is still running", () => {

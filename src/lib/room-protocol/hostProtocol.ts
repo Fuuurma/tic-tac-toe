@@ -390,6 +390,7 @@ export function handleHostMessage(deps: HostProtocolDeps, message: PeerMessage) 
       return;
     }
     if (message.type === "move") {
+      if (!guestJoinedRef.current) return;
       const hostSymbol = hostSymbolRef.current;
       // A null ref means the room was never initialized — resync the guest
       // with the untouched state so its optimistic move is withdrawn instead
@@ -408,8 +409,10 @@ export function handleHostMessage(deps: HostProtocolDeps, message: PeerMessage) 
       // actually joined this room — a peer that never sent `join` must not
       // be able to pop a rematch prompt over live play.
       const state = stateRef.current;
+      const hostSymbol = hostSymbolRef.current;
       if (
         !guestJoinedRef.current ||
+        hostSymbol === null ||
         state.winner === null ||
         state.gameStatus !== GameStatus.COMPLETED
       ) {
@@ -423,7 +426,7 @@ export function handleHostMessage(deps: HostProtocolDeps, message: PeerMessage) 
         return {
           ...prev,
           ...keyedMessage("peer.wantsRematch", {
-            name: state.players[message.requesterSymbol].username,
+            name: state.players[oppositeSymbol(hostSymbol)].username,
           }),
           rematchIncoming: true,
         };

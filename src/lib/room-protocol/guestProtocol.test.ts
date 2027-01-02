@@ -94,6 +94,58 @@ describe("handleGuestMessage rematchRequested", () => {
     expect(getRoom().rematchIncoming).toBe(false);
     expect(getRoom().message).toBe("");
   });
+
+  it("names the host derived from the guest's own symbol, not the claimed requesterSymbol", () => {
+    const game = baseGame({
+      gameStatus: GameStatus.COMPLETED,
+      winner: PlayerSymbol.X,
+    });
+    const { deps, getRoom } = makeDeps(game);
+    deps.guestSymbolRef.current = PlayerSymbol.O;
+
+    handleGuestMessage(deps, {
+      type: "rematchRequested",
+      requesterSymbol: PlayerSymbol.O,
+    });
+
+    expect(getRoom().rematchIncoming).toBe(true);
+    expect(getRoom().message).toContain("Host");
+    expect(getRoom().message).not.toContain("Guest");
+  });
+
+  it("falls back to the room's recorded symbol when the ref is unassigned", () => {
+    const game = baseGame({
+      gameStatus: GameStatus.COMPLETED,
+      winner: PlayerSymbol.X,
+    });
+    const { deps, getRoom } = makeDeps(game, { guestSymbol: PlayerSymbol.O });
+    deps.guestSymbolRef.current = null;
+
+    handleGuestMessage(deps, {
+      type: "rematchRequested",
+      requesterSymbol: PlayerSymbol.O,
+    });
+
+    expect(getRoom().rematchIncoming).toBe(true);
+    expect(getRoom().message).toContain("Host");
+    expect(getRoom().message).not.toContain("Guest");
+  });
+
+  it("ignores a rematch request when no symbol is assigned anywhere", () => {
+    const game = baseGame({
+      gameStatus: GameStatus.COMPLETED,
+      winner: PlayerSymbol.X,
+    });
+    const { deps, getRoom } = makeDeps(game, { guestSymbol: null });
+    deps.guestSymbolRef.current = null;
+
+    handleGuestMessage(deps, {
+      type: "rematchRequested",
+      requesterSymbol: PlayerSymbol.X,
+    });
+
+    expect(getRoom().rematchIncoming).toBeFalsy();
+  });
 });
 
 /** A live mid-game board: one move each, turn still open. */
@@ -182,6 +234,34 @@ describe("handleGuestMessage state_snapshot", () => {
 
     expect(deps.guestSymbolRef.current).toBe(PlayerSymbol.X);
     expect(getRoom().guestSymbol).toBe(PlayerSymbol.X);
+  });
+
+  it("ignores a mid-round symbol flip while the board still applies", () => {
+    const live = liveGame();
+    const { deps, getRoom } = makeDeps(live, { guestSymbol: PlayerSymbol.O });
+    deps.guestSymbolRef.current = PlayerSymbol.O;
+    armSync(deps);
+    let snapshot = wireGame();
+    for (const index of [0, 4, 1, 5]) {
+      const next = makeMove(snapshot, index);
+      if (!next) throw new Error("fixture moves must be legal");
+      snapshot = next;
+    }
+    snapshot = { ...snapshot, turnDeadlineAt: undefined, turnTimeRemaining: 7_000 };
+    expect(
+      isPeerMessage({ type: "state_snapshot", symbol: PlayerSymbol.X, gameState: snapshot }),
+    ).toBe(true);
+
+    handleGuestMessage(deps, {
+      type: "state_snapshot",
+      symbol: PlayerSymbol.X,
+      gameState: snapshot,
+    });
+
+    expect(deps.stateRef.current.moveCount).toBe(4);
+    expect(getRoom().gameState).toBe(deps.stateRef.current);
+    expect(deps.guestSymbolRef.current).toBe(PlayerSymbol.O);
+    expect(getRoom().guestSymbol).toBe(PlayerSymbol.O);
   });
 
   it("keeps a live rematch prompt on a terminal snapshot", () => {

@@ -126,6 +126,8 @@ export function handleGuestMessage(deps: GuestProtocolDeps, message: PeerMessage
       const previousGameStatus = stateRef.current.gameStatus;
       const previousWinner = stateRef.current.winner;
       const previousGuestSymbol = guestSymbolRef.current;
+      const localMidRound =
+        isGameActive(stateRef.current) && stateRef.current.moveCount > 0;
       const startsNextRound =
         previousGameStatus === GameStatus.COMPLETED &&
         isGameActive(message.gameState) &&
@@ -133,16 +135,22 @@ export function handleGuestMessage(deps: GuestProtocolDeps, message: PeerMessage
       const assignedSymbol = "symbol" in message ? message.symbol : undefined;
       const timeoutName =
         message.type === "gameUpdate" ? message.timeoutName : undefined;
+      const seatAssignmentAllowed =
+        message.type === "gameStart" ||
+        previousGuestSymbol === null ||
+        !localMidRound;
+      const effectiveSymbol =
+        assignedSymbol !== undefined && seatAssignmentAllowed
+          ? assignedSymbol
+          : null;
       stateRef.current = gameState;
       // An authoritative state update supersedes any pending optimistic
       // move, so clear the rollback snapshot. This is the ONLY place we
       // clear it — the ref-sync effect does NOT clear it because that
       // effect also fires on the guest's own optimistic move.
       pendingGuestStateRef.current = null;
-      // joined/gameStart assign the guest's symbol; snapshots carry it when
-      // available, while legacy snapshots preserve the previous assignment.
-      if (assignedSymbol) {
-        guestSymbolRef.current = assignedSymbol;
+      if (effectiveSymbol !== null) {
+        guestSymbolRef.current = effectiveSymbol;
       }
       // A new game supersedes any request of ours that is still out: the
       // host answering it IS the accept. Leaving the flag set would make the
@@ -153,7 +161,7 @@ export function handleGuestMessage(deps: GuestProtocolDeps, message: PeerMessage
         clearRematchTimeout();
       }
       setState((prev) => {
-        const localSymbol = assignedSymbol ?? prev.guestSymbol;
+        const localSymbol = effectiveSymbol ?? prev.guestSymbol;
         const guestSymbolBeforeRound = previousGuestSymbol ?? prev.guestSymbol;
         return {
           ...prev,
@@ -195,19 +203,20 @@ export function handleGuestMessage(deps: GuestProtocolDeps, message: PeerMessage
       // both sides showing a prompt plus a "waiting for opponent" cancel,
       // each waiting 30s on the other with no way to settle it.
       if (rematchPendingRef.current) return;
-      setState((prev) =>
+      setState((prev) => {
         // A prompt already up is a no-op: answering one request and asking
         // another would leave both players waiting.
-        prev.rematchIncoming
-          ? prev
-          : {
-              ...prev,
-              ...keyedMessage("peer.wantsRematch", {
-                name: state.players[message.requesterSymbol].username,
-              }),
-              rematchIncoming: true,
-            },
-      );
+        if (prev.rematchIncoming) return prev;
+        const ownSymbol = guestSymbolRef.current ?? prev.guestSymbol ?? null;
+        if (ownSymbol === null) return prev;
+        return {
+          ...prev,
+          ...keyedMessage("peer.wantsRematch", {
+            name: state.players[oppositeSymbol(ownSymbol)].username,
+          }),
+          rematchIncoming: true,
+        };
+      });
       return;
     }
     if (message.type === "rematchCancel") {
