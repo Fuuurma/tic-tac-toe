@@ -388,6 +388,42 @@ export function OnlineGameSurface({ config, onExit }: OnlineGameSurfaceProps) {
     setPeerPaused(overlaysPaused || panelPaused);
   }, [overlaysPaused, panelPaused, setPeerPaused]);
 
+  const prevStatusRef = useRef<PeerStatus>(peer.state.status);
+  const everConnectedRef = useRef(peer.state.status === "connected");
+  const [reconnectedNotice, setReconnectedNotice] = useState(false);
+  const noticeTimerRef = useRef<number | null>(null);
+  const boardLandmarkRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const prev = prevStatusRef.current;
+    const curr = peer.state.status;
+    prevStatusRef.current = curr;
+    if (prev === curr) return;
+    const wasNonConnected = prev === "reconnecting" || prev === "disconnected";
+    const nowConnected = curr === "connected";
+    if (wasNonConnected && nowConnected) {
+      if (document.activeElement === document.body) {
+        boardLandmarkRef.current?.focus({ preventScroll: true });
+      }
+    }
+    const wasDropped = wasNonConnected && everConnectedRef.current;
+    if (nowConnected) everConnectedRef.current = true;
+    const activeBoard =
+      peer.state.gameState.gameStatus === GameStatus.ACTIVE &&
+      peer.state.gameState.winner === null;
+    if (!wasDropped || !nowConnected || !activeBoard) return;
+    setReconnectedNotice(true);
+    if (noticeTimerRef.current !== null) window.clearTimeout(noticeTimerRef.current);
+    noticeTimerRef.current = window.setTimeout(() => {
+      setReconnectedNotice(false);
+      noticeTimerRef.current = null;
+    }, 3000);
+  }, [peer.state.status, peer.state.gameState.gameStatus, peer.state.gameState.winner]);
+  useEffect(() => {
+    return () => {
+      if (noticeTimerRef.current !== null) window.clearTimeout(noticeTimerRef.current);
+    };
+  }, []);
+
   // Seed from the live host player data; the next rematch picks the values
   // up via `peer.updatePendingSettings`. We refresh the buffered values each
   // time the user opens the sheet so they always edit the latest identity.
@@ -474,6 +510,15 @@ export function OnlineGameSurface({ config, onExit }: OnlineGameSurfaceProps) {
           isQuick={isQuick}
           onExit={leaveAndExit}
         />
+        {reconnectedNotice && (
+          <div
+            role="status"
+            aria-live="polite"
+            className="glass flex w-full items-center justify-center gap-1.5 px-3 py-2 text-sm text-emerald-700 dark:text-emerald-400"
+          >
+            {t("online.reconnected")}
+          </div>
+        )}
       </div>
 
       {warmupVisible && (
@@ -503,6 +548,7 @@ export function OnlineGameSurface({ config, onExit }: OnlineGameSurfaceProps) {
           onEditIdentity={openSettings}
           onPauseChange={setPanelPaused}
           onExit={leaveAndExit}
+          boardLandmarkRef={boardLandmarkRef}
         />
       )}
       <OnlineSheets
@@ -691,7 +737,13 @@ function onlineRoomCode(
 }
 
 function onlineSurfacePaused(peer: PeerRoom, overlaysPaused: boolean): boolean {
-  return peer.paused || peer.hostPaused || overlaysPaused;
+  return (
+    peer.paused ||
+    peer.hostPaused ||
+    overlaysPaused ||
+    peer.state.status === "reconnecting" ||
+    peer.state.status === "disconnected"
+  );
 }
 
 type OpponentIdentitySeed = {
@@ -768,6 +820,7 @@ function OnlineGameArea({
   onEditIdentity,
   onPauseChange,
   onExit,
+  boardLandmarkRef,
 }: {
   peer: PeerRoom;
   onlineAction: TurnAction;
@@ -778,6 +831,7 @@ function OnlineGameArea({
   onEditIdentity: () => void;
   onPauseChange: (paused: boolean) => void;
   onExit: () => void;
+  boardLandmarkRef: React.RefObject<HTMLDivElement | null>;
 }) {
   const [syncedPlayersRoomId, setSyncedPlayersRoomId] = useState<string | null>(null);
   const playersSyncedNow = hasPlayerNames(peer.state.gameState);
@@ -931,7 +985,11 @@ function OnlineGameArea({
         onExit={onExit}
       />
 
-      <div className="flex min-h-0 flex-1 flex-col justify-center max-sm:order-5">
+      <div
+        ref={boardLandmarkRef}
+        tabIndex={-1}
+        className="flex min-h-0 flex-1 flex-col justify-center max-sm:order-5 outline-none"
+      >
         <SeriesScore
           series={peer.state.series}
           role={peer.state.role}
