@@ -180,6 +180,21 @@ describe("transport status copy", () => {
     const next = nextState(deps, grace);
     expect(next.message).toBe(t("peer.hostReconnecting"));
     expect(next.message).not.toContain("Reconnecting in");
+    expect(deps.stopTimer).toHaveBeenCalledTimes(1);
+  });
+
+  it("reconnecting stops the timer synchronously before the state update", () => {
+    const deps = lifecycleDeps();
+    const captured = captureStatusHandler(deps);
+
+    captured.status?.("reconnecting", "Reconnecting in 1.2s");
+
+    expect(deps.stopTimer).toHaveBeenCalledTimes(1);
+    const stopOrder = vi.mocked(deps.stopTimer).mock.invocationCallOrder[0];
+    const setStateOrder = vi.mocked(deps.setState).mock.invocationCallOrder[0];
+    expect(stopOrder).toBeLessThan(setStateOrder);
+    const next = nextState(deps, roomState());
+    expect(next.status).toBe("reconnecting");
   });
 
   it("a second reconnecting tick without detail leaves the localized line alone", () => {

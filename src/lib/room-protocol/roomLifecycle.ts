@@ -217,6 +217,7 @@ export function buildRoomClient(deps: RoomLifecycleDeps, wsUrl: string, role: Pe
       // guard the transient writes so transport-side
       // copies can't overwrite the relay's peer-specific grace message
       // ("Host disconnected. Reconnecting…" / peer-left reason lines).
+      deps.stopTimer();
       setState((prev) => {
         if (prev.status === "reconnecting") return prev;
         return { ...prev, status: "reconnecting", ...keyedMessage("mm.reconnecting") };
