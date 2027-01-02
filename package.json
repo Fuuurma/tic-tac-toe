@@ -24,7 +24,7 @@
   "dependencies": {
     "@fontsource-variable/source-sans-3": "^5.3.0",
     "@fontsource-variable/syne": "^5.3.0",
-    "@fuurma/online-client": "github:Fuuurma/fuurma-matchmaking#f6a163b&path:/client",
+    "@fuurma/online-client": "github:Fuuurma/fuurma-matchmaking#f6a163b583cc4ad08d4897ae78096cac96a3d537&path:/client",
     "cn": "^0.4.0",
     "lucide": "^1.48.0",
     "lucide-react": "^1.25.0",
