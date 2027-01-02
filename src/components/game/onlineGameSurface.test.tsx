@@ -1194,6 +1194,56 @@ describe("OnlineGameSurface reconnect clock and confirmation", () => {
     screen.getByText("Connection restored. The board is up to date.");
   });
 
+  it("clears the confirmation when the connection drops again", () => {
+    const peer = makePeer("host", {
+      status: "connected",
+      gameState: activeTimedGame(8000),
+    });
+    mocks.usePeerRoom.mockReturnValue(peer);
+    const { rerender } = render(
+      <OnlineGameSurface config={config} onExit={vi.fn()} />,
+    );
+
+    peer.state = { ...peer.state, status: "reconnecting" };
+    rerender(<OnlineGameSurface config={config} onExit={vi.fn()} />);
+    peer.state = { ...peer.state, status: "connected" };
+    rerender(<OnlineGameSurface config={config} onExit={vi.fn()} />);
+    screen.getByText("Connection restored. The board is up to date.");
+
+    peer.state = { ...peer.state, status: "reconnecting" };
+    rerender(<OnlineGameSurface config={config} onExit={vi.fn()} />);
+
+    expect(screen.queryByText("Connection restored. The board is up to date.")).toBeNull();
+  });
+
+  it("clears the confirmation on its own", () => {
+    vi.useFakeTimers();
+    try {
+      const peer = makePeer("host", {
+        status: "connected",
+        gameState: activeTimedGame(8000),
+      });
+      mocks.usePeerRoom.mockReturnValue(peer);
+      const { rerender } = render(
+        <OnlineGameSurface config={config} onExit={vi.fn()} />,
+      );
+
+      peer.state = { ...peer.state, status: "reconnecting" };
+      rerender(<OnlineGameSurface config={config} onExit={vi.fn()} />);
+      peer.state = { ...peer.state, status: "connected" };
+      rerender(<OnlineGameSurface config={config} onExit={vi.fn()} />);
+      screen.getByText("Connection restored. The board is up to date.");
+
+      act(() => {
+        vi.advanceTimersByTime(3100);
+      });
+
+      expect(screen.queryByText("Connection restored. The board is up to date.")).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("shows no confirmation on a plain connected render", () => {
     mocks.usePeerRoom.mockReturnValue(
       makePeer("host", {
@@ -1286,5 +1336,29 @@ describe("OnlineGameSurface reconnect clock and confirmation", () => {
     rerender(<OnlineGameSurface config={config} onExit={vi.fn()} />);
 
     expect(document.activeElement).toBe(heading);
+  });
+
+  it("leaves focus on body when it was never inside the banner", () => {
+    const peer = makePeer("host", {
+      status: "connected",
+      gameState: activeTimedGame(8000),
+    });
+    mocks.usePeerRoom.mockReturnValue(peer);
+    const { rerender } = render(
+      <OnlineGameSurface config={config} onExit={vi.fn()} />,
+    );
+
+    (document.activeElement as HTMLElement | null)?.blur();
+    expect(document.activeElement).toBe(document.body);
+
+    peer.state = { ...peer.state, status: "reconnecting", message: "Socket dropped" };
+    rerender(<OnlineGameSurface config={config} onExit={vi.fn()} />);
+
+    expect(document.activeElement).toBe(document.body);
+
+    peer.state = { ...peer.state, status: "connected" };
+    rerender(<OnlineGameSurface config={config} onExit={vi.fn()} />);
+
+    expect(document.activeElement).toBe(document.body);
   });
 });

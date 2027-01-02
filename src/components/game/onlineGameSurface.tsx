@@ -393,6 +393,10 @@ export function OnlineGameSurface({ config, onExit }: OnlineGameSurfaceProps) {
   const [reconnectedNotice, setReconnectedNotice] = useState(false);
   const noticeTimerRef = useRef<number | null>(null);
   const boardLandmarkRef = useRef<HTMLDivElement>(null);
+  const bannerFocusRef = useRef(false);
+  const boardLive =
+    peer.state.gameState.gameStatus === GameStatus.ACTIVE &&
+    peer.state.gameState.winner === null;
   useEffect(() => {
     const prev = prevStatusRef.current;
     const curr = peer.state.status;
@@ -401,23 +405,23 @@ export function OnlineGameSurface({ config, onExit }: OnlineGameSurfaceProps) {
     const wasNonConnected = prev === "reconnecting" || prev === "disconnected";
     const nowConnected = curr === "connected";
     if (wasNonConnected && nowConnected) {
-      if (document.activeElement === document.body) {
+      if (bannerFocusRef.current && document.activeElement === document.body) {
         boardLandmarkRef.current?.focus({ preventScroll: true });
       }
     }
+    if (curr !== "reconnecting" && curr !== "disconnected") {
+      bannerFocusRef.current = false;
+    }
     const wasDropped = wasNonConnected && everConnectedRef.current;
     if (nowConnected) everConnectedRef.current = true;
-    const activeBoard =
-      peer.state.gameState.gameStatus === GameStatus.ACTIVE &&
-      peer.state.gameState.winner === null;
-    if (!wasDropped || !nowConnected || !activeBoard) return;
+    if (!wasDropped || !nowConnected || !boardLive) return;
     setReconnectedNotice(true);
     if (noticeTimerRef.current !== null) window.clearTimeout(noticeTimerRef.current);
     noticeTimerRef.current = window.setTimeout(() => {
       setReconnectedNotice(false);
       noticeTimerRef.current = null;
     }, 3000);
-  }, [peer.state.status, peer.state.gameState.gameStatus, peer.state.gameState.winner]);
+  }, [peer.state.status, boardLive]);
   useEffect(() => {
     return () => {
       if (noticeTimerRef.current !== null) window.clearTimeout(noticeTimerRef.current);
@@ -444,7 +448,18 @@ export function OnlineGameSurface({ config, onExit }: OnlineGameSurfaceProps) {
       className="relative flex w-full max-w-md flex-col items-stretch gap-2 max-sm:h-full max-sm:max-w-none max-sm:justify-center sm:gap-3"
       style={{ "--player-color": COLOR_RGB[config.color] } as React.CSSProperties}
     >
-      <div className="flex flex-col gap-2 empty:hidden max-sm:order-4 max-sm:px-4">
+      <div
+        className="flex flex-col gap-2 empty:hidden max-sm:order-4 max-sm:px-4"
+        onFocus={() => {
+          const status = peer.state.status;
+          if (status === "reconnecting" || status === "disconnected") {
+            bannerFocusRef.current = true;
+          }
+        }}
+        onBlur={() => {
+          bannerFocusRef.current = false;
+        }}
+      >
         {/* Status banners — always on top so the user sees them first.
             A room code is an invitation token for a specific person, so it
             belongs to "create a room" only. Quick match is paired by the
@@ -510,11 +525,11 @@ export function OnlineGameSurface({ config, onExit }: OnlineGameSurfaceProps) {
           isQuick={isQuick}
           onExit={leaveAndExit}
         />
-        {reconnectedNotice && (
+        {reconnectedNotice && peer.state.status === "connected" && boardLive && (
           <div
             role="status"
             aria-live="polite"
-            className="glass flex w-full items-center justify-center gap-1.5 px-3 py-2 text-sm text-emerald-700 dark:text-emerald-400"
+            className="glass flex w-full items-center justify-center px-3 py-2 text-sm text-emerald-700 dark:text-emerald-400"
           >
             {t("online.reconnected")}
           </div>
